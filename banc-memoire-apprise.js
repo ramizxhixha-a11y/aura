@@ -29,7 +29,7 @@ function fnText(src, name) {
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, a.slice(0, 50)); const j = s.indexOf(b, i); assert.ok(j > i, b.slice(0, 50)); return s.slice(i, j); };
 // le 10f d'AVANT go mémoire (témoin) : le texte du commit de départ si git le connaît, sinon reconstruit par la retouche inverse
 let S10F_AVANT = null;
-try { S10F_AVANT = cp.execSync('git show ecf56f6:js/10f-resolveur-cycle.js', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) {}
+try { S10F_AVANT = cp.execSync('git show ecf56f6:js/10f-resolveur-cycle.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) {}
 if (!S10F_AVANT) { try { S10F_AVANT = require('./banc-fixtures/sans-memoire.js')(S10F, 'js/10f-resolveur-cycle.js'); } catch (e) {} }
 const BLOC = src => between(src, '  let memBias = 0, memBiasCnt = 0;', '  const memBiasFinal');
 const KEEP = 240;
@@ -99,6 +99,30 @@ T('M2b avec preuve : poussée = force × avance × vote ; souvenir FAUX sur vote
   c = mk(true, 0.5, '1'.repeat(40)); c.S.tradingMode = 'sim'; o = run10f(c, S10F, { m: 0.5 }); assert.ok(o.memBias > 0, 'AA : même règle que l\'EV');
 });
 
+T('M2c le rappel de la longueur retenue = VRAI 03 recallMemory sur ses K derniers souvenirs (égalité : le plus ancien ; plus récent lointain)', () => {
+  const R = (seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647)(5);
+  let diff = 0;
+  for (let s = 0; s < 60; s++) {
+    const c = ctx('paperReal'), n = 1 + Math.floor(R() * 50), mem = [];
+    for (let i = 0; i < n; i++) mem.push({ won: R() < 0.5, pnl: 0, pair: 'BTC/USDT', cycle: 500 + i * 9, time: 't', metaphor: 'm', recalled: 0, context: { lmsrProb: R(), agentScore: R() * 2 - 1, agentConf: 0.5, fitness: 300, pairTrend: R() < 0.5 ? 'up' : 'down' } });
+    if (s % 3 === 0 && n > 2) { mem[n - 1].context = { lmsrProb: 0.0, agentScore: -1, agentConf: 0.5, fitness: 300, pairTrend: 'down' }; }   // le plus récent : lointain
+    const v = R() * 2 - 1, K = [1, 4, 20, 240][s % 4];
+    const a = { id: 'a', memory: mem, _mem: { v: 1, k: K, rec: {}, live: '', n: 0 } };
+    c.ps._voteSnap = {};
+    const r = c._mem.decide(a, 'BTC/USDT', v, c.ps);
+    const ref = vm.runInContext('recallMemory', c)({ memory: JSON.parse(JSON.stringify(mem.slice(-Math.min(K, n)))) }, 'BTC/USDT', v);
+    if (!ref) assert.strictEqual(r, null, 'scénario ' + s);
+    else { assert.ok(r, 'scénario ' + s); assert.strictEqual(r.strength, ref.strength); assert.strictEqual(r.memory.cycle, ref.memory.cycle, 'même souvenir'); }
+    if (ref && mem[n - 1].cycle !== ref.memory.cycle) diff++;
+    assert.ok(mem.every(e => e.recalled === 0), 'decide ne compte pas « rappelé »');
+  }
+  assert.ok(diff >= 10, 'témoin : le souvenir rappelé n\'est souvent pas le plus récent (' + diff + ')');
+  // égalité exacte : deux souvenirs identiques, l'ancien juste, le récent faux → l'ancien, comme 03 recallMemory
+  const c = ctx('paperReal'); c.ps._voteSnap = {};
+  const a = { id: 'a', memory: [ep(true, 0.3, 900), ep(false, 0.3, 900)] };
+  const r = c._mem.decide(a, 'BTC/USDT', 0.3, c.ps);
+  assert.strictEqual(r.memory.won, true); assert.strictEqual(c.ps._voteSnap.mem.a.l, 1); assert.strictEqual(c.ps._voteSnap.mem.a.p[1], -1, 'longueur 1 : le seul récent');
+});
 console.log('── M3 · 10f en RE : inchangé ──');
 T('M3 RE : poussée identique à l\'ancien 10f sur les 20 derniers souvenirs ; module absent → ancien 10f à l\'identique', () => {
   assert.ok(S10F_AVANT, '10f d\'avant introuvable (git ou banc-fixtures/sans-memoire.js)');
@@ -158,6 +182,10 @@ T('M4b la longueur retenue s\'apprend (seule la longueur 64 prédit → 64) ; é
   // égalité : on garde la longueur en place
   const b = { id: 'b', memory: [], _mem: { v: 1, k: 8, rec: { 8: '1100', 2: '1100' }, live: '', n: 0 } };
   c.window.__voteOverride = { mem: { b: { p: { 2: 1, 8: 1 }, l: 1, k: 8 } } }; M.judged(b, true); assert.strictEqual(b._mem.k, 8, 'égalité : gardée');
+  const d = { id: 'd', memory: [], _mem: { v: 1, k: 2, rec: { 2: '1100', 8: '1100' }, live: '', n: 0 } };
+  c.window.__voteOverride = { mem: { d: { p: { 2: 1, 8: 1 }, l: 1, k: 2 } } }; M.judged(d, true); assert.strictEqual(d._mem.k, 2, 'égalité avec une plus longue : gardée');
+  const e = { id: 'e', memory: [], _mem: { v: 1, k: 20, rec: { 4: '1', 16: '1', 1: '0' }, live: '', n: 0 } };
+  c.window.__voteOverride = { mem: { e: { p: { 4: 1, 16: 1, 1: -1 }, l: 1, k: 20 } } }; M.judged(e, true); assert.strictEqual(e._mem.k, 4, 'longueur en place sans note : la plus courte des meilleures');
   // pas de rappel (0) : pas de note
   c.window.__voteOverride = { mem: { b: { p: { 2: 0, 8: 0 }, l: 0, k: 8 } } }; M.judged(b, true); assert.strictEqual(b._mem.rec['8'], '11001'); assert.strictEqual(b._mem.live, '1');
   // jugement hors photo (fermeture de position) : rien noté
@@ -193,7 +221,7 @@ T('M5b sauvegarde et rechargement : agentMemories jusqu\'à FIT_KEEP, agents[]._
   const purge = src => { const S = { agents: [{ memory: Array.from({ length: 30 }, (_, i) => ({ metaphor: 'x'.repeat(200) + i })) }], agentMemories: {}, walletStore: {} };
     const c = { S, Array, Object, Math, console, window: {} }; vm.createContext(c); vm.runInContext(between(src, 'var _TRADES_GARDES_PAR_PAIRE', 'function _auraRotatePurge') + fnText(src, '_auraRotatePurge') + '\n_auraRotatePurge();', c); return S.agents[0].memory.map(e => e.metaphor.length); };
   const L = purge(S9B2); assert.deepStrictEqual(L.slice(-5), [202, 202, 202, 202, 202], 'les 5 plus récents gardent leur texte'); assert.ok(L.slice(0, 25).every(n => n === 61));
-  const avant = (() => { try { return cp.execSync('git show ecf56f6:js/09b2-save-load.js', { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { try { return require('./banc-fixtures/sans-memoire.js')(S9B2, 'js/09b2-save-load.js'); } catch (e2) { return null; } } })();
+  const avant = (() => { try { return cp.execSync('git show ecf56f6:js/09b2-save-load.js', { cwd: __dirname, stdio: ['ignore', 'pipe', 'ignore'] }).toString(); } catch (e) { try { return require('./banc-fixtures/sans-memoire.js')(S9B2, 'js/09b2-save-load.js'); } catch (e2) { return null; } } })();
   if (avant) { const L0 = purge(avant); assert.deepStrictEqual(L0.slice(0, 5), [201, 201, 201, 201, 201], 'témoin : avant, les 5 plus VIEUX gardaient le texte'); assert.strictEqual(L0[29], 61); }
 });
 
