@@ -17,6 +17,7 @@ const ROOT = args.root, PREV = args.prev, CUR = args.cur, OUT = args.out;
 const WARM = Number(args.warm || 20), PORT = Number(args.port || 8801), TAG = args.tag || path.basename(ROOT);
 const HOURS = args.hours ? Number(args.hours) : null;
 const SEED = Number(args.seed || 1), WUP = Number(args.wup || 4), OBS = args.observe === '1';
+const ROLE = (args.role === 'tablette') ? 'tablette' : 'serveur';   // [GO MÉMOIRE · 06/12/2026] le rôle de la page rejouée (19-cerveau) : « serveur » = le cerveau, comme l'app de Rams depuis le 05/12
 const MODES = String(args.modes || 'ev');   // [HORLOGE PAR MODE] 'ev' (défaut, comme avant) ou 'evre' : EV + RE en marche ensemble, comme l'app de Rams
 const THF = (args.thforce !== undefined) ? Number(args.thforce) : -1;   // essai mécanique : horizon d'indice THF « prouvé » par des trades virtuels fabriqués (jamais pour mesurer)   // graine du hasard de la page ; bougies de rodage (moteur en marche, non comptées)
 const CANDLE = 900000;
@@ -70,6 +71,7 @@ const FLAGS = ['aura_assainissement_v1', 'aura_delev_20260818_v2', 'aura_etage1_
   const stateStr = JSON.stringify(prev);
   const tBoot = t0 - 180000;
   const init = `(() => {
+    window.__AURA_ROLE = ${JSON.stringify(ROLE)};   // [GO MÉMOIRE · 06/12/2026] depuis go serveur (05/12) une page « tablette » dont le cerveau désigné est le serveur est un ÉCRAN : le moteur ne bat pas (19-cerveau). Le rejeu joue donc le rôle du cerveau (--role tablette : l'ancien comportement)
     const RealDate = Date; let simNow = ${tBoot};
     function SimDate(...a) { if (!new.target) return new RealDate(simNow).toString(); return a.length ? new RealDate(...a) : new RealDate(simNow); }
     Object.setPrototypeOf(SimDate, RealDate); SimDate.prototype = RealDate.prototype;
@@ -275,6 +277,7 @@ const FLAGS = ['aura_assainissement_v1', 'aura_delev_20260818_v2', 'aura_etage1_
       terr: (window.__terr || []).slice(0, 60), terrN: (window.__terr || []).length, simNow: window.__now(), obs: window.__obs || null, obsMerit: window.__obsMerit || null, obsAgents: window.__obsAgents || null, obsErr: window.__obsErr || null, engineStops: window.__engineStops || 0, netPausedSec: window.__netPaused || 0, stopStacks: window.__stopStacks || [],
       thr: S.dcThreshold ? { rule: S.dcThreshold.rule || null, obs: S.dcThreshold.obs || [], rec: S.dcThreshold.rec || [], pend: (S.dcThreshold.pend || []).map(q => ({ c: q.c, t: q.t, p: q.p, r: q.r, f: q.f, n: q.n })), rules: S.dcThreshold.rules || null, recC: S.dcThreshold.recC || [], pendC: (S.dcThreshold.pendC || []).map(q => ({ c: q.c, t: q.t, p: q.p, f: q.f, d: q.d, cap: q.cap, n: q.n })), rulesC: S.dcThreshold.rulesC || null, ctSince: S.dcThreshold.ctSince || null, vIds: S.dcThreshold.vIds || [], vHz: S.dcThreshold.vHz || null, vCmp: S.dcThreshold.vCmp || null, vRule: S.dcThreshold.vRule || null, vMode: S.dcThreshold.vMode || null, vRules: S.dcThreshold.vRules || null, vModes: S.dcThreshold.vModes || null, vDirtyF: S.dcThreshold.vDirtyF || null, fCmp: S.dcThreshold.fCmp || null, fRules: S.dcThreshold.fRules || null, fModes: S.dcThreshold.fModes || null, vSince: S.dcThreshold.vSince || null, pendVn: (S.dcThreshold.pendV || []).length } : null,
       cycle: S.cycle || 0, seats: (S.agents || []).filter(a => a && !a.isBot && !a.isMeta).map(a => ({ id: a.id, name: a.name, fitness: a.fitness, lmsrSpent: a.lmsrSpent || 0, score: a.score, fb: (typeof _fitOf === 'function' && typeof _fitWindow === 'function') ? _fitOf(a._judgments || [], _fitWindow()) : null, fh: (typeof _fitHz === 'function') ? _fitHz(a) : null, born: a._bornCycle || 0, nj: (a._judgments || []).length })),
+      memLearn: (S.agents || []).filter(a => a && !a.isBot && !a.isMeta).map(a => ({ id: a.id, len: (a.memory || []).length, m: a._mem ? JSON.parse(JSON.stringify(a._mem)) : null, rec: (a.memory || []).reduce((t, e) => t + (Number(e && e.recalled) || 0), 0) })),   // [GO MÉMOIRE · 06/12/2026] la mémoire apprise de chaque analyste en fin de rejeu (03m)
       evo: { gen: S._genCount || 0, log: (S.evoLog || []).length, lastAt: S._lastEvolutionAt || 0 },
       vjLog: (window.__vjLog || []).map(q => ({ p: q.p, t: q.t, f: q.f, v: q.v, dO: q.dO, dH: q.dH, a: q.a, wB: q.wB, wH: q.wH, qB: q.qB, qH: q.qH, L: { cap: q.L.cap, n: q.L.n, hit: q.L.hit }, S: { cap: q.S.cap, n: q.S.n, hit: q.S.hit } })),
       pos: (W.openPositions || []).concat([]).map(q => ({ pair: q.pair, thL: q._thL, dcC: q._dcC, thH: q._thH, thX: q._thX, openedAt: q.openedAt })),

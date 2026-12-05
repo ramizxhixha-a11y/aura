@@ -18,7 +18,7 @@
 //       15, 15b) et, sur l'état de N1, le bot voit toujours le plafond d'avant (59,44 $) — la partie bot de n° 61 reste au registre (porte du 20/10)
 //   F   garde : banc-fixtures/n61-retours.json redonne les 4 fichiers d'avant au caractère près (empreintes du commit 918ae59)
 'use strict';
-const _SO = require('./banc-fixtures/sans-ordres.js');   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
+const _SO = ((o, m) => (s, f) => o(m(s, f), f))(require('./banc-fixtures/sans-ordres.js'), require('./banc-fixtures/sans-memoire.js'));   // [GO MÉMOIRE · 06/12/2026] retouche de go mémoire retirée en premier (banc-memoire-apprise.js), puis celle des ordres signés ;   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path'), crypto = require('crypto');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);

@@ -738,6 +738,7 @@ async function loadState() {
           a.mktGen         = Number(sa.mktGen)  || 0;
           a.memory         = sa.memory         || [];
           a._judgments     = Array.isArray(sa._judgments) ? sa._judgments.slice(-240) : [];   // [FITNESS GLISSANTE · 16/09/2026] · [FENÊTRE APPRENANTE · 26/09/2026] 240
+          a._mem           = (sa._mem && typeof sa._mem === 'object' && sa._mem.v === 1) ? sa._mem : null;   // [GO MÉMOIRE · 06/12/2026] la mémoire apprise (03m) ; absente (snapshot d'avant) : départ à 20
           a._probationUntil = sa._probationUntil || 0;                                        // [GÉNOME · 16/09/2026]
           a._bornCycle     = sa._bornCycle      || 0;
         }
@@ -1168,7 +1169,7 @@ function _auraRotatePurge() {
     var trim = function(list){
       if (!Array.isArray(list)) return list;
       list.forEach(function(e, i){
-        if (i >= 5 && e && typeof e.metaphor === 'string' && e.metaphor.length > 60) {
+        if (i < list.length - 5 && e && typeof e.metaphor === 'string' && e.metaphor.length > 60) {   // [GO MÉMOIRE · 06/12/2026] le texte entier des 5 plus RÉCENTS (en queue) — avant : i >= 5 gardait les 5 plus VIEUX et coupait les récents
           e.metaphor = e.metaphor.slice(0, 60) + '\u2026';
         }
       });

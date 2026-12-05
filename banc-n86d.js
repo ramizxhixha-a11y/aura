@@ -13,7 +13,7 @@
 //   F   garde : banc-fixtures/n86d-retours.json redonne 03 et 08 du commit c52acfa au caractère près
 // Ce qui se voit à l'écran (la fiche ✏️, le TP « atteint » au passage suivant) est éprouvé sur la vraie page : node rejeu/sonde_n86d.js --root . --avant <copie> --backup <b>
 'use strict';
-const _SO = require('./banc-fixtures/sans-ordres.js');   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
+const _SO = ((o, m) => (s, f) => o(m(s, f), f))(require('./banc-fixtures/sans-ordres.js'), require('./banc-fixtures/sans-memoire.js'));   // [GO MÉMOIRE · 06/12/2026] retouche de go mémoire retirée en premier (banc-memoire-apprise.js), puis celle des ordres signés ;   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path'), crypto = require('crypto');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const NOUVEAU = !process.env.BANC_ROOT;

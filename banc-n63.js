@@ -20,7 +20,7 @@
 //   F   garde : l'ancienne purge, reconstruite par ce banc, est celle du commit c730c1b au caractère près (empreinte de 09b2) : rien d'autre de 09b2
 //       n'a bougé, et c'est contre ELLE que G compare la purge nouvelle
 'use strict';
-const _SO = require('./banc-fixtures/sans-ordres.js');   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
+const _SO = ((o, m) => (s, f) => o(m(s, f), f))(require('./banc-fixtures/sans-ordres.js'), require('./banc-fixtures/sans-memoire.js'));   // [GO MÉMOIRE · 06/12/2026] retouche de go mémoire retirée en premier (banc-memoire-apprise.js), puis celle des ordres signés ;   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path'), crypto = require('crypto');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -41,7 +41,7 @@ function fnSrc(src, name) {   // le texte d'une fonction de haut niveau (accolad
   throw new Error(name + ' : fin introuvable');
 }
 
-const html = rd('AURA8_v118.html'), s02 = rd('js/02-state-init.js'), s9b2 = require('./banc-fixtures/sans-n105.js')(require('./banc-fixtures/sans-n106.js')(rd('js/09b2-save-load.js'), 'js/09b2-save-load.js'), 'js/09b2-save-load.js');   // [GO N° 105 · 15/11/2026] hors go n° 105 (08, 09b2 : bornes de l'école, banc-n105.js)   // [GO N° 106 · 15/11/2026] hors go n° 106 (08, 09b2 : amplitude de l'école, banc-n106.js)
+const html = rd('AURA8_v118.html'), s02 = rd('js/02-state-init.js'), s9b2 = require('./banc-fixtures/sans-n105.js')(require('./banc-fixtures/sans-n106.js')(require('./banc-fixtures/sans-memoire.js')(rd('js/09b2-save-load.js'), 'js/09b2-save-load.js'), 'js/09b2-save-load.js')   /* [GO MÉMOIRE · 06/12/2026] purge : texte des 5 plus récents, retouche retirée en premier */, 'js/09b2-save-load.js');   // [GO N° 105 · 15/11/2026] hors go n° 105 (08, 09b2 : bornes de l'école, banc-n105.js)   // [GO N° 106 · 15/11/2026] hors go n° 106 (08, 09b2 : amplitude de l'école, banc-n106.js)
 console.log('▶ banc-n63 · token ' + ((html.match(/DOC_V = '(\d{8}[a-z])'/) || [])[1]) + (process.env.BANC_ROOT ? ' · BANC_ROOT=' + ROOT : ''));
 
 // ── l'ancienne purge (c730c1b) : la retouche de go n° 63 remplacée par la ligne d'avant ──

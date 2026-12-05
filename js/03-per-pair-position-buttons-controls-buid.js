@@ -1442,7 +1442,7 @@ function learnFromOutcome(source, pnlPct, pair) {
       // Stocker dans mémoire positive
       if(!a.memory) a.memory = [];
       enrichMemory(a, true, pnlPct, pair);
-      if(a.memory.length > 20) a.memory.shift();
+      if (typeof _memJudged === 'function') _memJudged(a, aligned); else if(a.memory.length > 20) a.memory.shift();   // [GO MÉMOIRE · 06/12/2026] la longueur s'apprend (03m) — avant : 20 en dur
     } else {
       // ── Agent incorrect : pénalité + correction automatique ────
       const penalty = signalStrength * mag * decay * 18;  // v7.2 TURBO · ×3 (ex: 6)
@@ -1469,7 +1469,7 @@ function learnFromOutcome(source, pnlPct, pair) {
       // Stocker dans mémoire d'erreurs pour éviter de répéter
       if(!a.memory) a.memory = [];
       enrichMemory(a, false, pnlPct, pair);
-      if(a.memory.length > 20) a.memory.shift();
+      if (typeof _memJudged === 'function') _memJudged(a, aligned); else if(a.memory.length > 20) a.memory.shift();   // [GO MÉMOIRE · 06/12/2026] la longueur s'apprend (03m) — avant : 20 en dur
     }
 
     // ── Auto-régulation : si l'agent accumule trop d'erreurs → reset partiel ──
@@ -1635,7 +1635,7 @@ function enrichMemory(agent, won, pnlPct, pair) {
     recalled: 0,   // how many times this memory has been recalled
   };
   agent.memory.push(episode);
-  if(agent.memory.length > 30) agent.memory.shift();
+  if(agent.memory.length > ((typeof _memCap === 'function') ? _memCap(agent) : 30)) agent.memory.shift();   // [GO MÉMOIRE · 06/12/2026] jusqu'à 2 × la longueur apprise, au plus FIT_KEEP (03m) ; une coupe par ajout : jamais rognée
 
   // Add to global memory pool (cross-agent knowledge)
   S.globalMemoryPool.push({ agentId: agent.id, agentName: agent.name, episode });
@@ -1697,7 +1697,7 @@ function showMemoryOverlay(agentId) {
       <button class="memory-overlay-close" aria-label="Fermer" onclick="document.getElementById('memoryOverlay').remove()">✕</button>
     </div>
     <div class="memory-overlay-body">
-      <div class="memory-sum">${agent.memory.length} souvenirs · <b style="color:var(--up)">✓ ${agent.memory.filter(e=>e.won).length} votes justes</b> · <b style="color:var(--down)">✗ ${agent.memory.filter(e=>!e.won).length} faux</b> · mémoire commune ${S.globalMemoryPool.length}</div>
+      <div class="memory-sum">${(() => { try { if (agent.isBot || agent.isMeta || typeof _memSummary !== 'function') return ''; const q = _memSummary(agent); return `🧠 mémoire apprise : retient ${q.utilises} souvenir${q.utilises > 1 ? 's' : ''} sur ${q.gardes} gardés · avance ${q.avance >= 0 ? '+' : '−'}${Math.abs(Math.round(q.avance * 100))} % (${q.justes} justes sur ${q.n} prédictions) — elle pèse ce qu'elle a prouvé<br>`; } catch (e) { return ''; } })()}${agent.memory.length} souvenirs · <b style="color:var(--up)">✓ ${agent.memory.filter(e=>e.won).length} votes justes</b> · <b style="color:var(--down)">✗ ${agent.memory.filter(e=>!e.won).length} faux</b> · mémoire commune ${S.globalMemoryPool.length}</div>
       ${episodes.map(ep => {
         // [GO CSS FINITIONS · 14/11/2026] (ETAT n° 91) fiche lisible : plancher 11 px (css/34), mots en français, la DATE (l'id d'un souvenir est l'heure
         // où il a été écrit, 03 enrichMemory) au lieu du seul « Cycle #1953076 » ; tendance hausse / baisse. « won » = le VOTE de l'agent était juste (03
@@ -6726,7 +6726,7 @@ function _dcForwardJudge(pair, ps) {
       if (!_dcFwdFirst(pair, snap.k)) return 0;   // l'autre mode a déjà jugé les votes de cette bougie
     }
     if (snap.votes && typeof learnFromOutcome === 'function') {
-      window.__voteOverride = { pair: pair, votes: snap.votes };
+      window.__voteOverride = { pair: pair, votes: snap.votes, mem: snap.mem || null };   // [GO MÉMOIRE · 06/12/2026] + les prédictions de la mémoire faites à la décision (03m), notées ici
       try { learnFromOutcome('cycle', mv, pair); } finally { window.__voteOverride = null; }
     }
     _dcJudgeComposite(snap.comp, mv, 0.7);

@@ -131,15 +131,27 @@ function _resolvePairCycleCore(pair, ps) {
   ps._dc = _dcR ? { C: _dcR.C, n: _dcR.n, ts: Date.now() } : null;   // relu par la sortie « bascule » (07)
 
   let memBias = 0, memBiasCnt = 0;
+  // [GO MÉMOIRE · 06/12/2026] la mémoire s'apprend (03m) : à chaque décision, rappel sur plusieurs longueurs, prédictions posées sur la photo des
+  // votes (notées au jugement, 03 _dcForwardJudge) ; la poussée = force du rappel × avance PROUVÉE de la mémoire de l'analyste × vote, dans le sens
+  // du vote si le souvenir était juste, à l'inverse sinon (avant : 0,08 / −0,05 × |vote| × fitness / 1 500, posés à la main ; le terme « faux »
+  // poussait vers la vente quel que soit le sens du vote). RE : l'ancienne poussée sur les 20 derniers souvenirs (rien ne change dans la décision
+  // du RE sans porte) ; les prédictions y sont quand même faites et notées.
+  const _memNew = (typeof _memDecide === 'function'), _memRE = (S.tradingMode === 'real');
   S.agents.filter(a => !a.isBot && !a.isMeta).forEach(a => {
     const _v = _voteOf(a);   // [PHASE 1] la mémoire compare le vote courant sur CETTE paire (enrichMemory stocke le même vote)
-    const recall = typeof recallMemory === 'function' ? recallMemory(a, pair, _v) : null;
-    if(recall) {
-      const bias = recall.memory.won
+    const _mk = _memNew ? _memDecide(a, pair, _v, ps) : null;
+    let recall = null, bias = 0;
+    if (_memNew && !_memRE) {
+      recall = _mk;
+      if (recall) { recall.memory.recalled = (recall.memory.recalled || 0) + 1; bias = recall.strength * _memWeight(a) * (recall.memory.won ? _v : -_v); }
+    } else {
+      recall = typeof recallMemory === 'function' ? recallMemory(_memNew ? { memory: (a.memory || []).slice(-20) } : a, pair, _v) : null;
+      if (recall) bias = (recall.memory.won
         ? recall.strength * _v * 0.08
-        : -recall.strength * Math.abs(_v) * 0.05;
-      const fitWeight = (a.fitness || 1) / 1500;
-      memBias += bias * fitWeight;
+        : -recall.strength * Math.abs(_v) * 0.05) * ((a.fitness || 1) / 1500);
+    }
+    if(recall) {
+      memBias += bias;
       memBiasCnt++;
       if(tick % 12 === 0) {
         const card = document.getElementById('agcard_' + a.id);
