@@ -183,8 +183,8 @@
       var s = st.serveur, t;
       if (!s) t = st.serveurErr ? '⚠ état du serveur illisible : ' + st.serveurErr : 'lecture de l’état du serveur…';
       else {
-        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.play ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };
-        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')
+        var age = Math.max(0, Math.round((now() - s.t) / 60000)), O = window._auraOrdres, un = function (lab, x, m) { var jp = (O && typeof O.joue === 'function') ? O.joue(m) : null; if (jp === null && x) jp = x.play; return x ? lab + ' ' + f2(x.pf) + ' $' + (jp ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };   // ▶ / ⏸ : le plus frais (réponse d'un ordre, etat.json) — 19b joue()
+        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal, 'paperReal') + ' · ' + un('RE', s.real, 'real') + ' · ' + un('AA', s.sim, 'sim') + ' · version ' + (s.doc || '?')
           + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');
       }
       e.textContent = t;

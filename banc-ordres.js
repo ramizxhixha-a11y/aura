@@ -65,7 +65,8 @@ function avec(o) {
   X.c.confirm = m => { X.confirmes.push(String(m)); return X.reponseConfirm !== false; };
   X.c.showToast = (m, d, l) => { X.toasts.push(String(m)); };
   X.c.__moteur = { starts: 0, stops: 0, setBot: [], closes: [], opens: [], saves: 0, modeAuClose: null, modeAuOpen: null, bgAuClose: null };
-  X.run("window._auraSimState = window._auraSimState || { running: false, interval: null };\n"
+  X.run("window._auraSimState = { running: false, interval: null };\n"   // [le monde du pont pose un faux n° de minuterie (7) que 19 effacerait : ici, pas de moteur]
+    + ""
     + "window.startSim = function () { if (window._auraCerveau && !window._auraCerveau.peutAgir()) return; __moteur.starts++; window._auraSimState.running = true; window._auraSimState.interval = 7; var m = window.AuraChrono.getCurrentMode(); window._setModeRunning(m, true); };\n"
     + "window.stopSim = function () { __moteur.stops++; window._auraSimState.running = false; window._auraSimState.interval = null; };\n"
     + "window.AuraChrono = { state: { netStatus: 'online' }, getCurrentMode: function () { return 'paperReal'; } };\n"
@@ -276,16 +277,39 @@ T('écran : clé absente ou pas encore épinglée → rien ne part (le code est 
   assert.deepStrictEqual(c.args, { mode: 'paperReal', paire: 'ETH/USDT', sens: 'short', mise: 40, levier: 3, tpPct: 1.2, slPct: null, perteMaxPct: 2, dureeMin: 60 });
   X.gh.retirer('ordres/' + id + '.json'); await X.avancer(250000);
   await attendreQue(X, () => X.toasts.some(t => /pas de réponse du serveur/.test(t))); await attendreQue(X, libre(X));   // sans réponse : dit, et l'ordre a expiré
-  // ▶ / ⏸ : l'état DU SERVEUR (etat.json lu par 19) décide du sens
+  // ▶ / ⏸ : l'état DU SERVEUR décide du sens, et le bouton le MONTRE (correctif du 05/12 22:24 : sur l'écran, le bouton montrait le moteur local → ▶ toujours)
+  X.run("window._auraUpdateBtn = function (r) { var b = document.getElementById('simToggleBtn'); if (b) b.textContent = r ? '⏸' : '▶'; };");
+  X.els.simToggleBtn = { id: 'simToggleBtn', textContent: '▶', style: {} };   // le moteur local est arrêté : 01 y met ▶
+  await attendreQue(X, () => X.els.simToggleBtn.textContent === '⏸');   // EV tourne sur le SERVEUR (etat.json) : le bouton le dit
   X.c._auraOrdres.play(); id = await attendreOrdre(X); c = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id + '.json')).corps);
   assert.deepStrictEqual(c.args, { mode: 'paperReal', on: false }, 'EV est en play sur le serveur → pause');
-  X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify({ id, cmd: 'play', ok: true, r: { mode: 'paperReal', play: false, moteur: true } }));
+  assert.ok(X.confirmes.some(m => /mettre EV en PAUSE ⏸ \(il tourne sur le serveur\)/.test(m)), 'la confirmation dit l\'état du serveur');
+  X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify({ id, cmd: 'play', ok: true, r: { mode: 'paperReal', play: false, moteur: true }, t: X.clock.t }));
   await attendreQue(X, () => X.run('S.walletStore.paperReal.running') === false); await attendreQue(X, libre(X));   // la copie suit
+  assert.strictEqual(X.els.simToggleBtn.textContent, '▶', 'le bouton suit la réponse du serveur');
+  // témoin (règle 10) : etat.json n'a PAS encore été réécrit (il dit toujours EV ▶) — avant le correctif, le 2e appui renvoyait une PAUSE ; désormais la
+  // réponse du serveur, plus fraîche, décide : « lancer »
+  X.els.simToggleBtn.textContent = '⏸'; await X.avancer(1500); assert.strictEqual(X.els.simToggleBtn.textContent, '▶', 'rattrapé dans la seconde (changement de mode affiché, etc.)');
+  X.c._auraOrdres.play(); id = await attendreOrdre(X); c = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id + '.json')).corps);
+  assert.deepStrictEqual(c.args, { mode: 'paperReal', on: true }, 'la réponse du serveur (pause) est plus fraîche qu\'etat.json (play) : lancer');
+  X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify({ id, cmd: 'play', ok: true, r: { mode: 'paperReal', play: true, moteur: true }, t: X.clock.t })); await attendreQue(X, libre(X));
+  assert.strictEqual(X.els.simToggleBtn.textContent, '⏸');
+  // un etat.json PLUS récent que la réponse reprend la main (le serveur a pu changer depuis)
+  X.gh.poser('etat.json', JSON.stringify({ t: X.clock.t + 60000, doc: '20261205c', cerveau: { role: 'serveur' }, auto: true, modes: { paperReal: { play: false, portefeuille: 2307.58, nPos: 0 }, sim: { play: false, portefeuille: 114.28, nPos: 0 }, real: { play: true, portefeuille: 1145.42, nPos: 0 } } }));
+  await X.avancer(61000); await attendreQue(X, () => X.els.simToggleBtn.textContent === '▶');
+  assert.ok(/EV 2\s307,58 \$ ⏸/.test(X.els.auraCerveauServeur.textContent), X.els.auraCerveauServeur.textContent);
   // refus des autres gestes d'argent (un mot toutes les 30 s au plus)
   X.toasts.length = 0; assert.strictEqual(X.c._auraOrdres.refuse('ouverture'), true); X.c._auraOrdres.refuse('fermeture');
   assert.strictEqual(X.toasts.filter(t => /écran : ouverture refusée ici/.test(t)).length, 1); assert.strictEqual(X.toasts.length, 1);
   X.reponseConfirm = false; const n = X.gh.journal.length, nc = X.confirmes.length; X.c._auraOrdres.auto(true); await attendreQue(X, () => X.confirmes.length > nc && X.c._auraOrdresSt.enCours === null);
   assert.strictEqual(X.gh.journal.filter((r, i) => i >= n && /contents\/ordres\//.test(r.url)).length, 0, 'Annuler : rien ne part');
+});
+T('▶ sans état du serveur connu (etat.json pas encore lu) : rien ne part, c\'est dit (correctif du 05/12 22:24)', async () => {
+  const X = avec({ conf: CONF([]), ls: { aura_pont_pat: PAT_OK } }); X.charger(); await X.avancer(3000);   // aucun etat.json dans aura-pont
+  assert.strictEqual(X.c._auraCerveau.ecran(), true); assert.strictEqual(X.c._auraOrdres.joue('paperReal'), null);
+  assert.strictEqual(X.c._auraOrdres.play(), true, 'pris en charge (rien sur la copie)'); await X.avancer(3000);
+  assert.ok(X.toasts.some(t => /état du serveur pas encore lu/.test(t)), X.toasts.join(' | '));
+  assert.strictEqual(X.gh.journal.filter(r => /contents\/ordres\//.test(r.url)).length, 0, 'aucun ordre');
 });
 T('17b : _pont.ecran ouvre ordres/ (dépôt) et ordres-faits/ (lecture), retrait des deux — rien d\'autre ; refusé hors écran', async () => {
   const X = await tabletteEcran(), P = X.c._pont, nom = '20261205-200000-abc123.json';

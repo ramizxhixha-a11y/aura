@@ -1,4 +1,4 @@
-// [SERVEUR PHASE 2 · 05/12/2026] VERSION 20261205b · js/19b-ordres.js — ORDRES SIGNÉS : la tablette ÉCRAN commande le serveur (go serveur phase 2)
+// [SERVEUR PHASE 2 · 05/12/2026] VERSION 20261205c · js/19b-ordres.js — ORDRES SIGNÉS : la tablette ÉCRAN commande le serveur (go serveur phase 2)
 // Depuis go serveur, AURA tourne sur le serveur et la tablette est un écran (19-cerveau) : ses boutons n'agissaient plus sur rien. Ce module fait
 // partir AU SERVEUR ces gestes de Rams, et eux seuls :
 //   • AUTO / MANU (02 setBotMode : bouton de l'en-tête, « ⏸ Pause bot », fin des vacances)          → ordre « auto »   { on }
@@ -22,11 +22,15 @@
 // TRANSPORT : aura-pont. La tablette dépose ordres/<id>.json PAR son pont (17b _pont.ecran : chemins fermés, ce module ne voit jamais le PAT) ; le
 // LANCEUR du serveur (serveur/aura-serveur.js) relève ordres/ toutes les 10 s, remet le TEXTE à la page (recevoir), écrit ordres-faits/<id>.json
 // et retire l'ordre ; la tablette lit la réponse toutes les 5 s et la dit. Aller-retour ≈ 10 à 40 s.
+// [CORRECTIF 05/12 22:24 · « quand je mets play rien ne se passe »] sur l'écran, le bouton ▶ / ⏸ montrait le moteur LOCAL (toujours arrêté → ▶) : Rams a
+// appuyé pour lancer EV et AA qui tournaient sur le serveur → deux PAUSES (*app*). Désormais : l'état d'un mode SUR LE SERVEUR = le plus frais de la
+// réponse au dernier ordre play (heure du serveur) et d'etat.json (écrit toutes les 5 min) — joue(m) ; le bouton le montre (relu chaque seconde) ; le sens
+// d'un ▶ en vient ; inconnu (etat.json pas encore lu) → rien ne part. Le bandeau de 19 lit le même joue().
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261205b';
+  var V = '20261205c';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
@@ -242,8 +246,9 @@
     if (cmd === 'ouvrir') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' ouverte · mise $' + (isFinite(r.mise) ? Math.round(r.mise * 100) / 100 : '?') + ' · entrée ' + r.entree;
     return 'clé appairée ✓';
   }
-  function appliquerIci(cmd, r) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici)
+  function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur
     try {
+      if (cmd === 'play' && MODES.indexOf(r.mode) >= 0) { connu[r.mode] = { play: r.play === true, t: num(t) || now() }; bouton(); }
       if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
       if (cmd === 'play') { if (typeof window._setModeRunning === 'function') window._setModeRunning(r.mode, r.play === true); if (r.mode === modeAffiche() && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(r.play === true); }
       var c = window._auraCerveau; if (c && typeof c.lireServeur === 'function') setTimeout(function () { c.lireServeur(); }, 1000);
@@ -281,7 +286,7 @@
         }
         if (!rep) { retirer('/contents/ordres/' + id + '.json', shaOrdre); toast('⏳ pas de réponse du serveur en ' + Math.round(ATTENTE_MS / 60000) + ' min : l\'ordre a expiré, rien n\'est sûr — regarde le bandeau du serveur', 8000, 'warn'); st.dernier = { id: id, cmd: cmd, ok: false, err: 'sans réponse' }; return; }
         st.dernier = { id: id, cmd: cmd, ok: rep.ok === true, err: rep.ok ? null : txt(rep.err, 200), t: now() };
-        if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'fermer' || cmd === 'ouvrir') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
+        if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r, rep.t); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'fermer' || cmd === 'ouvrir') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
         else toast('⛔ serveur : ' + txt(rep.err || 'refusé', 220) + (Array.isArray(rep.dit) && rep.dit.length ? ' · ' + txt(rep.dit[rep.dit.length - 1], 160) : ''), 8000, 'warn');
         if (cmd !== 'appairer' || rep.ok === true) retirer('/contents/ordres-faits/' + id + '.json', shaRep);   // la réponse d'un appairage refusé reste : elle porte la clé publique à épingler
       } catch (e) { toast('⛔ ordre non envoyé : ' + txt(e && e.message, 140), 6000, 'warn'); st.err = txt(e && e.message, 140); }
@@ -292,12 +297,27 @@
   // les gestes (appelés par les gardes de 01, 02, 10e) — vrai = pris en charge ici
   var applique = false;   // vrai le temps que la copie applique la réponse du serveur : la garde de 02 setBotMode laisse alors passer
   function auto(on) { if (applique) return false; return envoyer('auto', { on: !!on }, on ? 'passer en AUTO' : 'passer en MANU'); }
+  // l'état d'un mode SUR LE SERVEUR : le plus frais de la réponse au dernier ordre play et d'etat.json (heures du serveur) ; null = inconnu
+  var connu = {};   // [mode] = { play, t } : réponse du serveur à un ordre play
+  function joue(m) {
+    var s = null; try { s = window._auraCerveauSt && window._auraCerveauSt.serveur; } catch (e) {}
+    var e = (s && s[m] && typeof s[m].play === 'boolean') ? { play: s[m].play, t: num(s.t) || 0 } : null, k = connu[m];
+    if (k && (!e || k.t >= e.t)) return k.play;
+    return e ? e.play : null;
+  }
+  function bouton() {   // sur l'écran, le bouton ▶ / ⏸ montre le mode affiché SUR LE SERVEUR (pas le moteur local, toujours arrêté)
+    try {
+      if (!ecran()) return;
+      var p = joue(modeAffiche()), b = el('simToggleBtn'); if (p === null || !b) return;
+      if (b.textContent !== (p ? '⏸' : '▶') && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(p);
+    } catch (e) {}
+  }
   function play() {
     if (!ecran()) return false;
     var m = modeAffiche(); if (MODES.indexOf(m) < 0) return true;
-    var s = null; try { s = window._auraCerveauSt && window._auraCerveauSt.serveur; } catch (e) {}
-    var cur = (s && s[m] && typeof s[m].play === 'boolean') ? s[m].play : enJeu(m);   // l'état DU SERVEUR (etat.json) s'il est lu, sinon la copie
-    return envoyer('play', { mode: m, on: !cur }, (cur ? 'mettre ' + LAB[m] + ' en PAUSE ⏸' : 'lancer ' + LAB[m] + ' ▶'));
+    var cur = joue(m);
+    if (cur === null) { toast('🖥 état du serveur pas encore lu : réessaie dans quelques secondes (bandeau du serveur)', 5000, 'warn'); return true; }
+    return envoyer('play', { mode: m, on: !cur }, (cur ? 'mettre ' + LAB[m] + ' en PAUSE ⏸ (il tourne sur le serveur)' : 'lancer ' + LAB[m] + ' ▶ (il est en pause sur le serveur)'));
   }
   function fermer(id, bot) {
     if (!ecran()) return false;
@@ -350,10 +370,11 @@
     }).catch(function (e) { st.err = txt(e && e.message, 120); peindre(); });
   }
 
-  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid });
+  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue });
   if (role === 'tablette') {
     setTimeout(rafraichir, 4000);
     setInterval(function () { if (ecran()) { peindre(); } }, PAS_MS);
+    setInterval(bouton, 1000);   // le bouton ▶ / ⏸ suit le serveur (un changement de mode affiché le remet sur le moteur local : rattrapé dans la seconde)
     setInterval(rafraichir, 300000);   // cerveau.json relu (une clé épinglée par une livraison se voit ici en 5 min au plus)
   }
 })();
