@@ -1,4 +1,4 @@
-// [SERVEUR · 05/12/2026] VERSION 20261205b · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
+// [SERVEUR · 05/12/2026] VERSION 20261205d · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
 // AURA = une page web. Ici elle tourne 24 h/24 dans Chromium sans écran (Playwright), comme sur la tablette, avec un profil PERSISTANT
 // (IndexedDB et localStorage gardés d'un lancement à l'autre). Le code est le dépôt du code cloné (AURA_CODE), servi en local
 // (127.0.0.1, jamais exposé). Le lanceur :
@@ -17,7 +17,7 @@
 //     liste fermée, servie par la page) ;
 //   • SIGTERM : sauvegarde, puis fermeture.
 // Rien ici ne décide d'un trade, ne touche une position ni AUTO / MANU : le lanceur ne fait que garder la page en vie.
-// [SERVEUR PHASE 2 · 05/12/2026] + RELAIS DES ORDRES SIGNÉS de la tablette écran (js/19b-ordres.js) : toutes les 10 s, il relève ordres/ dans
+// [SERVEUR PHASE 2 · 05/12/2026] + RELAIS DES ORDRES SIGNÉS de la tablette écran (js/19b-ordres.js) : toutes les 3 s (10 s avant le 05/12 22:52, « très lent »), il relève ordres/ dans
 // aura-pont, remet le TEXTE de chaque ordre à la page (window._auraOrdres.recevoir) — c'est ELLE qui vérifie la clé épinglée (serveur/cerveau.json
 // de CE clone), la signature, la date, le rejeu, et qui exécute par les fonctions des gestes —, écrit sa réponse dans ordres-faits/<id>.json et
 // retire l'ordre. Le lanceur ne lit d'un ordre que son nom et sa taille ; il ne l'exécute pas et ne décide de rien (page pas prête : il revient).
@@ -25,7 +25,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261205b';
+const V = '20261205d';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -39,7 +39,7 @@ const PAGE = '/AURA8_v118.html', VIDE = '/__aura_vide';
 const DEPOT = 'https://api.github.com/repos/ramizxhixha-a11y/aura-pont';
 const RE_PAT = /^github_pat_[A-Za-z0-9_]{20,243}$/;
 const RE_AMORCE = /^backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?$/;
-const SURV_MS = 60000, CHECKIN_MS = 300000, MAJ_MS = 300000, JOUR_MS = 86400000, ORDRES_MS = 10000;
+const SURV_MS = 60000, CHECKIN_MS = 300000, MAJ_MS = 300000, JOUR_MS = 86400000, ORDRES_MS = 3000;   // ordres : 3 s ≈ 1 200 relèves / h (304 non comptés par GitHub ; dossier vide = 404 compté) sur 5 000 / h du PAT
 // Migrations « une fois » de l'app (drapeau localStorage) déjà passées sur la tablette : marquées faites avant le 1er chargement.
 // banc-serveur.js vérifie que toute clé de cette forme présente dans le code est ici ou dans NON_DRAPEAUX (une nouvelle migration doit être jugée).
 const DRAPEAUX = ['aura_delev_20260818_v2', 'aura_etage1_maxpos3_20260813', 'aura_fee_rates_binance_20260728', 'aura_fitness_restore_20260805',
@@ -318,7 +318,7 @@ async function principal() {
   }
   await demarrerPage(null);
   await signaler('info', 'démarré · version ' + V + ' · branche ' + branche());
-  if (!ESSAI && RE_PAT.test(PAT)) {   // [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés de la tablette écran, toutes les 10 s
+  if (!ESSAI && RE_PAT.test(PAT)) {   // [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés de la tablette écran, toutes les 3 s
     const fichierFaits = path.join(ETAT, 'ordres.json'), lus = lireJson(fichierFaits, null), faits = new Map(Array.isArray(lus && lus.faits) ? lus.faits.filter(x => Array.isArray(x) && RE_ORDRE.test(x[0] + '.json')) : []);
     const relever = relaisOrdres({ pont, faits, now: () => Date.now(), signaler, journal,
       sauverFaits: () => { const a = [...faits.entries()].slice(-FAITS_MAX); faits.clear(); a.forEach(([k, v]) => faits.set(k, v)); try { ecrireJson(fichierFaits, { faits: a, v: V }); } catch (e) {} },
