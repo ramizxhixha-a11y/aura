@@ -7,6 +7,10 @@
 //   node rejeu/pont.js lire <source> [chemin.a.points]       sources : S, RT, rec, tl, lents, throttle, pont   [--prof 0…8] [--n derniers éléments]
 //                                                            (une clé qui contient un point : --chemin '["a","b.c"]')
 //   node rejeu/pont.js menage [--jours 7]                    retire d'aura-pont les réponses et backups de plus de N jours, les demandes de plus de 2 h
+//   node rejeu/pont.js ordres                                [SERVEUR PHASE 2 · 05/12/2026] les ORDRES SIGNÉS de la tablette écran (js/19b-ordres.js) : en
+//                                                            attente (ordres/) et réponses du serveur (ordres-faits/) ; une clé à APPAIRER y montre son code
+//                                                            et son JWK public (recalculé ici) — l'épingler dans serveur/cerveau.json SEULEMENT sur le « oui »
+//                                                            de Rams qui a lu le même code sur sa tablette. La session ne peut PAS signer d'ordre (pas de clé).
 // Options : --attente <s> (défaut 120) · --ttl <s> (défaut 900, 3 600 au plus) · --pas <s> entre deux relèves (défaut 5) ·
 //           --decalage <ms> (ajouté à la date de la demande si l'horloge de la tablette est décalée : « etat » dit de combien) ·
 //           --sortie <dossier> (défaut rejeu/out/pont) · --miroir <dossier> (défaut rejeu/out/pont/miroir.git) · --backups <dossier> (défaut rejeu/backups/pont) ·
@@ -31,9 +35,9 @@ const ATTENTE = Math.max(1, Number(opt.attente) || 120), TTL = Math.min(3600, Ma
 const QUI = { GIT_AUTHOR_NAME: 'Rams (via Claude)', GIT_AUTHOR_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com', GIT_COMMITTER_NAME: 'Rams (via Claude)', GIT_COMMITTER_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com' };
 const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];
 const REF = 'refs/pont/main', RE_BACKUP = /^backups\/(aura_guardian_full_\d{8}-\d{6}\.json)(\.gz)?$/;
-const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|(demandes|reponses|backups)\/[A-Za-z0-9._-]{1,80})$/;   // la liste blanche des chemins d'aura-pont
+const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // la liste blanche des chemins d'aura-pont (+ ordres signés : serveur phase 2)
 const MAX = { etat: 300000, reponse: 2000000, backup: 30000000, backupClair: 100000000 };   // octets lus au plus
-const usage = m => { if (m) console.error(m); console.error('usage : node rejeu/pont.js etat | journal | ping | diag | backup | lire <source> [chemin] | menage   (options en tête du fichier)'); process.exit(2); };
+const usage = m => { if (m) console.error(m); console.error('usage : node rejeu/pont.js etat | journal | ping | diag | backup | lire <source> [chemin] | menage | ordres   (options en tête du fichier)'); process.exit(2); };
 const dort = s => new Promise(r => setTimeout(r, s * 1000));
 // Toute valeur venue du dépôt est affichée par vu() : entre guillemets JSON, sans caractère de contrôle ni de sens d'écriture, bornée.
 const RE_CTRL = new RegExp('[' + [[0, 8], [11, 31], [127, 159], [0x61c, 0x61c], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2069], [0xfeff, 0xfeff]].map(([a, b]) => '\\u' + ('000' + a.toString(16)).slice(-4) + '-\\u' + ('000' + b.toString(16)).slice(-4)).join('') + ']', 'g');   // contrôle (C0 sauf tabulation et saut de ligne, C1), sens d'écriture, séparateurs invisibles
@@ -132,7 +136,7 @@ function etat() {
     + ' · natif ' + vu(e.natif) + ' · prêt ' + vu(e.pret) + ' · visible ' + vu(e.visible) + ' · fuseau ' + vu(e.fuseauMin) + ' min · scripts ' + vu(e.scripts));
   if (e._err) console.log('  ⚠ lecture de l\'app en échec : ' + vu(e._err));
   const sansPrix = typeof r.prixAge === 'number' && typeof e.t === 'number' && typeof e.boot === 'number' && Math.abs(e.t - r.prixAge * 1000 - e.boot) < 30000;   // 09a pose cette date au chargement
-  console.log('  à l\'écran ' + vu(e.ecran) + ' · cycle ' + vu(e.cycle) + ' · hors ligne (témoin de l\'app) ' + vu(r.hors) + ' · dernier prix réel il y a ' + vu(r.prixAge) + ' s' + (sansPrix ? ' (aucun prix reçu depuis le lancement)' : '') + ' · connexion ' + vu(r.connexion));
+  console.log('  à l\'écran ' + vu(e.ecran) + (typeof e.auto === 'boolean' ? ' · ' + (e.auto ? 'AUTO' : 'MANU') : '') + ' · cycle ' + vu(e.cycle) + ' · hors ligne (témoin de l\'app) ' + vu(r.hors) + ' · dernier prix réel il y a ' + vu(r.prixAge) + ' s' + (sansPrix ? ' (aucun prix reçu depuis le lancement)' : '') + ' · connexion ' + vu(r.connexion));
   console.log('  moteur : battement ' + vu(mo.battement) + ' · chrono ' + vu(mo.chrono) + ' · veille empêchée ' + vu(mo.veille));
   const modes = obj(e.modes);
   Object.keys(modes).slice(0, 6).forEach(m => { const w = modes[m]; console.log('  ' + vu(m, 20).padEnd(12) + (w && typeof w === 'object' ? ' play ' + vu(w.play) + ' · portefeuille ' + vu(w.portefeuille) + ' · trades ' + vu(w.trades) + ' · positions ' + vu(w.nPos)
@@ -203,15 +207,40 @@ async function menage() {
   const vieux = jour(Date.now() - jours * 86400000), mortes = jour(Date.now() - 2 * 3600000), modifs = [];
   miroir();
   for (const chemin of ARBRE.keys()) {
-    const m = /^(reponses|demandes)\/(\d{8}-\d{6})-[a-z0-9]{4,12}\.json$/.exec(chemin) || /^(backups)\/aura_guardian_full_(\d{8}-\d{6})\.json(?:\.gz)?$/.exec(chemin);
-    if (m && m[2] < (m[1] === 'demandes' ? mortes : vieux)) modifs.push([chemin, null]);
+    const m = /^(reponses|demandes|ordres|ordres-faits)\/(\d{8}-\d{6})-[a-z0-9]{4,12}\.json$/.exec(chemin) || /^(backups)\/aura_guardian_full_(\d{8}-\d{6})\.json(?:\.gz)?$/.exec(chemin);
+    if (m && m[2] < ((m[1] === 'demandes' || m[1] === 'ordres') ? mortes : vieux)) modifs.push([chemin, null]);
   }
   const fait = modifs.length ? await pousser(modifs, 'ménage : ' + modifs.length + ' fichier(s) retiré(s) (réponses et backups de plus de ' + jours + ' j, demandes de plus de 2 h)') : false;
   console.log(fait ? modifs.length + ' fichier(s) retiré(s) (l\'historique git les garde)' : 'rien à retirer');
 }
 
+// [SERVEUR PHASE 2 · 05/12/2026] les ordres signés : lecture seule (la session ne signe rien). Le code d'une clé = 16 hexa du SHA-256 de sa forme
+// canonique (RFC 7638), RECALCULÉ ici depuis le JWK reçu : un JWK dont le code ne correspond pas est signalé et n'est jamais proposé à l'épinglage.
+function ordres() {
+  miroir();
+  const fmt = k => String(k).toUpperCase().replace(/(.{4})(?=.)/g, '$1-'), RE_B = /^[A-Za-z0-9_-]{43}$/;
+  const code = j => crypto.createHash('sha256').update('{"crv":"P-256","kty":"EC","x":"' + j.x + '","y":"' + j.y + '"}').digest('hex').slice(0, 16);
+  let n = 0;
+  for (const chemin of [...ARBRE.keys()].sort()) {
+    const m = /^(ordres|ordres-faits)\/(\d{8}-\d{6}-[a-z0-9]{6})\.json$/.exec(chemin); if (!m) continue; n++;
+    const b = montre(chemin, 30000); if (!b) continue;
+    let o = null; try { o = JSON.parse(b.toString('utf8')); } catch (e) { console.log('  ' + vu(chemin) + ' : JSON illisible'); continue; }
+    o = obj(o);
+    if (m[1] === 'ordres') { let c = null; try { c = JSON.parse(String(o.corps)); } catch (e) {} console.log('  EN ATTENTE ' + m[2] + ' · ' + vu(obj(c).cmd) + ' ' + vu(obj(c).args) + ' · clé ' + vu(o.cle)); continue; }
+    console.log('  RÉPONSE ' + m[2] + ' · ' + vu(o.cmd) + ' · ok ' + vu(o.ok) + (o.ok === true ? ' · ' + vu(o.r) : ' · ' + vu(o.err)) + ' · clé ' + vu(o.cle) + (Array.isArray(o.dit) && o.dit.length ? ' · dit ' + vu(o.dit) : ''));
+    const j = obj(o.jwk);
+    if (o.jwk !== undefined) {
+      if (j.kty === 'EC' && j.crv === 'P-256' && RE_B.test(String(j.x)) && RE_B.test(String(j.y)) && code(j) === o.cle)
+        console.log('    CLÉ À APPAIRER · code ' + fmt(code(j)) + ' · à épingler dans serveur/cerveau.json (cles) SEULEMENT si Rams lit ce code sur sa tablette :\n    ' + JSON.stringify({ id: code(j), jwk: { kty: 'EC', crv: 'P-256', x: j.x, y: j.y }, nom: 'tablette de Rams', depuis: new Date().toISOString().slice(0, 10) }));
+      else console.log('    ⚠ JWK hors forme ou dont le code ne correspond pas : jamais à épingler');
+    }
+  }
+  if (!n) console.log('aucun ordre ni réponse dans aura-pont.');
+}
+
 (async () => {
   if (CMD === 'etat') return etat();
+  if (CMD === 'ordres') return ordres();
   if (CMD === 'journal') return journal();
   if (CMD === 'menage') return menage();
   if (CMD === 'ping' || CMD === 'diag' || CMD === 'backup') return void await demande(CMD);

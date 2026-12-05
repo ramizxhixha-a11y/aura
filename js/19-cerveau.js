@@ -16,6 +16,8 @@
 // Ce module ne connaît PAS le PAT du pont (17b seul le tient — banc-pont-direct P36) : il passe par window._pont.ecran, que 17b n'ouvre qu'à
 // une tablette écran et sur des chemins fermés (lire etat.json, une réponse, un backup ; déposer / retirer une demande).
 // Tout ce qui vient d'aura-pont est une DONNÉE : affichée par textContent, nombres relus par Number().
+// [SERVEUR PHASE 2 · 05/12/2026] le bandeau dit aussi AUTO / MANU et ▶ / ⏸ de chaque mode DU SERVEUR (etat.json : 17 « auto », modes.play) et
+// porte la ligne des ORDRES SIGNÉS (19b-ordres : AUTO / MANU, ▶ / ⏸, ✕, fiche MAN partent au serveur) ; lireServeur est ouvert à 19b (relu après un ordre).
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraCerveau) return;
@@ -101,7 +103,7 @@
       if (r.st !== 200 || !r.j || typeof r.j.content !== 'string') throw new Error('GitHub ' + r.st + (r.st === 401 ? ' (PAT expiré ou révoqué)' : ''));
       var j = JSON.parse(deB64(r.j.content)), m = (j && j.modes && typeof j.modes === 'object') ? j.modes : {};
       var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };
-      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
+      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, auto: j.auto === true ? true : (j.auto === false ? false : null), sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
       st.serveurAt = now(); st.serveurErr = null; peindre();
     }).catch(function (e) { st.serveurErr = txt(e && e.message, 120); peindre(); });
   }
@@ -164,7 +166,8 @@
       b.style.cssText = 'margin:6px 10px;padding:8px 12px;border-radius:12px;border:1.5px solid rgba(56,212,245,.45);background:rgba(56,212,245,.08);color:var(--t1,#e8f0ff);font-size:12px;line-height:1.45;';
       b.innerHTML = '<div style="font-weight:800;color:#38d4f5;">🖥 AURA tourne sur le serveur · cette tablette est un écran</div>'
         + '<div id="auraCerveauServeur" style="margin-top:3px;"></div>'
-        + '<div style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici. Les chiffres de l\'app en dessous sont ceux de la dernière copie affichée ; les commandes de cette tablette n\'agissent pas sur le serveur.</div>'
+        + '<div style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici. Les chiffres de l\'app en dessous sont ceux de la dernière copie affichée. AUTO / MANU, ▶ / ⏸, ✕ d\'une position et la fiche MAN partent au serveur en ordres signés (tablette appairée) ; tout autre geste d\'argent est refusé ici.</div>'
+        + '<div id="auraCerveauOrdres" style="margin-top:4px;font-size:11px;"></div>'
         + '<div style="display:flex;gap:8px;margin-top:6px;align-items:center;"><button id="auraCerveauMiroir" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;">↻ Afficher l’état du serveur</button><span id="auraCerveauMiroirEtat" style="font-size:10.5px;color:var(--t3,#8899aa);"></span></div>';
       var sb = el('statusBar');
       if (sb && sb.parentNode) sb.insertAdjacentElement('afterend', b); else document.body.insertBefore(b, document.body.firstChild);
@@ -180,8 +183,8 @@
       var s = st.serveur, t;
       if (!s) t = st.serveurErr ? '⚠ état du serveur illisible : ' + st.serveurErr : 'lecture de l’état du serveur…';
       else {
-        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };
-        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')
+        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.play ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };
+        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')
           + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');
       }
       e.textContent = t;
@@ -190,7 +193,7 @@
   }
 
   // ── démarrage ──
-  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur });
+  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur });
   if (role === 'tablette') {
     var garde = lsGet(LS_AVIS);
     if (valide(garde)) { st.avis = garde; st.source = 'gardé'; st.ecran = ecran(); if (st.ecran) poserBandeau(); }

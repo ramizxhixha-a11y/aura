@@ -2,5 +2,7 @@
   "cerveau": "serveur",
   "note": "Qui décide (js/19-cerveau.js) : « serveur » = AURA tourne sur le serveur loué et la tablette est un écran ; « tablette » = la tablette décide, comme avant. Changé par une livraison, jamais par l'app.",
   "depuis": "2026-12-05T19:55:00Z",
-  "serveur": "Hetzner CX23 hel1 (id 179160738), amorce backups/aura_guardian_full_20261205-203916.json.gz, cycle 2234207"
+  "serveur": "Hetzner CX23 hel1 (id 179160738), amorce backups/aura_guardian_full_20261205-203916.json.gz, cycle 2234207",
+  "cles": [],
+  "note_cles": "[SERVEUR PHASE 2 · 05/12/2026] clés publiques (ECDSA P-256) des tablettes dont le serveur accepte les ORDRES SIGNÉS (js/19b-ordres.js) : { id = 16 hexa du SHA-256 de la clé (le « code » montré sur la tablette), jwk { kty, crv, x, y }, nom, depuis }. Épinglée par une livraison, sur le « oui » de Rams qui a comparé le code ; retirée de même (tablette perdue ou changée)."
 }

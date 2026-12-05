@@ -6258,6 +6258,8 @@ window._manConsigneOf = _manConsigneOf;
 // CE sens (07 _calcBotTpSl → 10h _manPlan). La fiche MAN (10e) les remplace ensuite par ses champs, comme avant. Rien ne change pour les bots
 // (ils n'ouvrent jamais par openPosition).
 function openPosition(pair, side, opts) {
+  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : rien ne s'ouvre sur la copie affichée ; la fiche MAN envoie son ouverture au serveur (10e → 19b « ouvrir »)
+  try { const _o = window._auraOrdres; if (_o && _o.ecran()) { _o.refuse('ouverture'); return null; } } catch(e) {}
   const _o = (opts && typeof opts === 'object') ? opts : {};
   // [GO TENDANCE RÉELLE · 12/11/2026] { voix: true, stakeUsdt, voixT0 } : ouverture de la voix tendance longue (15b, l'EV suit la poche de 15) — mise donnée
   // par 15b (règle de la porte POIDS : 1/n de la valeur de l'EV, jamais plus que le trading), SANS levier, sans TP / SL ni consignes (la voix
@@ -6447,6 +6449,9 @@ function openPosition(pair, side, opts) {
 // pertes / blacklist, ni heatmap, ni attribution : une fermeture d'urgence n'est la décision de personne (même règle que la sortie de page, ETAT
 // n° 8). Avant « go argent », l'urgence ne passait par rien de tout cela non plus : la décision d'ouvrir reste celle d'avant après une urgence.
 function closePosition(id, botClose = false) {
+  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : la copie affichée ne ferme rien. Ton ✕ ({ main: true }) part au serveur en ordre SIGNÉ
+  // (19b « fermer » : le serveur appelle closePosition(id, botClose, { main: true }), ce même geste) ; toute autre fermeture est refusée ici.
+  try { const _o = window._auraOrdres; if (_o && _o.ecran()) { if (arguments[2] && arguments[2].main === true) _o.fermer(id, botClose === true); else _o.refuse('fermeture'); return; } } catch(e) {}
   // [GO NETTOYAGE · 19/10/2026] (ETAT n° 55) 3e argument { partiel: true } : la part fermée d'une sortie par paliers (05 closePartial, découpée en une
   // position à part) passe par ICI — frais sur l'exposition et réserve anti-négatif (recordFees), impôt au registre légal (16) —, mais comme une urgence
   // pour tout ce qui nourrit la décision (statistiques, juges, apprentissage, journal des frais lu par la décision) et SANS ligne d'historique (voir plus
@@ -7172,6 +7177,8 @@ try { window._installWalletAccessors = _installWalletAccessors; } catch(e){}
 try { _installWalletAccessors(); } catch(e){}
 
 function setBotMode(isAuto) {
+  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : AUTO / MANU part au serveur en ordre SIGNÉ (19b) ; cette copie ne change qu'à sa réponse
+  try { const _o = window._auraOrdres; if (_o && _o.ecran() && _o.auto(isAuto)) return; } catch(e) {}
   const prev = S.botAutoMode;
   S.botAutoMode = !!isAuto;
   if(prev === S.botAutoMode) return;

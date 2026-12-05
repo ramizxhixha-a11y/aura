@@ -201,6 +201,7 @@
     sur(o, 'scripts', function () { return scripts(false); });
     if (S0) {
       o.ecran = ecran(S0); o.cycle = ent(val(S0, 'cycle'));
+      o.auto = lu(S0, 'botAutoMode') !== false;   // [SERVEUR PHASE 2 · 05/12/2026] AUTO / MANU (la valeur seule) : le bandeau de la tablette écran le montre (19)
       sur(o, 'modes', function () { return modes(S0); });
       sur(o, 'tendance', function () {
         var tl = lu(S0, 'tendance'); if (!tl || typeof tl !== 'object') return undefined;
