@@ -1,10 +1,10 @@
-# ÉTAT-AURA8 — 05/12/2026 (go serveur : un seul cerveau, la page de l'app sur un serveur loué 24 h/24, alarme de vie Sentry ; serveur pas encore créé) — token `20261205a` — À LIRE EN PREMIER (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 05/12/2026 (go serveur : AURA tourne sur un serveur loué 24 h/24 depuis le 05/12 20:41, la tablette est un écran, alarme de vie Sentry) — token `20261205a` — À LIRE EN PREMIER (≤ 20 Ko, banc-all le vérifie)
 
 Ce fichier dit OÙ EN EST AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Les règles de travail de Claude sont dans `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (`pont.js etat` du 05/12 : dernier état écrit le 22/11 10:57 ; Sentry : 0 événement en 14 j)
 - **Arrêtée depuis le 22/11 10:57** : tablette éteinte (Rams, 05/12) — 13 jours sans trader. Dernier état (*app*) : `20261121d` chargé, AA / EV / RE en play, **AUTO**, EV 2 306,75 $ (400 trades), RE 1 145,42 $ (0 trade), AA 115,66 $ (2 983 trades), 0 position ; 31 agents (9 bots, 22 analystes), 12 paires. Avant l'arrêt : 4 trous > 7 h en 3 jours (`pont.js journal`).
-- **go serveur (`20261205a`)** : AURA 24 h/24 sur un serveur loué (Hetzner UE) — `serveur/` ; tablette = ÉCRAN quand `serveur/cerveau.json` dit « serveur » (livré à « tablette »). **Serveur PAS ENCORE CRÉÉ** (attend de Rams : compte Hetzner, jeton API, PAT `aura-pont` dédié). Alarme prête : moniteur Sentry `aura8-serveur` (5 min, issue après 3 manqués) → mail. Suite : PASSATION « GO SERVEUR ».
+- **go serveur** : AURA tourne sur un serveur loué depuis le 05/12 20:41 (Hetzner CX23 Helsinki, id 179160738, 5,49 € + 0,50 € HT/mois) — `serveur/` ; amorce = backup pont du 05/12 20:39 (cycle 2234207) ; `serveur/cerveau.json` = « serveur » : la tablette est un ÉCRAN. *app* : rôle serveur, moteur qui bat, prix Binance reçus. Alarme : moniteur Sentry `aura8-serveur` (5 min, 3 manqués) → mail. PASSATION « GO SERVEUR ».
 - **Pont** : actif jusqu'au 22/11 (PAT du 14/11) ; muet ou suspendu → Sentry (« AURA8 · Pont direct … »). Tablette écran : il se tait, le serveur le tient (son PAT).
 - **Seuil appris fermé partout** (12/11, > 5 000 décisions à 5 et 15 min : ≈ −0,29 % net par décision, coût 0,275 %) : les bots à 15 min n'ont aucune information.
 - **Voix tendance RETIRÉE** (21/11, `S.tendance` gardé ; +224,70 $ en EV). **go libérer** : les bots ouvrent en EV (`js/18b`), le seuil appris ne ferme que le RE. RE : aucun ordre réel. Levier : index ×0 en EV.
@@ -62,7 +62,7 @@ Ajouté le 19/10 (G4, code sans appelant laissé en place) : 06 `openUrgence`, `
 27 points corrigés, 6 périmés, 7 énoncés faux rectifiés — `rejeu/audit-20261013/registre.md` §2–4.
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams)
-000. **go serveur, suite** (fiabilité, en cours) : créer le serveur (`serveur/creer.js`, jeton Hetzner de Rams), amorce = backup du pont pris sur la tablette rallumée, puis `serveur/cerveau.json` → « serveur ». Ensuite **phase 2** : les commandes de la tablette écran (AUTO / MANU, play, MANU) vers le serveur.
+000. **go serveur phase 2** (fiabilité) : les commandes de la tablette écran (AUTO / MANU, play, MANU) vers le serveur. À Rams : supprimer le jeton Hetzner « claude » (Security → API tokens).
 00. **go réel** (argent réel) : le RE n'envoie aucun ordre ; quoi exécuter (la voix est arrêtée en EV) : décision de Rams. Mise, clé, arrêt : Rams.
 0. **Observer l'EV libérée** (sans « go ») : au prochain backup, ouvertures des bots en EV (journal, P&L jour, « Mes paires · auj. »). **Bot Fibonacci** : lecture seule, fiche MAN ; ne vote pas (porte : aucune des 33 versions ne passe A).
 1. **Décision de Rams** : le levier de paire doit-il emprunter à l'index ×0 (règle P10) ? Sans réponse, rien ne change. **76b** (Rescue Bot) : porte d'abord ; **n° 61 partie bot** : seulement par une porte qui le justifie (go talent : N'ENTRE PAS) ; n° 75 attend un état réel où il agit.

@@ -20,16 +20,15 @@ async function api(m, chemin, corps) {
   if (!r.ok) fin(m + ' ' + chemin + ' → HTTP ' + r.status + ' ' + (j && j.error ? j.error.code + ' : ' + j.error.message : t.slice(0, 200)));
   return j;
 }
-async function offre() {
-  const [types, dcs] = await Promise.all([api('GET', '/server_types?per_page=50'), api('GET', '/datacenters?per_page=50')]);
-  const dispo = {};   // lieu → ids commandables
-  for (const d of dcs.datacenters) { const l = d.location.name; if (!LIEUX_UE.includes(l)) continue; (dispo[l] = dispo[l] || new Set()); d.server_types.available.forEach(id => dispo[l].add(id)); }
+async function offre() {   // disponibilité : server_types[].locations[].available (l'ancien /datacenters a été retiré : HTTP 410, constaté le 05/12/2026)
+  const types = await api('GET', '/server_types?per_page=50');
   const lignes = [];
   for (const t of types.server_types) {
-    if (t.deprecated || t.memory < RAM_MIN) continue;
+    if (t.deprecation || t.memory < RAM_MIN) continue;
+    const dispo = new Set((t.locations || []).filter(l => l.available && !l.deprecation).map(l => l.name));
     for (const p of t.prices) {
-      if (!LIEUX_UE.includes(p.location) || !(dispo[p.location] && dispo[p.location].has(t.id))) continue;
-      lignes.push({ type: t.name, lieu: p.location, cpu: t.cores, ram: t.memory, disque: t.disk, archi: t.architecture, prixMoisHT: Number(p.price_monthly.net) });
+      if (!LIEUX_UE.includes(p.location) || !dispo.has(p.location)) continue;
+      lignes.push({ type: t.name, lieu: p.location, cpu: t.cores, ram: t.memory, disque: t.disk, archi: t.architecture, prixMoisHT: Number(p.price_monthly.net), prixMoisTTC: Number(Number(p.price_monthly.gross).toFixed(2)) });
     }
   }
   lignes.sort((a, b) => a.prixMoisHT - b.prixMoisHT || a.type.localeCompare(b.type));
