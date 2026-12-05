@@ -94,6 +94,7 @@ function buildSnapshot() {
         memory:         (a.memory         || []).slice(-20),
         regimeFitness:  a.regimeFitness   || {},
         _judgments:     (a._judgments     || []).slice(-240),   // [FITNESS GLISSANTE · 16/09/2026] · [FENÊTRE APPRENANTE · 26/09/2026] 240 (FIT_KEEP, 03)
+        _mem:           (a._mem && typeof a._mem === 'object') ? a._mem : null,   // [GO MÉMOIRE · 06/12/2026] longueur apprise, notes des longueurs essayées, avance (03m)
         _probationUntil: a._probationUntil || 0,               // [GÉNOME · 16/09/2026]
         _bornCycle:     a._bornCycle      || 0
       })),
@@ -240,7 +241,7 @@ function buildSnapshot() {
 
       // Mémoires agents
       agentMemories: Object.fromEntries(
-        (S.agents || []).map(a => [a.id, (a.memory || []).slice(-30)])
+        (S.agents || []).map(a => [a.id, (a.memory || []).slice(-((typeof _memKeepMax === 'function') ? _memKeepMax() : 30))])   // [GO MÉMOIRE · 06/12/2026] toute la mémoire gardée (au plus FIT_KEEP, 03m) — avant : 30
       ),
       globalMemoryPool: (S.globalMemoryPool || []).slice(-50),
 
