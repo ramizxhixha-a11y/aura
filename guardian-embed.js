@@ -213,7 +213,8 @@ ready(function(){
      est écoulé. PLUS DE DRIVE OAUTH : la sauvegarde hors-navigateur passe désormais
      par le téléchargement de fichier + synchro Android (pas de connexion Google ici). */
   if(window.GuardianCore.autoBackup){
-    const tick = () => { try { window.GuardianCore.autoBackup.tick().then(r=>{
+    const tick = () => { try { if (window._auraCerveau && window._auraCerveau.ecran()) return;   // [SERVEUR · 05/12/2026] tablette écran : pas de backup d'un état qui ne vit plus
+      window.GuardianCore.autoBackup.tick().then(r=>{
       if(r&&r.ok){ console.log('[Guardian] backup auto · cycle #'+r.cycle); }
     }).catch(()=>{}); } catch(e){} };
     // [GEL BOOT 11/09/2026] le tick à +8 s (backup IDB : snapshot 1,5 Mo cloné + rotation par curseur)

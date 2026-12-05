@@ -1,0 +1,54 @@
+{
+"js/01-chrono-network.js": [
+[
+"  window.startSim = function startSim() {\n    // [SERVEUR · 05/12/2026] un seul cerveau (19-cerveau) : une tablette ÉCRAN (le serveur décide) ou dont l'avis n'est pas encore lu ne démarre pas\n    // le moteur ; les drapeaux play / pause des modes ne sont pas touchés (19 relance quand l'avis le permet).\n    try {\n      var _cv = window._auraCerveau;\n      if (_cv && !_cv.peutAgir()) {\n        if (_cv.ecran()) _toast('🖥 AURA tourne sur le serveur — cette tablette est un écran', 'info');\n        try { _updateBtn(false); } catch(e) {}\n        return;\n      }\n    } catch(e) {}\n    // ETAPE 3b · play IMPOSSIBLE si le compte TRADING du mode actif est vide.",
+"  window.startSim = function startSim() {\n    // ETAPE 3b · play IMPOSSIBLE si le compte TRADING du mode actif est vide."
+]
+],
+"js/08-learning-history-render.js": [
+[
+"function simTick() {\n  // [SERVEUR · 05/12/2026] filet : une tablette ÉCRAN ne bat jamais (19-cerveau arrête aussi l'intervalle de 01)\n  try { if (window._auraCerveau && !window._auraCerveau.peutAgir()) return; } catch (e) {}\n  // v7.2 Phase 18 · Perf monitoring (rolling window, sans impact perceptible)",
+"function simTick() {\n  // v7.2 Phase 18 · Perf monitoring (rolling window, sans impact perceptible)"
+]
+],
+"js/17-pont-lecture.js": [
+[
+"    });\n    // [SERVEUR · 05/12/2026] rôle de la page (serveur / tablette) et cerveau désigné : l'objet simple de 19-cerveau, copié sans rien appeler\n    sur(o, 'cerveau', function () { var c = lu(window, '_auraCerveauSt'); return (c && typeof c === 'object') ? { role: txt(lu(c, 'role'), 12), avis: txt(lu(c, 'avis'), 12) || null, source: txt(lu(c, 'source'), 60) || null, ecran: lu(c, 'ecran') === true, v: txt(lu(c, 'v'), 12) } : undefined; });\n    sur(o, 'arrets', function () { var th = SOURCES.throttle(); return Array.isArray(th) ? { n: th.length, derniers: copie(th.slice(0, 5), 2) } : undefined; });   // 00 les range du plus récent au plus ancien, 50 au plus",
+"    });\n    sur(o, 'arrets', function () { var th = SOURCES.throttle(); return Array.isArray(th) ? { n: th.length, derniers: copie(th.slice(0, 5), 2) } : undefined; });   // 00 les range du plus récent au plus ancien, 50 au plus"
+]
+],
+"js/17b-pont-direct.js": [
+[
+"  function avaler(e) { try { var s = window._auraSentry, x = new Error('AURA8 · Pont direct · faute de code dans le battement'), p = (e && typeof e.stack === 'string') ? e.stack : '', d = String(e); if (e && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name)) x.name = e.name; if (p.indexOf(d) === 0) p = p.slice(d.length); x.stack = [x.name + ': ' + x.message].concat(p.split('\\n').filter(function (l) { return /^\\s+at /.test(l); })).join('\\n'); if (s && typeof s.avalee === 'function') s.avalee(x); } catch (y) {} }   // rien du message d'origine : seules les lignes « at … » de la pile (code)\n  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; } function cerveauBloque() { try { var c = window._auraCerveau; return !!c && typeof c.peutAgir === 'function' && !c.peutAgir(); } catch (e) { return false; } } function pourEcran(m, c, corps) { var ok = !!pat && cerveauBloque() && ((m === 'GET' && /^\\/(contents\\/(etat\\.json|reponses\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json|backups\\/aura_guardian_full_\\d{8}-\\d{6}\\.json(\\.gz)?)|git\\/blobs\\/[0-9a-f]{40})$/.test(c)) || (m === 'PUT' && /^\\/contents\\/demandes\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c)) || (m === 'DELETE' && /^\\/contents\\/(demandes|reponses)\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c))); return ok ? gh(pat, m, DEPOT + c, corps, null, T_PUT) : Promise.reject(new Error(pat ? 'refusé : écran seulement, chemins permis seulement' : 'pont coupé sur cette tablette (PAT absent)')); }   // [SERVEUR · 05/12/2026] tablette ÉCRAN (19-cerveau) : le serveur tient le pont ; elle lit son état et lui demande un backup PAR ICI (_pont.ecran), sans voir le PAT, chemins permis seulement\n  function b64Octets(u8) {   // par blocs de 24 576 octets (multiple de 3 : les morceaux se concatènent sans bourrage au milieu)",
+"  function avaler(e) { try { var s = window._auraSentry, x = new Error('AURA8 · Pont direct · faute de code dans le battement'), p = (e && typeof e.stack === 'string') ? e.stack : '', d = String(e); if (e && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name)) x.name = e.name; if (p.indexOf(d) === 0) p = p.slice(d.length); x.stack = [x.name + ': ' + x.message].concat(p.split('\\n').filter(function (l) { return /^\\s+at /.test(l); })).join('\\n'); if (s && typeof s.avalee === 'function') s.avalee(x); } catch (y) {} }   // rien du message d'origine : seules les lignes « at … » de la pile (code)\n  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; }\n  function b64Octets(u8) {   // par blocs de 24 576 octets (multiple de 3 : les morceaux se concatènent sans bourrage au milieu)"
+],
+[
+"    if (busy || !actif || !pat) return;\n    var t = now(); if (cerveauBloque()) { peindre(); return; }   // [SERVEUR · 05/12/2026] tablette écran : ni état écrit, ni demande servie (un seul écrivain dans aura-pont)\n    if (st.pauseUntil > t + PAUSE_LONGUE) st.pauseUntil = t + PAUSE_LONGUE;   // horloge reculée : jamais plus d'une heure d'attente,",
+"    if (busy || !actif || !pat) return;\n    var t = now();\n    if (st.pauseUntil > t + PAUSE_LONGUE) st.pauseUntil = t + PAUSE_LONGUE;   // horloge reculée : jamais plus d'une heure d'attente,"
+],
+[
+"      if (!memoire().inst) mem.inst = now().toString(36);\n      var r = cerveauBloque() ? { st: 200, j: null } : await envoyerEtat();   // [SERVEUR · 05/12/2026] tablette écran : PAT contrôlé et gardé, etat.json du serveur pas écrasé\n      if (g !== gen) return;   // « Couper » pendant l'écriture : le PAT n'est pas gardé",
+"      if (!memoire().inst) mem.inst = now().toString(36);\n      var r = await envoyerEtat();\n      if (g !== gen) return;   // « Couper » pendant l'écriture : le PAT n'est pas gardé"
+],
+[
+"      var t, quand = now();\n      if (actif && cerveauBloque()) t = '🖥 écran · le serveur tient le pont : cette tablette n\\'écrit ni ne sert rien'; else if (st.etat === 'verif') t = 'contrôle du PAT…' + (st.msg ? ' · ' + st.msg : '') + ((actif && st.err) ? ' · ' + st.err + ' · nouvel essai ' + heure(st.pauseUntil) : '');\n      else if (st.etat === 'actif') t = '✅ actif · état envoyé ' + heure(st.etatAt) + ' · ' + st.servis + ' demande(s) servie(s)'",
+"      var t, quand = now();\n      if (st.etat === 'verif') t = 'contrôle du PAT…' + (st.msg ? ' · ' + st.msg : '') + ((actif && st.err) ? ' · ' + st.err + ' · nouvel essai ' + heure(st.pauseUntil) : '');\n      else if (st.etat === 'actif') t = '✅ actif · état envoyé ' + heure(st.etatAt) + ' · ' + st.servis + ' demande(s) servie(s)'"
+],
+[
+"  window._pontStatus = st;\n  window._pont = Object.freeze({ V: PONT_V, CMDS: CMDS.slice(), valider: valider, dateDuNom: dateDuNom, etat: construireEtat, diag: construireDiag, b64Texte: b64Texte, texteB64: texteB64, ecran: pourEcran });\n  window.pontDirectActiver = function () { activer(); };",
+"  window._pontStatus = st;\n  window._pont = Object.freeze({ V: PONT_V, CMDS: CMDS.slice(), valider: valider, dateDuNom: dateDuNom, etat: construireEtat, diag: construireDiag, b64Texte: b64Texte, texteB64: texteB64 });\n  window.pontDirectActiver = function () { activer(); };"
+]
+],
+"js/00s-sentry.js": [
+[
+"        release: 'aura8@' + st.token,\n        environment: force ? 'sonde' : (window.__AURA_ROLE === 'serveur' ? 'serveur' : 'tablette'),   // [SERVEUR · 05/12/2026]\n        transport: transport,",
+"        release: 'aura8@' + st.token,\n        environment: force ? 'sonde' : 'tablette',\n        transport: transport,"
+]
+],
+"guardian-embed.js": [
+[
+"  if(window.GuardianCore.autoBackup){\n    const tick = () => { try { if (window._auraCerveau && window._auraCerveau.ecran()) return;   // [SERVEUR · 05/12/2026] tablette écran : pas de backup d'un état qui ne vit plus\n      window.GuardianCore.autoBackup.tick().then(r=>{\n      if(r&&r.ok){ console.log('[Guardian] backup auto · cycle #'+r.cycle); }",
+"  if(window.GuardianCore.autoBackup){\n    const tick = () => { try { window.GuardianCore.autoBackup.tick().then(r=>{\n      if(r&&r.ok){ console.log('[Guardian] backup auto · cycle #'+r.cycle); }"
+]
+]
+}

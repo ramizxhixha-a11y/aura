@@ -237,6 +237,8 @@
       var run = lu(s, 'running');
       return { dernierTick: num(lu(s, 'tick'), 0), running: run === true ? true : (run === false ? false : null), err: txt(lu(s, 'err'), 200) || null, errAt: num(lu(s, 'errAt'), 0) };
     });
+    // [SERVEUR · 05/12/2026] rôle de la page (serveur / tablette) et cerveau désigné : l'objet simple de 19-cerveau, copié sans rien appeler
+    sur(o, 'cerveau', function () { var c = lu(window, '_auraCerveauSt'); return (c && typeof c === 'object') ? { role: txt(lu(c, 'role'), 12), avis: txt(lu(c, 'avis'), 12) || null, source: txt(lu(c, 'source'), 60) || null, ecran: lu(c, 'ecran') === true, v: txt(lu(c, 'v'), 12) } : undefined; });
     sur(o, 'arrets', function () { var th = SOURCES.throttle(); return Array.isArray(th) ? { n: th.length, derniers: copie(th.slice(0, 5), 2) } : undefined; });   // 00 les range du plus récent au plus ancien, 50 au plus
     return o;
   }

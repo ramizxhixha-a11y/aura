@@ -1,0 +1,204 @@
+// [SERVEUR · 05/12/2026] VERSION 20261205a · js/19-cerveau.js — UN SEUL CERVEAU (go serveur)
+// AURA tourne 24 h/24 sur un serveur loué (serveur/aura-serveur.js : CETTE page, sans écran, dans Chromium). Deux cerveaux à la fois, ce
+// serait deux histoires qui divergent et deux écrivains de etat.json dans aura-pont. Ce module dit qui décide :
+//   • le RÔLE de cette page : « serveur » si le lanceur l'a posé avant tout script (window.__AURA_ROLE), sinon « tablette » ;
+//   • le CERVEAU désigné : serveur/cerveau.json du dépôt du code, lu à la même origine que la page (GitHub Pages pour la tablette) au
+//     lancement, toutes les 5 min et au retour au premier plan ; le dernier avis LU est gardé (localStorage « aura_cerveau ») ;
+//   • une tablette dont le cerveau désigné est le serveur = ÉCRAN : le moteur ne bat pas (01 startSim refusé, 08 simTick muet), le pont
+//     n'écrit ni ne sert rien (17b), le backup auto Guardian ne part pas (guardian-embed) ; un bandeau montre l'état du serveur (etat.json
+//     d'aura-pont, lu PAR le pont de la tablette : 17b _pont.ecran) ; « Afficher l'état du serveur » = un backup demandé au serveur par le pont
+//     (commande « backup » de la liste fermée), écrit à la place de l'état de la tablette par le chemin des restaurations (09b2
+//     _writeChosenState, après une confirmation qui dit ce qui change), puis rechargement ;
+//   • tant que l'avis n'est pas connu (lancement hors ligne sans avis gardé), la tablette ne démarre pas le moteur ; 15 s sans réponse
+//     = « tablette » (le comportement d'avant), sans le garder.
+// Rien n'est remis à zéro : le battement est arrêté SANS stopSim (les drapeaux play / pause des modes ne bougent pas) ; quand l'avis
+// redevient « tablette », le moteur repart là où les drapeaux le disent.
+// Ce module ne connaît PAS le PAT du pont (17b seul le tient — banc-pont-direct P36) : il passe par window._pont.ecran, que 17b n'ouvre qu'à
+// une tablette écran et sur des chemins fermés (lire etat.json, une réponse, un backup ; déposer / retirer une demande).
+// Tout ce qui vient d'aura-pont est une DONNÉE : affichée par textContent, nombres relus par Number().
+(function () {
+  'use strict';
+  if (typeof window === 'undefined' || window._auraCerveau) return;
+
+  var V = '20261205a';
+  var LS_AVIS = 'aura_cerveau';
+  var CONF = 'serveur/cerveau.json';
+  var RELIRE_MS = 300000, INCONNU_MS = 15000, BANDEAU_MS = 60000, T_RESEAU = 20000, T_BACKUP = 240000, PAS_MS = 5000;
+  var RE_FICHIER = /^backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?$/;
+  var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
+
+  // état PUBLIC (objet simple, relu par 17-pont-lecture sans rien appeler)
+  var st = { v: V, role: role, avis: null, source: null, luAt: 0, err: null, ecran: false, serveur: null, serveurAt: 0, serveurErr: null, miroir: null };
+  window._auraCerveauSt = st;
+
+  function now() { return Date.now(); }
+  function txt(x, n) { return String(x === null || x === undefined ? '' : x).slice(0, n || 200); }
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function valide(a) { return a === 'serveur' || a === 'tablette'; }
+  function ecran() { return role === 'tablette' && st.avis === 'serveur'; }
+  function peutAgir() { return role === 'serveur' || (st.avis !== null && st.avis !== 'serveur'); }   // moteur et pont : jamais sur une tablette écran, ni avant l'avis
+  function toast(m, ms, niv) { try { if (typeof window.showToast === 'function') window.showToast(m, ms || 4000, niv || 'info'); } catch (e) {} }
+
+  // ── le moteur : arrêté sans toucher aux drapeaux des modes ; relancé comme le fait 01 au retour au premier plan ──
+  function arreterMoteur() {
+    try {
+      var s = window._auraSimState;
+      if (s && s.interval) { clearInterval(s.interval); s.interval = null; }
+      if (s) s.running = false;
+      try { (new Function('try{_simRunning=false;_simInterval=null}catch(e){}'))(); } catch (e) {}
+      if (typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(false);
+    } catch (e) {}
+  }
+  function relancerMoteur() {
+    try {
+      if (!peutAgir() || window._stateReady !== true || typeof window.startSim !== 'function') return;
+      var s = window._auraSimState; if (s && s.running && s.interval) return;
+      var veut = typeof window._isModeRunning === 'function' && ['sim', 'paperReal', 'real'].some(function (m) { return !!window._isModeRunning(m); });
+      if (veut) window.startSim();
+    } catch (e) {}
+  }
+
+  // ── l'avis ──
+  function appliquer(a, source, garder) {
+    if (!valide(a)) return;
+    var avant = st.avis, ecranAvant = ecran();
+    st.avis = a; st.source = source; st.luAt = now(); st.err = null;
+    if (garder) lsSet(LS_AVIS, a);
+    st.ecran = ecran();
+    if (st.ecran && !ecranAvant) { arreterMoteur(); poserBandeau(); lireServeur(); toast('🖥 AURA tourne sur le serveur : cette tablette est un écran', 6000, 'info'); }
+    else if (!st.ecran && (ecranAvant || avant === null)) { retirerBandeau(); relancerMoteur(); }
+    peindre();
+  }
+  function lireAvis() {
+    if (role !== 'tablette') return Promise.resolve();
+    var ac = null; try { ac = new AbortController(); } catch (e) {}
+    var to = setTimeout(function () { try { if (ac) ac.abort(); } catch (e) {} }, T_RESEAU);
+    return fetch(CONF + '?t=' + now(), { cache: 'no-store', signal: ac ? ac.signal : undefined }).then(function (r) {
+      if (r.status === 404) return { cerveau: 'tablette', _absent: true };   // pas de fichier = pas de serveur désigné
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      clearTimeout(to);
+      var a = j && typeof j === 'object' ? j.cerveau : null;
+      if (!valide(a)) { st.err = 'cerveau.json illisible'; peindre(); return; }
+      appliquer(a, j._absent ? 'dépôt (fichier absent)' : 'dépôt', true);
+    }, function (e) { clearTimeout(to); st.err = 'avis non lu : ' + txt(e && e.message, 80); peindre(); });
+  }
+
+  // ── le serveur vu par aura-pont : par le pont de la tablette (17b _pont.ecran), qui garde le PAT ──
+  function gh(methode, chemin, corps) {   // → { st, j } (JSON relu par 17b) ; rejet : réseau, pont coupé, ou chemin refusé
+    var P = window._pont;
+    if (!P || typeof P.ecran !== 'function') return Promise.reject(new Error('pont absent'));
+    return P.ecran(methode, chemin, corps);
+  }
+  function b64(s) { var b = new TextEncoder().encode(s), o = ''; for (var i = 0; i < b.length; i += 24576) o += String.fromCharCode.apply(null, b.subarray(i, i + 24576)); return btoa(o); }
+  function octets(s) { var bin = atob(String(s).replace(/\s+/g, '')), u = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+  function deB64(s) { return new TextDecoder().decode(octets(s)); }
+  function lireServeur() {
+    if (!ecran()) return Promise.resolve();
+    return gh('GET', '/contents/etat.json').then(function (r) {
+      if (r.st !== 200 || !r.j || typeof r.j.content !== 'string') throw new Error('GitHub ' + r.st + (r.st === 401 ? ' (PAT expiré ou révoqué)' : ''));
+      var j = JSON.parse(deB64(r.j.content)), m = (j && j.modes && typeof j.modes === 'object') ? j.modes : {};
+      var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };
+      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
+      st.serveurAt = now(); st.serveurErr = null; peindre();
+    }).catch(function (e) { st.serveurErr = txt(e && e.message, 120); peindre(); });
+  }
+
+  // ── « Afficher l'état du serveur » : backup demandé au serveur par le pont, écrit par le chemin des restaurations ──
+  function idDemande() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }, r = ''; for (var i = 0; i < 6; i++) r += 'abcdefghijklmnopqrstuvwxyz0123456789'.charAt(Math.floor(Math.random() * 36));
+    return d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + '-' + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + '-' + r; }
+  function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  async function gunzip(buf) {
+    if (typeof DecompressionStream !== 'function') throw new Error('décompression indisponible sur cet appareil');
+    var flux = new Response(buf).body.pipeThrough(new DecompressionStream('gzip'));
+    return await new Response(flux).text();
+  }
+  async function retirer(chemin, sha) { try { if (!sha) { var g = await gh('GET', chemin); sha = g.st === 200 && g.j ? g.j.sha : null; } if (sha) await gh('DELETE', chemin, { message: 'ménage de la tablette', sha: sha }); } catch (e) {} }
+  async function afficherServeur() {
+    if (!ecran() || st.miroir === 'en cours') return;
+    var fail = function (m) { st.miroir = '⛔ ' + m; peindre(); toast('⛔ ' + m, 6000, 'warn'); };
+    st.miroir = 'en cours'; peindre();
+    var id = idDemande();
+    try {
+      var w = await gh('PUT', '/contents/demandes/' + id + '.json', { message: 'demande ' + id + ' · backup (écran de la tablette)', content: b64(JSON.stringify({ id: id, cmd: 'backup', t: now(), ttl: 900, args: {} })) });
+      if (w.st !== 200 && w.st !== 201) return fail('demande refusée par GitHub (' + w.st + ')');
+      var shaDem = (w.j && w.j.content && w.j.content.sha) || null, shaRep = null, rep = null, fin = now() + T_BACKUP;
+      while (now() < fin && !rep) {
+        await attendre(PAS_MS);
+        var g = await gh('GET', '/contents/reponses/' + id + '.json');
+        if (g.st === 404) continue;
+        if (g.st !== 200 || !g.j || typeof g.j.content !== 'string') return fail('réponse illisible (' + g.st + ')');
+        shaRep = g.j.sha || null; rep = JSON.parse(deB64(g.j.content));
+      }
+      if (!rep) return fail('le serveur n\'a pas répondu en 4 min (éteint ou hors ligne ?)');
+      if (!rep.ok || !rep.r || !RE_FICHIER.test(String(rep.r.fichier || ''))) return fail('le serveur a refusé : ' + txt(rep.err || 'réponse sans fichier', 140));
+      var f = await gh('GET', '/contents/' + rep.r.fichier);   // au-delà de 1 Mo, l'API « contents » ne donne que le sha : le contenu vient du blob
+      if (f.st !== 200 || !f.j || !/^[0-9a-f]{40}$/.test(String(f.j.sha))) return fail('backup introuvable (' + f.st + ')');
+      var bl = await gh('GET', '/git/blobs/' + f.j.sha);
+      if (bl.st !== 200 || !bl.j || typeof bl.j.content !== 'string') return fail('backup illisible (' + bl.st + ')');
+      var buf = octets(bl.j.content), texte = /\.gz$/.test(rep.r.fichier) ? await gunzip(buf) : new TextDecoder().decode(buf); bl = null;
+      var env = JSON.parse(texte); texte = null;
+      var snap = env && env._type === 'aura_guardian_full' ? env.aura : null;
+      var refus = typeof window._chosenStateRefus === 'function' ? window._chosenStateRefus(snap) : 'restauration indisponible';
+      if (refus) return fail('état du serveur refusé : ' + refus);
+      var dit = typeof window._chosenStateText === 'function' ? window._chosenStateText(snap) : '';
+      st.miroir = null; peindre();
+      if (!window.confirm('Afficher sur cette tablette l\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\nIl remplace l\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + dit)) { retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep); return; }
+      var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };
+      retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep);
+      if (!ecrit.idb) return fail('écriture refusée par le stockage : l\'état de la tablette est resté entier');   // 09b2 a déjà levé sa garde de sauvegarde
+      setTimeout(function () { try { location.reload(); } catch (e) {} }, 300);
+    } catch (e) { fail('réseau : ' + txt(e && e.message, 120)); }
+  }
+
+  // ── le bandeau (texte FIXE ; ce qui vient d'aura-pont passe par textContent) ──
+  function el(id) { try { return document.getElementById(id); } catch (e) { return null; } }
+  function poserBandeau() {
+    try {
+      if (!document.body) { document.addEventListener('DOMContentLoaded', poserBandeau, { once: true }); return; }
+      if (el('auraCerveauBandeau')) return;
+      var b = document.createElement('div');
+      b.id = 'auraCerveauBandeau';
+      b.style.cssText = 'margin:6px 10px;padding:8px 12px;border-radius:12px;border:1.5px solid rgba(56,212,245,.45);background:rgba(56,212,245,.08);color:var(--t1,#e8f0ff);font-size:12px;line-height:1.45;';
+      b.innerHTML = '<div style="font-weight:800;color:#38d4f5;">🖥 AURA tourne sur le serveur · cette tablette est un écran</div>'
+        + '<div id="auraCerveauServeur" style="margin-top:3px;"></div>'
+        + '<div style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici. Les chiffres de l\'app en dessous sont ceux de la dernière copie affichée ; les commandes de cette tablette n\'agissent pas sur le serveur.</div>'
+        + '<div style="display:flex;gap:8px;margin-top:6px;align-items:center;"><button id="auraCerveauMiroir" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;">↻ Afficher l’état du serveur</button><span id="auraCerveauMiroirEtat" style="font-size:10.5px;color:var(--t3,#8899aa);"></span></div>';
+      var sb = el('statusBar');
+      if (sb && sb.parentNode) sb.insertAdjacentElement('afterend', b); else document.body.insertBefore(b, document.body.firstChild);
+      var bt = el('auraCerveauMiroir'); if (bt) bt.onclick = function () { afficherServeur(); };
+      peindre();
+    } catch (e) {}
+  }
+  function retirerBandeau() { try { var b = el('auraCerveauBandeau'); if (b && b.parentNode) b.parentNode.removeChild(b); } catch (e) {} }
+  function f2(v) { return (typeof v === 'number' && isFinite(v)) ? v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
+  function peindre() {
+    try {
+      var e = el('auraCerveauServeur'); if (!e) return;
+      var s = st.serveur, t;
+      if (!s) t = st.serveurErr ? '⚠ état du serveur illisible : ' + st.serveurErr : 'lecture de l’état du serveur…';
+      else {
+        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };
+        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')
+          + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');
+      }
+      e.textContent = t;
+      var m = el('auraCerveauMiroirEtat'); if (m) m.textContent = st.miroir === 'en cours' ? 'le serveur prépare un backup (jusqu’à 2 min)…' : (st.miroir || '');
+    } catch (err) {}
+  }
+
+  // ── démarrage ──
+  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur });
+  if (role === 'tablette') {
+    var garde = lsGet(LS_AVIS);
+    if (valide(garde)) { st.avis = garde; st.source = 'gardé'; st.ecran = ecran(); if (st.ecran) poserBandeau(); }
+    lireAvis();
+    setTimeout(function () { if (st.avis === null) appliquer('tablette', 'défaut (avis non lu en ' + INCONNU_MS / 1000 + ' s)', false); }, INCONNU_MS);
+    setInterval(function () { lireAvis(); }, RELIRE_MS);
+    setInterval(function () { if (ecran()) { if (document.visibilityState === 'visible') lireServeur(); peindre(); } }, BANDEAU_MS);
+    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { lireAvis(); if (ecran()) lireServeur(); } }); } catch (e) {}
+    if (st.ecran) lireServeur();
+  } else { st.avis = 'serveur'; st.source = 'rôle de la page'; st.luAt = now(); }
+})();

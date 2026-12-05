@@ -88,9 +88,9 @@ function erreur(w, msg) { return vm.runInContext('(function lanceur_de_test(){ t
 
   /* ─────────── A · statique ─────────── */
   await T('A1 HTML : 00 → js/00r-sentry-sdk.min.js → js/00s-sentry.js → 02, au token', () => {
-    const src = [...html.matchAll(/<script[^>]*\bsrc="([^"?]+)(\?v=[0-9a-z]+)?"/g)].map(m => [m[1], m[2]]);
+    const src = [...html.matchAll(/<script[^>]*\bsrc="([^"?]+)(\?v=[0-9a-z]+)?"/g)].map(m => [m[1], m[2]]);   // [GO SERVEUR · 05/12/2026] 19-cerveau juste après 00s (le cerveau est connu avant 01 / 08 / 17b)
     const i = src.findIndex(s => s[0] === 'js/00-backup-state.js');
-    assert.deepStrictEqual(src.slice(i, i + 4).map(s => s[0]), ['js/00-backup-state.js', 'js/00r-sentry-sdk.min.js', 'js/00s-sentry.js', 'js/02-state-init.js']);
+    assert.deepStrictEqual(src.slice(i, i + 5).map(s => s[0]), ['js/00-backup-state.js', 'js/00r-sentry-sdk.min.js', 'js/00s-sentry.js', 'js/19-cerveau.js', 'js/02-state-init.js']);
     assert.ok(src.slice(i + 1, i + 3).every(s => s[1] === '?v=' + TOK));
   });
   await T('A2 SDK = sortie de la recette rejeu/sentry/construire.sh (sha-256), un seul nom global __auraSentrySdk, aucun stockage ni console', () => {

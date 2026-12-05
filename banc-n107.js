@@ -137,7 +137,7 @@ T('K8 · textes, constantes, garde : motif « code » FIXE (rien de GitHub, pas 
   assert.ok(p.includes('VERIF_MS = 86400000') && /function muet\(code\) \{[^\n]*t - m\.muet >= VERIF_MS\) signaler\(code\)/.test(p));
   assert.ok(p.includes("st.pauseUntil = now() + Math.min(PAUSE_MAX, POLL_MS * Math.pow(2, Math.min(st.suite, 5))); }"), 'pause de faute = formule de echec');
   assert.ok(M.PONT.split('\n').length <= 501, '≤ 500 lignes');
-  const A = fs.readFileSync(AVANT, 'utf8').split('\n'), N = M.PONT.split('\n');
+  const A = fs.readFileSync(AVANT, 'utf8').split('\n'), N = require('./banc-fixtures/sans-serveur.js')(M.PONT, 'js/17b-pont-direct.js').split('\n');   // [GO SERVEUR · 05/12/2026] retouche serveur retirée (banc-serveur.js la tient)
   const seulA = A.filter(l => !N.includes(l)), seulN = N.filter(l => !A.includes(l));
   assert.deepStrictEqual(seulA.map(l => l.trim().slice(0, 40)), ["//     un backup — elle lit les accesseu", "controle: 'muet · contrôle du PAT non co", "var to = setTimeout(function () { to = n", "}).then(function (o) { fin(); oui(o); },", "} catch (e) { echec({ st: 0, j: { messag"], 'lignes d\'avant changées');
   assert.strictEqual(seulN.length, 8, 'lignes nouvelles : en-tête, SIGNAUX, commentaire, reseau + faute, avaler, délai, rejet de la requête, catch');

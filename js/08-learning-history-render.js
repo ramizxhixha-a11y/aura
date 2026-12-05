@@ -2869,6 +2869,8 @@ function _bgModeWatch(tk) {
 window._bgModeWatch = _bgModeWatch;
 
 function simTick() {
+  // [SERVEUR · 05/12/2026] filet : une tablette ÉCRAN ne bat jamais (19-cerveau arrête aussi l'intervalle de 01)
+  try { if (window._auraCerveau && !window._auraCerveau.peutAgir()) return; } catch (e) {}
   // v7.2 Phase 18 · Perf monitoring (rolling window, sans impact perceptible)
   const _perfStart = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
   tick++;
