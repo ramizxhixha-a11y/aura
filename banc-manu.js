@@ -290,5 +290,29 @@ T('B1 · briques MAN : même lecture que la fiche (décision commune, même mise
   assert.ok(codeStrict(fnSrc(s09f2, 'updateManBricks')).includes("_manPlan(pair, true)"), 'la brique lit _manPlan');
 });
 
+T('S1 · [SERVEUR PHASE 2 · 05/12/2026] ordre « ouvrir » (19b) : _openManTrade(paire, sens, valeurs) ouvre avec la fiche de la TABLETTE, pas le DOM du serveur ; sur un écran, la fiche envoie l\'ordre et rien ne s\'ouvre ici', () => {
+  let ctx = mkCtx(); ctx.S.pairStates['ETH/USDT'].stake = 7; ctx.S.pairStates['ETH/USDT'].pairLeverage = 3;
+  fieldsOf(ctx, 'ETH/USDT', { stake: 999, lev: 5, tpp: 9, slp: 9 });   // la fiche du SERVEUR (jamais ouverte, headless) : ignorée
+  const pos = run(ctx, '_openManTrade("ETH/USDT", "long", { mise: 60, levier: 1, tpPct: 0.6, slPct: 0.45, perteMaxPct: 3, dureeMin: 45 })');
+  assert.ok(pos && pos.side === 'long' && pos.stakeUsdt === 60, JSON.stringify(pos && pos.stakeUsdt));
+  assert.ok(Math.abs(pos.tp - pos.entryPrice * 1.006) < 1e-6 && Math.abs(pos.sl - pos.entryPrice * 0.9955) < 1e-6, 'TP / SL de l\'ordre, du bon côté');
+  assert.strictEqual(pos._manMaxLossPct, 3); assert.strictEqual(pos._manTimeoutMin, 45);
+  assert.strictEqual(ctx.S.pairStates['ETH/USDT'].stake, 7, 'mise de la paire rendue'); assert.strictEqual(ctx.S.pairStates['ETH/USDT'].pairLeverage, 3, 'levier rendu');
+  // sans consignes dans l'ordre : les défauts de la fiche (2 % / 60 min), comme sur la tablette
+  ctx = mkCtx(); const p2 = run(ctx, '_openManTrade("SOL/USDT", "short", { mise: 30, levier: 1, tpPct: null, slPct: null, perteMaxPct: null, dureeMin: null })');
+  assert.ok(p2 && p2.side === 'short'); assert.strictEqual(p2._manMaxLossPct, 2.0); assert.strictEqual(p2._manTimeoutMin, 60);
+  // tablette ÉCRAN : la fiche part au serveur (19b « ouvrir ») avec SES valeurs, et rien ne s'ouvre sur la copie
+  ctx = mkCtx(); let envoye = null; ctx._auraOrdres = { ecran: () => true, ouvrir: o => { envoye = JSON.parse(JSON.stringify(o)); return true; } };
+  ctx.S._manConsignes = { 'SOL/USDT': { maxLossPct: 1.5, timeoutMin: 30 } };
+  fieldsOf(ctx, 'SOL/USDT', { stake: 50, lev: 2, tpp: 1, slp: 0.5 });
+  assert.strictEqual(run(ctx, '_openManTrade("SOL/USDT", "short")'), null);
+  assert.deepStrictEqual(envoye, { paire: 'SOL/USDT', sens: 'short', mise: 50, levier: 2, tpPct: 1, slPct: 0.5, perteMaxPct: 1.5, dureeMin: 30 });
+  assert.strictEqual(ctx.S.openPositions.length, 0, 'rien d\'ouvert sur la copie');
+  // témoin : même fiche, tablette CERVEAU (écran faux) → ouvert sur place
+  ctx = mkCtx(); envoye = null; ctx._auraOrdres = { ecran: () => false, ouvrir: o => { envoye = o; return true; } };
+  fieldsOf(ctx, 'SOL/USDT', { stake: 50, lev: 1, tpp: 1, slp: 0.5 });
+  assert.ok(run(ctx, '_openManTrade("SOL/USDT", "short")')); assert.strictEqual(envoye, null);
+});
+
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');
 process.exit(fail ? 1 : 0);
