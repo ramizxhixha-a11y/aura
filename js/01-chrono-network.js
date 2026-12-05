@@ -373,6 +373,16 @@ window._auraGetGlobalS = _auraGetGlobalS;
     } catch(e) { return false; }
   }
   window.startSim = function startSim() {
+    // [SERVEUR · 05/12/2026] un seul cerveau (19-cerveau) : une tablette ÉCRAN (le serveur décide) ou dont l'avis n'est pas encore lu ne démarre pas
+    // le moteur ; les drapeaux play / pause des modes ne sont pas touchés (19 relance quand l'avis le permet).
+    try {
+      var _cv = window._auraCerveau;
+      if (_cv && !_cv.peutAgir()) {
+        if (_cv.ecran()) _toast('🖥 AURA tourne sur le serveur — cette tablette est un écran', 'info');
+        try { _updateBtn(false); } catch(e) {}
+        return;
+      }
+    } catch(e) {}
     // ETAPE 3b · play IMPOSSIBLE si le compte TRADING du mode actif est vide.
     // (L'injection alimente la CAISSE ; il faut transferer vers le trading avant.)
     try {

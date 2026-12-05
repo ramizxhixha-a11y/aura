@@ -87,7 +87,7 @@
   // [GO N° 107 · 16/11/2026] faute de CODE dans le battement : avant, toute exception y était prise pour une coupure du réseau (echec st 0) → muet SANS signal. Désormais seul un rejet RÉSEAU de gh() (fetch rejeté, délai) porte la marque reseau ; toute autre exception = faute : tout de suite à Sentry (avalee, warning : message FIXE, type et pile), début de panne (muet, motif code : 24 h comme les autres), même pause qu'un échec.
   function reseau(e) { var x = new Error(txt(e && e.message !== undefined ? e.message : e, 200)); x.reseau = 1; return x; } function faute(e) { if (!actif) return; muet('code'); avaler(e); st.echecs++; st.suite++; incident('faute de code : ' + txt(e && e.message !== undefined ? e.message : e, 110)); st.pauseUntil = now() + Math.min(PAUSE_MAX, POLL_MS * Math.pow(2, Math.min(st.suite, 5))); }
   function avaler(e) { try { var s = window._auraSentry, x = new Error('AURA8 · Pont direct · faute de code dans le battement'), p = (e && typeof e.stack === 'string') ? e.stack : '', d = String(e); if (e && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name)) x.name = e.name; if (p.indexOf(d) === 0) p = p.slice(d.length); x.stack = [x.name + ': ' + x.message].concat(p.split('\n').filter(function (l) { return /^\s+at /.test(l); })).join('\n'); if (s && typeof s.avalee === 'function') s.avalee(x); } catch (y) {} }   // rien du message d'origine : seules les lignes « at … » de la pile (code)
-  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; }
+  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; } function cerveauBloque() { try { var c = window._auraCerveau; return !!c && typeof c.peutAgir === 'function' && !c.peutAgir(); } catch (e) { return false; } } function pourEcran(m, c, corps) { var ok = !!pat && cerveauBloque() && ((m === 'GET' && /^\/(contents\/(etat\.json|reponses\/\d{8}-\d{6}-[a-z0-9]{6}\.json|backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?)|git\/blobs\/[0-9a-f]{40})$/.test(c)) || (m === 'PUT' && /^\/contents\/demandes\/\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(c)) || (m === 'DELETE' && /^\/contents\/(demandes|reponses)\/\d{8}-\d{6}-[a-z0-9]{6}\.json$/.test(c))); return ok ? gh(pat, m, DEPOT + c, corps, null, T_PUT) : Promise.reject(new Error(pat ? 'refusé : écran seulement, chemins permis seulement' : 'pont coupé sur cette tablette (PAT absent)')); }   // [SERVEUR · 05/12/2026] tablette ÉCRAN (19-cerveau) : le serveur tient le pont ; elle lit son état et lui demande un backup PAR ICI (_pont.ecran), sans voir le PAT, chemins permis seulement
   function b64Octets(u8) {   // par blocs de 24 576 octets (multiple de 3 : les morceaux se concatènent sans bourrage au milieu)
     var out = [], PAS = 24576;
     for (var i = 0; i < u8.length; i += PAS) out.push(btoa(String.fromCharCode.apply(null, u8.subarray(i, i + PAS))));
@@ -371,7 +371,7 @@
   }
   async function cycle() {
     if (busy || !actif || !pat) return;
-    var t = now();
+    var t = now(); if (cerveauBloque()) { peindre(); return; }   // [SERVEUR · 05/12/2026] tablette écran : ni état écrit, ni demande servie (un seul écrivain dans aura-pont)
     if (st.pauseUntil > t + PAUSE_LONGUE) st.pauseUntil = t + PAUSE_LONGUE;   // horloge reculée : jamais plus d'une heure d'attente,
     if (etatDu > t + ETAT_MS) etatDu = t + ETAT_MS;                           // ni plus de 5 min sans état
     if (t < st.pauseUntil || !enLigne()) { peindre(); return; }
@@ -433,7 +433,7 @@
       if (g !== gen) return;   // « Couper » pendant le contrôle : on s'arrête là
       if (!v.ok) { st.msg = '⛔ ' + v.msg; laisse = (v.code === 'reseau' || v.code === 'limite'); return; }
       if (!memoire().inst) mem.inst = now().toString(36);
-      var r = await envoyerEtat();
+      var r = cerveauBloque() ? { st: 200, j: null } : await envoyerEtat();   // [SERVEUR · 05/12/2026] tablette écran : PAT contrôlé et gardé, etat.json du serveur pas écrasé
       if (g !== gen) return;   // « Couper » pendant l'écriture : le PAT n'est pas gardé
       if (!bon(r)) { st.msg = '⛔ écriture refusée dans aura-pont (permission Contents : Read and write ?) · ' + ghMsg(r); laisse = !r.st; return; }
       if (!lsSet(LS_PAT, brut)) { st.msg = '⛔ le stockage de l\'appareil refuse l\'écriture'; return; }
@@ -455,7 +455,7 @@
     try {
       var e = el('pontDirectEtat'); if (!e) return;
       var t, quand = now();
-      if (st.etat === 'verif') t = 'contrôle du PAT…' + (st.msg ? ' · ' + st.msg : '') + ((actif && st.err) ? ' · ' + st.err + ' · nouvel essai ' + heure(st.pauseUntil) : '');
+      if (actif && cerveauBloque()) t = '🖥 écran · le serveur tient le pont : cette tablette n\'écrit ni ne sert rien'; else if (st.etat === 'verif') t = 'contrôle du PAT…' + (st.msg ? ' · ' + st.msg : '') + ((actif && st.err) ? ' · ' + st.err + ' · nouvel essai ' + heure(st.pauseUntil) : '');
       else if (st.etat === 'actif') t = '✅ actif · état envoyé ' + heure(st.etatAt) + ' · ' + st.servis + ' demande(s) servie(s)'
         + (!enLigne() ? ' · hors ligne : le pont attend le réseau' : (quand < st.pauseUntil ? ' · en pause jusqu\'à ' + heure(st.pauseUntil) : ''))
         + ((st.err && quand - st.errAt < 3600000) ? ' · dernier incident ' + heure(st.errAt) + ' : ' + st.err : '');
@@ -489,7 +489,7 @@
 
   // ── démarrage : inerte sans PAT ──
   window._pontStatus = st;
-  window._pont = Object.freeze({ V: PONT_V, CMDS: CMDS.slice(), valider: valider, dateDuNom: dateDuNom, etat: construireEtat, diag: construireDiag, b64Texte: b64Texte, texteB64: texteB64 });
+  window._pont = Object.freeze({ V: PONT_V, CMDS: CMDS.slice(), valider: valider, dateDuNom: dateDuNom, etat: construireEtat, diag: construireDiag, b64Texte: b64Texte, texteB64: texteB64, ecran: pourEcran });
   window.pontDirectActiver = function () { activer(); };
   window.pontDirectCouper = function () { couper(); };
   window.pontDirectEnvoyer = function () { if (!actif) return; etatDu = 0; cycle(); };   // un état tout de suite (une attente demandée par GitHub reste respectée)

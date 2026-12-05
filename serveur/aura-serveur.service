@@ -1,0 +1,23 @@
+# [SERVEUR · 05/12/2026] serveur/aura-serveur.service — AURA sur le serveur (installé par serveur/installer.sh dans /etc/systemd/system/)
+[Unit]
+Description=AURA8 - la page de l'app sur le serveur, 24 h/24 (go serveur)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=aura
+Group=aura
+EnvironmentFile=/etc/aura/aura.env
+Environment=PLAYWRIGHT_BROWSERS_PATH=/var/lib/aura/navigateurs
+Environment=TZ=Europe/Brussels
+Environment=NODE_ENV=production
+WorkingDirectory=/opt/aura/code/serveur
+ExecStart=/usr/bin/node /opt/aura/code/serveur/aura-serveur.js
+Restart=always
+RestartSec=30
+TimeoutStopSec=90
+KillMode=mixed
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

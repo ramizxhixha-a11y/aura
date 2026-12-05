@@ -212,7 +212,7 @@
       client = new SDK.BrowserClient({
         dsn: DSN,
         release: 'aura8@' + st.token,
-        environment: force ? 'sonde' : 'tablette',
+        environment: force ? 'sonde' : (window.__AURA_ROLE === 'serveur' ? 'serveur' : 'tablette'),   // [SERVEUR · 05/12/2026]
         transport: transport,
         transportOptions: { bufferSize: 10 },
         stackParser: SDK.defaultStackParser,

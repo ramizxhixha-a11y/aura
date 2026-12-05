@@ -1,0 +1,22 @@
+#cloud-config
+# [SERVEUR · 05/12/2026] serveur/cloud-init.yaml — MODÈLE du premier démarrage du serveur (go serveur).
+# Les @@…@@ sont remplis par serveur/creer.js AU MOMENT de la création (dans la session de Claude) et partent seulement à l'API
+# Hetzner : la version remplie n'est jamais écrite dans le dépôt, sur disque ni en mémoire.
+# Ce que fait ce fichier : poser /etc/aura/aura.env (secrets, 0640 root:aura), cloner le dépôt du code, lancer serveur/installer.sh.
+# Aucune connexion entrante n'est ouverte (pare-feu Hetzner sans règle entrante, aucune clé SSH déposée) : le serveur ne fait que
+# sortir vers GitHub, Binance, CoinGecko et Sentry.
+write_files:
+  - path: /etc/aura/aura.env
+    permissions: '0600'
+    owner: root:root
+    content: |
+      AURA_PONT_PAT=@@PONT_PAT@@
+      AURA_SENTRY_DSN=@@SENTRY_DSN@@
+      AURA_SENTRY_CRON=aura8-serveur
+      AURA_AMORCE=@@AMORCE@@
+      AURA_AMORCE_SHA256=@@AMORCE_SHA256@@
+      AURA_BRANCHE=@@BRANCHE@@
+      AURA_CODE=/opt/aura/code
+      AURA_ETAT=/var/lib/aura
+runcmd:
+  - [bash, -c, "mkdir -p /opt/aura && git clone --depth 1 --branch @@BRANCHE@@ https://github.com/ramizxhixha-a11y/aura /opt/aura/code > /var/log/aura-installer.log 2>&1 && bash /opt/aura/code/serveur/installer.sh >> /var/log/aura-installer.log 2>&1"]

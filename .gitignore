@@ -3,3 +3,6 @@ rejeu/out/
 rejeu/backups/
 rejeu/code_*/
 rejeu/marche/
+
+# [SERVEUR · 05/12/2026] dépendances du lanceur (installées sur le serveur, jamais dans le dépôt)
+serveur/node_modules/

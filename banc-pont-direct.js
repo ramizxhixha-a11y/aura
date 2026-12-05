@@ -747,7 +747,9 @@ T('P35 · textes : de l\'app, le pont n\'appelle que buildSnapshot, _perfOp, (go
   assert.deepStrictEqual([...new Set(p.match(/window\._perfOp|window\.buildSnapshot|window\.(?!(?:add|remove)EventListener)\w+\s*\(/g) || [])].sort(), ['window._perfOp', 'window.buildSnapshot'], 'de l\'app, le pont n\'appelle que buildSnapshot et _perfOp');
   // [GO PONT · 14/11/2026] relecture : la règle ci-dessus ne voit que « window.X( » — liste FERMÉE de ce que 17b lit sur window (un alias s'y verrait) ;
   // depuis go pont : _auraSentry, dont seul signal() est appelé (banc-pont-signal S7), avec un texte de SIGNAUX.
-  assert.deepStrictEqual([...new Set(p.match(/window\.\w+/g))].sort(), ['window._auraLastOp', 'window._auraSentry', 'window._perfOp', 'window._pont', 'window._pontLecture', 'window._pontStatus', 'window._stateReady', 'window.addEventListener', 'window.buildSnapshot', 'window.pontDirectActiver', 'window.pontDirectCouper', 'window.pontDirectEnvoyer', 'window.removeEventListener'], 'ce que le pont lit sur window');
+  // [GO SERVEUR · 05/12/2026] + window._auraCerveau (19-cerveau) : lu par cerveauBloque() seulement — peutAgir() faux = tablette ÉCRAN : le pont se tait
+  // et n'ouvre que _pont.ecran (chemins fermés, PAT jamais donné ; banc-serveur.js).
+  assert.deepStrictEqual([...new Set(p.match(/window\.\w+/g))].sort(), ['window._auraCerveau', 'window._auraLastOp', 'window._auraSentry', 'window._perfOp', 'window._pont', 'window._pontLecture', 'window._pontStatus', 'window._stateReady', 'window.addEventListener', 'window.buildSnapshot', 'window.pontDirectActiver', 'window.pontDirectCouper', 'window.pontDirectEnvoyer', 'window.removeEventListener'], 'ce que le pont lit sur window');
   assert.ok(M.PONT.startsWith('// ═══ [PONT DIRECT · 11/10/2026] VERSION ' + PONT_TOK + ' · « go pont »')); assert.ok(M.LECT.startsWith('// ═══ [PONT DIRECT · 11/10/2026] VERSION ' + PONT_TOK + ' · LECTURE'));
   assert.ok(p.includes("var PONT_V = '" + PONT_TOK + "'") && l.includes("var LECT_V = '" + PONT_TOK + "'"));
 });

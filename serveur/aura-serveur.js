@@ -1,0 +1,287 @@
+// [SERVEUR · 05/12/2026] VERSION 20261205a · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
+// AURA = une page web. Ici elle tourne 24 h/24 dans Chromium sans écran (Playwright), comme sur la tablette, avec un profil PERSISTANT
+// (IndexedDB et localStorage gardés d'un lancement à l'autre). Le code est le dépôt du code cloné (AURA_CODE), servi en local
+// (127.0.0.1, jamais exposé). Le lanceur :
+//   • pose window.__AURA_ROLE = 'serveur' avant tout script (19-cerveau : cette page est le cerveau ; Sentry : environnement « serveur ») ;
+//   • AMORCE au premier lancement : l'état de départ = un backup d'aura-pont choisi (AURA_AMORCE, vérifié par son SHA-256), écrit par le
+//     chemin des restaurations de l'app (09b2 _chosenStateRefus / _writeChosenState) ; les migrations « une fois » déjà faites sur la
+//     tablette sont marquées faites AVANT (sans ça, aura_permode_reset_v2 mettrait les 3 modes en pause) ; le PAT du pont n'est posé
+//     qu'APRÈS (l'état vide du premier chargement n'atteint jamais aura-pont) ;
+//   • SURVEILLE chaque minute : page qui répond, état prêt, moteur qui bat (dernier simTick < 30 s). Sain → battement à Sentry
+//     (moniteur « aura8-serveur », toutes les 5 min : son silence prévient Rams par mail). Page muette 3 min → Chromium relancé ;
+//     moteur arrêté alors qu'un mode est en play 10 min → page rechargée ; toute relance est dite à Sentry ;
+//   • SUIT LE CODE : toutes les 5 min, git fetch de la branche ; nouvelle version de l'app → sauvegarde puis rechargement ; nouveau
+//     lanceur → sauvegarde puis sortie (systemd relance la nouvelle version) ; tant que la branche n'est pas main, passe sur main dès
+//     que main porte serveur/aura-serveur.js ;
+//   • une fois par jour : rechargement propre (tas JS neuf) et un backup déposé par le pont de l'app elle-même (demande « backup » de la
+//     liste fermée, servie par la page) ;
+//   • SIGTERM : sauvegarde, puis fermeture.
+// Rien ici ne décide d'un trade, ne touche une position ni AUTO / MANU : le lanceur ne fait que garder la page en vie.
+// Secrets : /etc/aura/aura.env (lisible par root et aura seuls), jamais écrits ailleurs, jamais envoyés à Sentry.
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
+
+const V = '20261205a';
+const E = process.env;
+const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
+const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
+const PROFIL = path.resolve(E.AURA_PROFIL || path.join(ETAT, 'profil'));
+const PORT = Number(E.AURA_PORT) || 8800;
+const PAT = String(E.AURA_PONT_PAT || '').trim();
+const DSN = String(E.AURA_SENTRY_DSN || '').trim();
+const CRON = String(E.AURA_SENTRY_CRON || 'aura8-serveur').trim();
+const ESSAI = E.AURA_ESSAI === '1';   // banc : pas de pont, pas de Sentry, ping Binance simulé (le bac à sable de Claude n'atteint pas Binance)
+const PAGE = '/AURA8_v118.html', VIDE = '/__aura_vide';
+const DEPOT = 'https://api.github.com/repos/ramizxhixha-a11y/aura-pont';
+const RE_PAT = /^github_pat_[A-Za-z0-9_]{20,243}$/;
+const RE_AMORCE = /^backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?$/;
+const SURV_MS = 60000, CHECKIN_MS = 300000, MAJ_MS = 300000, JOUR_MS = 86400000;
+// Migrations « une fois » de l'app (drapeau localStorage) déjà passées sur la tablette : marquées faites avant le 1er chargement.
+// banc-serveur.js vérifie que toute clé de cette forme présente dans le code est ici ou dans NON_DRAPEAUX (une nouvelle migration doit être jugée).
+const DRAPEAUX = ['aura_delev_20260818_v2', 'aura_etage1_maxpos3_20260813', 'aura_fee_rates_binance_20260728', 'aura_fitness_restore_20260805',
+  'aura_fleet_truth_reset_20260809', 'aura_lev_realign_20260815', 'aura_orphan_debt_cleared_20260727', 'aura_permode_reset_v2',
+  'aura_purgejournal_20260823', 'aura_rebase_20260823', 'aura_resetfees_20260823', 'aura_seed_20260823_v4'];
+const NON_DRAPEAUX = ['aura_bunker_cap_ref_v90', 'aura_memory_v86'];   // données ou clé retirée : jamais posées
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg' };
+
+const journal = (...a) => console.log(new Date().toISOString(), ...a);
+const dort = ms => new Promise(r => setTimeout(r, ms));
+const borne = (p, ms, quoi) => Promise.race([p, new Promise((_, non) => setTimeout(() => non(new Error((quoi || 'opération') + ' : plus de ' + ms / 1000 + ' s')), ms))]);
+const lireJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } };
+const ecrireJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(o, null, 1)); fs.renameSync(f + '.tmp', f); };
+const sansSecret = s => String(s).replace(/github_pat_[A-Za-z0-9_]+/g, 'github_pat_…').replace(/\/\/[^@/\s]*@/g, '//');
+
+// ── Sentry : messages du lanceur et battement (moniteur à échéance) ──
+let dsn = null;
+try { if (DSN) { const u = new URL(DSN); dsn = { cle: u.username, hote: u.protocol + '//' + u.host, projet: u.pathname.replace(/\//g, '') }; } } catch (e) { dsn = null; }
+const dits = {};
+async function signaler(niveau, message, extra) {
+  journal('[' + niveau + ']', message);
+  if (!dsn || ESSAI) return;
+  const cle = niveau + ':' + message; if (dits[cle] && Date.now() - dits[cle] < 3600000) return; dits[cle] = Date.now();   // une fois par heure et par message
+  const id = crypto.randomBytes(16).toString('hex');
+  const ev = { event_id: id, timestamp: Date.now() / 1000, level: niveau, platform: 'node', logger: 'aura-serveur', environment: 'serveur', release: 'aura-serveur@' + V,
+    message: { formatted: sansSecret('AURA8 · serveur · ' + message) }, tags: { role: 'lanceur' }, extra: extra ? JSON.parse(sansSecret(JSON.stringify(extra))) : undefined };
+  const corps = JSON.stringify({ event_id: id, sent_at: new Date().toISOString() }) + '\n' + JSON.stringify({ type: 'event' }) + '\n' + JSON.stringify(ev);
+  try { await borne(fetch(dsn.hote + '/api/' + dsn.projet + '/envelope/?sentry_key=' + dsn.cle + '&sentry_version=7', { method: 'POST', body: corps, headers: { 'Content-Type': 'application/x-sentry-envelope' } }), 20000, 'Sentry'); } catch (e) { journal('Sentry injoignable :', e.message); }
+}
+async function battement(statut) {
+  if (!dsn || ESSAI) return;
+  try { await borne(fetch(dsn.hote + '/api/' + dsn.projet + '/cron/' + encodeURIComponent(CRON) + '/' + dsn.cle + '/?status=' + statut), 20000, 'battement'); } catch (e) { journal('battement non envoyé :', e.message); }
+}
+
+// ── aura-pont (PAT du serveur) ──
+async function pont(methode, chemin, corps, brut) {
+  const r = await borne(fetch(DEPOT + chemin, { method: methode, redirect: 'error', headers: { Authorization: 'Bearer ' + PAT, Accept: brut ? 'application/vnd.github.raw' : 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'aura-serveur', ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined }), 120000, 'aura-pont ' + chemin);
+  return r;
+}
+
+// ── le code servi en local ──
+const serveur = http.createServer((req, res) => {
+  let u; try { u = decodeURIComponent(req.url.split('?')[0]); } catch (e) { res.writeHead(400); return res.end(); }
+  if (u === VIDE) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); return res.end('<!doctype html><title>amorce</title>'); }
+  const f = path.join(CODE, u === '/' ? PAGE : u);
+  if (!f.startsWith(CODE + path.sep) || /[\\/]\.git([\\/]|$)/.test(f) || /[\\/]node_modules[\\/]/.test(f)) { res.writeHead(404); return res.end(); }
+  fs.stat(f, (err, s) => {
+    if (err || !s.isFile()) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-store' });
+    fs.createReadStream(f).pipe(res);
+  });
+});
+
+// ── Chromium ──
+let ctx = null, page = null, chargeAt = 0, relanceAt = 0;
+async function ouvrir() {
+  fs.mkdirSync(PROFIL, { recursive: true });
+  const { chromium } = require('playwright');
+  ctx = await chromium.launchPersistentContext(PROFIL, { headless: true, viewport: { width: 1180, height: 820 }, locale: 'fr-FR', timezoneId: 'Europe/Brussels',   // comme la tablette
+    handleSIGTERM: false, handleSIGINT: false, handleSIGHUP: false,   // le lanceur sauvegarde AVANT de fermer Chromium (quitter)
+    args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--disable-features=CalculateNativeWinOcclusion'] });
+  await ctx.addInitScript(() => { try { Object.defineProperty(window, '__AURA_ROLE', { value: 'serveur', writable: false, configurable: false }); } catch (e) {} });
+  if (ESSAI) await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('http://127.0.0.1:' + PORT)) return r.continue(); if (/\/api\/v3\/ping/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' }); return r.abort(); });
+  page = ctx.pages()[0] || await ctx.newPage();
+  page.on('dialog', d => { journal('boîte de dialogue refusée :', d.type(), String(d.message()).slice(0, 120)); d.dismiss().catch(() => {}); });   // une confirmation ne passe jamais toute seule
+  page.on('crash', () => signaler('error', 'page plantée (Chromium) : relance'));
+  page.on('pageerror', e => journal('erreur de page :', String(e && e.message || e).slice(0, 200)));
+  ctx.on('close', () => { ctx = null; page = null; });
+}
+async function fermer() { const c = ctx; ctx = null; page = null; if (c) await borne(c.close(), 30000, 'fermeture').catch(() => {}); }
+async function charger() { await page.goto('http://127.0.0.1:' + PORT + PAGE, { waitUntil: 'domcontentloaded', timeout: 120000 }); chargeAt = Date.now(); }
+async function attendrePret(ms) {
+  const fin = Date.now() + ms;
+  while (Date.now() < fin) { try { if (await borne(page.evaluate(() => window._stateReady === true && typeof S !== 'undefined' && !!S), 15000, 'état')) return true; } catch (e) {} await dort(1000); }
+  return false;
+}
+async function sauver() { if (!page) return false; try { return await borne(page.evaluate(() => (typeof saveState === 'function') ? saveState(true) : false), 30000, 'sauvegarde'); } catch (e) { journal('sauvegarde :', e.message); return false; } }
+function sante() {   // évaluée DANS la page : lecture seule
+  const s = window._auraSimState, veut = typeof window._isModeRunning === 'function' && ['sim', 'paperReal', 'real'].some(m => !!window._isModeRunning(m));
+  let der = null; try { der = (S.perf && S.perf._lastTickAt) ? Math.round(performance.now() - S.perf._lastTickAt) : null; } catch (e) {}
+  let doc = null; try { const sc = document.querySelector('script[src*="js/02-state-init.js"]'); const m = sc && /[?&]v=([0-9a-z]+)/.exec(sc.src); doc = m ? m[1] : null; } catch (e) {}
+  let cyc = null; try { cyc = S.cycle; } catch (e) {}
+  return { pret: window._stateReady === true, bat: !!(s && s.running && s.interval), veut, derTickMs: der, cycle: cyc, doc, role: window.__AURA_ROLE || null,
+    pont: (window._pontStatus && window._pontStatus.etat) || null, hors: window._auraNetOffline === true };
+}
+
+// ── amorce : l'état de départ ──
+async function amorcer() {
+  const fichier = String(E.AURA_AMORCE || ''), attendu = String(E.AURA_AMORCE_SHA256 || '').toLowerCase(), local = E.AURA_AMORCE_LOCAL;
+  let octets;
+  if (local) octets = fs.readFileSync(local);
+  else {
+    if (!RE_AMORCE.test(fichier)) throw new Error('AURA_AMORCE absent ou hors forme : ' + fichier);
+    if (!RE_PAT.test(PAT)) throw new Error('AURA_PONT_PAT absent ou hors forme');
+    const r = await pont('GET', '/contents/' + fichier, null, true);
+    if (!r.ok) throw new Error('backup d\'amorce illisible dans aura-pont : HTTP ' + r.status);
+    octets = Buffer.from(await r.arrayBuffer());
+  }
+  const sha = crypto.createHash('sha256').update(octets).digest('hex');
+  if (!attendu || sha !== attendu) throw new Error('SHA-256 du backup d\'amorce différent de celui attendu (' + sha.slice(0, 12) + '… ≠ ' + (attendu.slice(0, 12) || 'aucun') + '…) : rien n\'est écrit');
+  const texte = (/\.gz$/.test(fichier || local) ? zlib.gunzipSync(octets) : octets).toString('utf8');
+  const env = JSON.parse(texte), snap = env && env._type === 'aura_guardian_full' ? env.aura : null;
+  if (!snap || typeof snap.cycle !== 'number') throw new Error('backup d\'amorce sans état AURA lisible');
+  // compteurs du chrono et mode à l'écran : ceux du dernier état de la tablette (etat.json), s'il est lisible — affichage seulement
+  let chrono = null, ecranMode = (snap.tradingMode === 'sim' || snap.tradingMode === 'real') ? snap.tradingMode : 'paperReal';
+  if (!local && RE_PAT.test(PAT)) {
+    try { const r = await pont('GET', '/contents/etat.json', null, true); if (r.ok) { const j = JSON.parse(await r.text()); const c = j && j.moteur && j.moteur.chrono;
+      if (c && c.secondes && typeof c.secondes === 'object') chrono = { sim: Number(c.secondes.sim) || 0, paperReal: Number(c.secondes.paperReal) || 0, real: Number(c.secondes.real) || 0 };
+      if (j && (j.ecran === 'sim' || j.ecran === 'paperReal' || j.ecran === 'real')) ecranMode = j.ecran; } } catch (e) { journal('etat.json non lu pour le chrono :', e.message); }
+  }
+  journal('amorce : backup', fichier || local, '· cycle', snap.cycle, '· sha', sha.slice(0, 12));
+  await ouvrir();
+  await page.goto('http://127.0.0.1:' + PORT + VIDE, { waitUntil: 'load' });
+  await page.evaluate(({ drapeaux, chrono, ecranMode }) => {
+    drapeaux.forEach(k => { if (!localStorage.getItem(k)) localStorage.setItem(k, '1'); });
+    localStorage.setItem('aura_current_trade_mode', ecranMode);
+    if (chrono) { localStorage.setItem('aura_chrono_sim_seconds', String(chrono.sim)); localStorage.setItem('aura_chrono_paperReal_seconds', String(chrono.paperReal)); localStorage.setItem('aura_chrono_real_seconds', String(chrono.real)); }
+    localStorage.removeItem('aura_pont_pat');
+  }, { drapeaux: DRAPEAUX, chrono, ecranMode });
+  await charger();
+  if (!await attendrePret(180000)) throw new Error('amorce : l\'app ne devient pas prête (180 s)');
+  const w = await borne(page.evaluate(async snap => {
+    const refus = (typeof _chosenStateRefus === 'function') ? _chosenStateRefus(snap) : 'restauration indisponible';
+    if (refus) return { refus };
+    return await _writeChosenState(snap);
+  }, snap), 120000, 'écriture de l\'état');
+  if (!w || w.refus || !w.idb) throw new Error('amorce : état refusé ou non écrit · ' + JSON.stringify(w));
+  await charger();
+  if (!await attendrePret(180000)) throw new Error('amorce : l\'app ne redevient pas prête après l\'écriture');
+  const cyc = await page.evaluate(() => S.cycle);
+  if (typeof cyc !== 'number' || cyc < snap.cycle) throw new Error('amorce : cycle relu ' + cyc + ' < cycle du backup ' + snap.cycle);
+  if (RE_PAT.test(PAT)) await page.evaluate(p => localStorage.setItem('aura_pont_pat', p), PAT);   // APRÈS l'état : le pont démarre au prochain chargement
+  await sauver();
+  await fermer();
+  ecrireJson(path.join(ETAT, 'amorce.json'), { fichier: fichier || path.basename(local), sha256: sha, cycle: snap.cycle, at: new Date().toISOString(), v: V });
+  await signaler('info', 'amorce faite : cycle ' + snap.cycle + ' (' + (fichier || 'fichier local') + ')');
+}
+
+// ── le code suit le dépôt ──
+const git = (...a) => cp.execFileSync('git', ['-C', CODE, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 180000 }).trim();
+function branche() { const b = lireJson(path.join(ETAT, 'branche.json'), null); return (b && typeof b.branche === 'string' && b.branche) || E.AURA_BRANCHE || 'main'; }
+async function majCode() {
+  if (ESSAI) return null;
+  let b = branche();
+  try {
+    if (b !== 'main') {   // la branche de travail cède la place à main dès que main porte le lanceur
+      git('fetch', '--depth', '1', 'origin', 'main');
+      let sur = false; try { git('cat-file', '-e', 'FETCH_HEAD:serveur/aura-serveur.js'); sur = true; } catch (e) {}
+      if (sur) { b = 'main'; ecrireJson(path.join(ETAT, 'branche.json'), { branche: 'main', at: new Date().toISOString() }); }
+    }
+    git('fetch', '--depth', '1', 'origin', b);
+    const neuf = git('rev-parse', 'FETCH_HEAD'), avant = git('rev-parse', 'HEAD');
+    if (neuf === avant) return null;
+    const changes = git('diff', '--name-only', avant, neuf).split('\n').filter(Boolean);
+    git('reset', '--hard', neuf);
+    journal('code :', avant.slice(0, 7), '→', neuf.slice(0, 7), '·', changes.length, 'fichier(s)');
+    if (changes.some(f => /^serveur\/(package(-lock)?\.json)$/.test(f))) cp.execFileSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: path.join(CODE, 'serveur'), stdio: 'inherit', timeout: 600000 });
+    if (changes.some(f => /^serveur\/(aura-serveur\.js|package(-lock)?\.json)$/.test(f))) return 'lanceur';
+    if (changes.some(f => /^(AURA8_v118\.html|js\/|css\/|guardian|serveur\/cerveau\.json)/.test(f))) return 'app';
+    return null;
+  } catch (e) { await signaler('warning', 'mise à jour du code impossible : ' + String(e.stderr || e.message).slice(0, 200)); return null; }
+}
+
+// ── backup du jour : demandé à la page par son propre pont (commande « backup » de la liste fermée) ──
+async function backupDuJour() {
+  if (ESSAI || !RE_PAT.test(PAT)) return;
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  const id = d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + '-' + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + '-srv' + crypto.randomBytes(2).toString('hex');
+  try {
+    const r = await pont('PUT', '/contents/demandes/' + id + '.json', { message: 'demande ' + id + ' · backup du jour (serveur)',
+      content: Buffer.from(JSON.stringify({ id, cmd: 'backup', t: Date.now(), ttl: 900, args: {} })).toString('base64') });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    ecrireJson(path.join(ETAT, 'backup.json'), { id, at: new Date().toISOString() });
+    journal('backup du jour demandé :', id);
+  } catch (e) { await signaler('warning', 'backup du jour non demandé : ' + e.message); }
+}
+
+// ── la boucle ──
+let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0;
+async function demarrerPage(motif) {
+  await fermer();
+  await ouvrir();
+  await charger();
+  relanceAt = Date.now(); muette = 0; sansBattement = 0; pasPret = 0;
+  if (motif) await signaler('warning', 'Chromium relancé : ' + motif);
+}
+async function recharger(motif) {
+  await sauver();
+  try { await charger(); journal('page rechargée :', motif); } catch (e) { await demarrerPage('rechargement impossible (' + e.message + ')'); }
+  sansBattement = 0; pasPret = 0;
+}
+async function surveiller() {
+  if (!page) { await demarrerPage('page absente'); return; }
+  let h;
+  try { h = await borne(page.evaluate(sante), 20000, 'santé'); muette = 0; }
+  catch (e) { if (++muette >= 3) await demarrerPage('page muette depuis 3 min (' + e.message + ')'); return; }
+  if (!h.pret) { if (++pasPret >= 5) await recharger('état pas prêt depuis 5 min'); return; }
+  pasPret = 0;
+  const bat = h.bat && h.derTickMs !== null && h.derTickMs < 30000;
+  if (!bat && h.veut) { if (++sansBattement >= 10) { await signaler('warning', 'moteur arrêté 10 min alors qu\'un mode est en play (hors ligne : ' + h.hors + ') : rechargement', h); await recharger('moteur arrêté'); } }
+  else sansBattement = 0;
+  if (!h.veut) await signaler('warning', 'les 3 modes sont en pause : le serveur ne trade pas (rien n\'est relancé : play / pause est à Rams)');
+  if (bat && Date.now() - dernierCheckin >= CHECKIN_MS) { dernierCheckin = Date.now(); await battement('ok'); }
+  try { ecrireJson(path.join(ETAT, 'sante.json'), Object.assign({ at: new Date().toISOString(), v: V }, h)); } catch (e) {}
+}
+async function principal() {
+  fs.mkdirSync(ETAT, { recursive: true });
+  await new Promise((ok, non) => { serveur.once('error', non); serveur.listen(PORT, '127.0.0.1', ok); });
+  journal('aura-serveur', V, '· code', CODE, '· profil', PROFIL, ESSAI ? '· ESSAI' : '');
+  if (!ESSAI && !RE_PAT.test(PAT)) await signaler('error', 'AURA_PONT_PAT absent : le pont restera coupé');
+  if (!fs.existsSync(path.join(ETAT, 'amorce.json'))) {
+    try { await amorcer(); }
+    catch (e) { await signaler('error', 'amorce impossible : ' + e.message); await fermer(); if (!ESSAI) await dort(300000); throw e; }   // 5 min avant que systemd réessaie
+  }
+  await demarrerPage(null);
+  await signaler('info', 'démarré · version ' + V + ' · branche ' + branche());
+  let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0;
+  while (!arret) {
+    await dort(SURV_MS);
+    if (arret) break;
+    try {
+      await surveiller();
+      if (Date.now() - majAt >= MAJ_MS) {
+        majAt = Date.now();
+        const quoi = await majCode();
+        if (quoi === 'lanceur') { await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }
+        if (quoi === 'app') { await recharger('nouvelle version de l\'app'); await signaler('info', 'nouvelle version de l\'app chargée'); }
+      }
+      if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }
+      if (Date.now() - backupAt >= JOUR_MS) { backupAt = Date.now(); await backupDuJour(); }
+    } catch (e) { await signaler('error', 'boucle : ' + e.message); }
+  }
+}
+async function quitter(sig) {
+  if (arret) return; arret = true;
+  journal('signal', sig, ': sauvegarde puis arrêt');
+  await sauver(); await fermer();
+  try { serveur.close(); } catch (e) {}
+  process.exit(0);
+}
+module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V };   // pour banc-serveur.js (rien ne démarre à l'import)
+if (require.main === module) {
+  process.on('SIGTERM', () => quitter('SIGTERM'));
+  process.on('SIGINT', () => quitter('SIGINT'));
+  process.on('unhandledRejection', e => journal('promesse rejetée :', e && e.message));
+  principal().catch(e => { journal('arrêt sur erreur :', e.message); setTimeout(() => process.exit(1), 2000); });
+}
