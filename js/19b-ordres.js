@@ -244,7 +244,7 @@
   }
   function appliquerIci(cmd, r) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici)
     try {
-      if (cmd === 'auto') { S.botAutoMode = r.auto === true; if (typeof updateModeButton === 'function') updateModeButton(); }
+      if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
       if (cmd === 'play') { if (typeof window._setModeRunning === 'function') window._setModeRunning(r.mode, r.play === true); if (r.mode === modeAffiche() && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(r.play === true); }
       var c = window._auraCerveau; if (c && typeof c.lireServeur === 'function') setTimeout(function () { c.lireServeur(); }, 1000);
     } catch (e) {}
@@ -290,7 +290,8 @@
     return true;
   }
   // les gestes (appelés par les gardes de 01, 02, 10e) — vrai = pris en charge ici
-  function auto(on) { return envoyer('auto', { on: !!on }, on ? 'passer en AUTO' : 'passer en MANU'); }
+  var applique = false;   // vrai le temps que la copie applique la réponse du serveur : la garde de 02 setBotMode laisse alors passer
+  function auto(on) { if (applique) return false; return envoyer('auto', { on: !!on }, on ? 'passer en AUTO' : 'passer en MANU'); }
   function play() {
     if (!ecran()) return false;
     var m = modeAffiche(); if (MODES.indexOf(m) < 0) return true;

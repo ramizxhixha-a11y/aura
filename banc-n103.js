@@ -51,7 +51,7 @@ T('T2 · 12,345 $ → « ⚡$12.35 » ; sans emprunt, aucun « ⚡ » ; l\'argen
 
 T('F · garde : banc-fixtures/n103-retours.json redonne le 02 d\'avant au caractère près (empreinte du commit c730c1b)', () => {
   if (process.env.BANC_ROOT) return;
-  const f = 'js/02-state-init.js', s = rd(f);
+  const f = 'js/02-state-init.js', s = require('./banc-fixtures/sans-ordres.js')(rd(f), f);   // [SERVEUR PHASE 2 · 05/12/2026] sans les gardes d'écran des ordres signés (banc-ordres.js)
   assert.notStrictEqual(h16(s), '5b82fc4d014f1cb4', 'la retouche manque');
   assert.strictEqual(h16(require('./banc-fixtures/sans-n103.js')(s, f)), '5b82fc4d014f1cb4', 'autre chose a bougé dans 02');
 });

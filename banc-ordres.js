@@ -233,6 +233,7 @@ T('témoin (règle 10) : AUTO / MANU — tablette écran → ordre signé, la co
   X.run('S.botAutoMode = true;');
   const s02 = rd('js/02-state-init.js'), i = s02.indexOf('function setBotMode(isAuto) {'), j = s02.indexOf('\n}\n', i);
   X.run('var __sbm = 0; function playTone() {} function rndHash() { return "h"; } function nowStr() { return "00:00"; } function renderActionsGrid() {} function updateIntelBanner() {}\n' + s02.slice(i, j + 2).replace('function setBotMode(', 'function setBotModeVrai('));
+  X.run('setBotMode = setBotModeVrai;');   // la copie appliquera la réponse par la VRAIE fonction (garde laissée ouverte le temps de l'appliquer)
   X.toasts.length = 0; X.run('setBotModeVrai(false)');
   assert.strictEqual(X.run('S.botAutoMode'), true, 'la copie n\'a pas bougé');
   const id = await attendreOrdre(X), f = JSON.parse(X.gh.texte('ordres/' + id + '.json')), c = JSON.parse(f.corps);
@@ -244,6 +245,8 @@ T('témoin (règle 10) : AUTO / MANU — tablette écran → ordre signé, la co
   X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify(rep)); X.gh.retirer('ordres/' + id + '.json');
   await attendreQue(X, () => X.run('S.botAutoMode') === false);
   assert.ok(X.toasts.some(t => /✅ serveur · MANU/.test(t)), X.toasts.join(' | '));
+  assert.ok(X.run('S.chainLog').some(c => /Mode MANUEL activé/.test(c.desc)), 'la copie a joué le vrai setBotMode (journal)');
+  await X.avancer(15000); assert.strictEqual(X.gh.journal.filter(r => r.m === 'PUT' && /contents\/ordres\//.test(r.url)).length, 2, 'appliquer la réponse ne renvoie AUCUN ordre');
   await attendreQue(X, () => !X.gh.existe('ordres-faits/' + id + '.json'));   // réponse retirée (ménage)
   // témoin : tablette CERVEAU (avis « tablette ») → le même geste agit sur place, aucun ordre
   const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000);

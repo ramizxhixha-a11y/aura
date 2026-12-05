@@ -1,0 +1,74 @@
+{
+"js/01-chrono-network.js": [
+[
+"  window.toggleSim = function toggleSim() {\n    // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : ▶ / ⏸ du mode affiché part au serveur en ordre SIGNÉ (19b « play ») ; le moteur de la copie reste arrêté\n    try { var _o = window._auraOrdres; if (_o && _o.ecran() && _o.play()) return; } catch(e) {}\n    // [FIX SIMULTANÉ · 09/08/2026] le toggle décidait sur l'état GLOBAL du moteur :",
+"  window.toggleSim = function toggleSim() {\n    // [FIX SIMULTANÉ · 09/08/2026] le toggle décidait sur l'état GLOBAL du moteur :"
+]
+],
+"js/02-state-init.js": [
+[
+"function openPosition(pair, side, opts) {\n  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : rien ne s'ouvre sur la copie affichée ; la fiche MAN envoie son ouverture au serveur (10e → 19b « ouvrir »)\n  try { const _o = window._auraOrdres; if (_o && _o.ecran()) { _o.refuse('ouverture'); return null; } } catch(e) {}\n  const _o = (opts && typeof opts === 'object') ? opts : {};",
+"function openPosition(pair, side, opts) {\n  const _o = (opts && typeof opts === 'object') ? opts : {};"
+],
+[
+"function closePosition(id, botClose = false) {\n  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : la copie affichée ne ferme rien. Ton ✕ ({ main: true }) part au serveur en ordre SIGNÉ\n  // (19b « fermer » : le serveur appelle closePosition(id, botClose, { main: true }), ce même geste) ; toute autre fermeture est refusée ici.\n  try { const _o = window._auraOrdres; if (_o && _o.ecran()) { if (arguments[2] && arguments[2].main === true) _o.fermer(id, botClose === true); else _o.refuse('fermeture'); return; } } catch(e) {}\n  // [GO NETTOYAGE · 19/10/2026] (ETAT n° 55) 3e argument { partiel: true } : la part fermée d'une sortie par paliers (05 closePartial, découpée en une",
+"function closePosition(id, botClose = false) {\n  // [GO NETTOYAGE · 19/10/2026] (ETAT n° 55) 3e argument { partiel: true } : la part fermée d'une sortie par paliers (05 closePartial, découpée en une"
+],
+[
+"function setBotMode(isAuto) {\n  // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : AUTO / MANU part au serveur en ordre SIGNÉ (19b) ; cette copie ne change qu'à sa réponse\n  try { const _o = window._auraOrdres; if (_o && _o.ecran() && _o.auto(isAuto)) return; } catch(e) {}\n  const prev = S.botAutoMode;",
+"function setBotMode(isAuto) {\n  const prev = S.botAutoMode;"
+]
+],
+"js/10e-helpers-adaptatifs.js": [
+[
+"\nfunction _openManTrade(pair, side, donne) {\n  // [MANU · 05/10/2026] sonde du 05/10 (vraie app, backup du 04/10 21:04, clics réels) : (1) TP / SL pré-remplis en PRIX pour le sens SUGGÉRÉ",
+"\nfunction _openManTrade(pair, side) {\n  // [MANU · 05/10/2026] sonde du 05/10 (vraie app, backup du 04/10 21:04, clics réels) : (1) TP / SL pré-remplis en PRIX pour le sens SUGGÉRÉ"
+],
+[
+"  const num = (id) => { const el = document.getElementById(id); const v = el ? parseFloat(el.value) : NaN; return isFinite(v) ? v : NaN; };\n  // [SERVEUR PHASE 2 · 05/12/2026] donne = l'ordre SIGNÉ de la tablette écran (19b « ouvrir », exécuté sur le serveur) : mise, levier, TP / SL (%) et consignes\n  // viennent de SA fiche, pas du DOM du serveur. Sans donne, sur une tablette ÉCRAN, la fiche envoie l'ouverture au serveur et rien ne s'ouvre ici.\n  const _d = (donne && typeof donne === 'object') ? donne : null;\n  const stake = _d ? Number(_d.mise) : num('manIn_stake_' + k);\n  const lev   = Math.max(1, Math.round(_d ? Number(_d.levier) : num('manIn_lev_' + k)) || 1);\n  if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }",
+"  const num = (id) => { const el = document.getElementById(id); const v = el ? parseFloat(el.value) : NaN; return isFinite(v) ? v : NaN; };\n  const stake = num('manIn_stake_' + k);\n  const lev   = Math.max(1, Math.round(num('manIn_lev_' + k)) || 1);\n  if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }"
+],
+[
+"  if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }\n  const lv = _d ? { tp: _d.tpPct > 0 ? _d.tpPct : null, sl: _d.slPct > 0 ? _d.slPct : null } : ((typeof _manSideLevels === 'function') ? _manSideLevels(pair, side) : null);\n  try { const _o = window._auraOrdres; if (!_d && _o && _o.ecran()) { const _c = (S._manConsignes && S._manConsignes[pair]) || {};\n    if (_o.ouvrir({ paire: pair, sens: side, mise: stake, levier: lev, tpPct: lv && lv.tp, slPct: lv && lv.sl, perteMaxPct: _c.maxLossPct, dureeMin: _c.timeoutMin })) { try { closePairDetail(); } catch(e) {} return null; } } } catch(e) {}\n",
+"  if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }\n  const lv = (typeof _manSideLevels === 'function') ? _manSideLevels(pair, side) : null;\n"
+],
+[
+"  if (lv && lv.sl > 0 && e > 0) pos.sl = e * (1 - d * lv.sl / 100);\n  const cons = _d ? { maxLossPct: _d.perteMaxPct, timeoutMin: _d.dureeMin } : ((S._manConsignes && S._manConsignes[pair]) || {});   // [SERVEUR PHASE 2] consignes de la fiche de la tablette\n  pos._manOpenedAt   = Date.now();",
+"  if (lv && lv.sl > 0 && e > 0) pos.sl = e * (1 - d * lv.sl / 100);\n  const cons = (S._manConsignes && S._manConsignes[pair]) || {};\n  pos._manOpenedAt   = Date.now();"
+]
+],
+"js/17-pont-lecture.js": [
+[
+"      o.ecran = ecran(S0); o.cycle = ent(val(S0, 'cycle'));\n      o.auto = lu(S0, 'botAutoMode') !== false;   // [SERVEUR PHASE 2 · 05/12/2026] AUTO / MANU (la valeur seule) : le bandeau de la tablette écran le montre (19)\n      sur(o, 'modes', function () { return modes(S0); });",
+"      o.ecran = ecran(S0); o.cycle = ent(val(S0, 'cycle'));\n      sur(o, 'modes', function () { return modes(S0); });"
+]
+],
+"js/17b-pont-direct.js": [
+[
+"  function avaler(e) { try { var s = window._auraSentry, x = new Error('AURA8 · Pont direct · faute de code dans le battement'), p = (e && typeof e.stack === 'string') ? e.stack : '', d = String(e); if (e && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name)) x.name = e.name; if (p.indexOf(d) === 0) p = p.slice(d.length); x.stack = [x.name + ': ' + x.message].concat(p.split('\\n').filter(function (l) { return /^\\s+at /.test(l); })).join('\\n'); if (s && typeof s.avalee === 'function') s.avalee(x); } catch (y) {} }   // rien du message d'origine : seules les lignes « at … » de la pile (code)\n  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; } function cerveauBloque() { try { var c = window._auraCerveau; return !!c && typeof c.peutAgir === 'function' && !c.peutAgir(); } catch (e) { return false; } } function pourEcran(m, c, corps) { var ok = !!pat && cerveauBloque() && ((m === 'GET' && /^\\/(contents\\/(etat\\.json|(reponses|ordres-faits)\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json|backups\\/aura_guardian_full_\\d{8}-\\d{6}\\.json(\\.gz)?)|git\\/blobs\\/[0-9a-f]{40})$/.test(c)) || (m === 'PUT' && /^\\/contents\\/(demandes|ordres)\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c)) || (m === 'DELETE' && /^\\/contents\\/(demandes|reponses|ordres|ordres-faits)\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c))); return ok ? gh(pat, m, DEPOT + c, corps, null, T_PUT) : Promise.reject(new Error(pat ? 'refusé : écran seulement, chemins permis seulement' : 'pont coupé sur cette tablette (PAT absent)')); }   // [SERVEUR · 05/12/2026] tablette ÉCRAN (19-cerveau) : le serveur tient le pont ; elle lit son état et lui demande un backup PAR ICI (_pont.ecran), sans voir le PAT, chemins permis seulement · [SERVEUR PHASE 2 · 05/12/2026] + ordres SIGNÉS (19b) : déposer ordres/<id>.json, lire ordres-faits/<id>.json, retirer l'un ou l'autre — le pont de la tablette ne les lit ni ne les sert (le lanceur du serveur les relaie)\n  function b64Octets(u8) {   // par blocs de 24 576 octets (multiple de 3 : les morceaux se concatènent sans bourrage au milieu)",
+"  function avaler(e) { try { var s = window._auraSentry, x = new Error('AURA8 · Pont direct · faute de code dans le battement'), p = (e && typeof e.stack === 'string') ? e.stack : '', d = String(e); if (e && typeof e.name === 'string' && /^[A-Za-z]{1,40}$/.test(e.name)) x.name = e.name; if (p.indexOf(d) === 0) p = p.slice(d.length); x.stack = [x.name + ': ' + x.message].concat(p.split('\\n').filter(function (l) { return /^\\s+at /.test(l); })).join('\\n'); if (s && typeof s.avalee === 'function') s.avalee(x); } catch (y) {} }   // rien du message d'origine : seules les lignes « at … » de la pile (code)\n  function lecture() { var L = window._pontLecture; if (!L) throw new Error('17-pont-lecture.js absent'); return L; } function cerveauBloque() { try { var c = window._auraCerveau; return !!c && typeof c.peutAgir === 'function' && !c.peutAgir(); } catch (e) { return false; } } function pourEcran(m, c, corps) { var ok = !!pat && cerveauBloque() && ((m === 'GET' && /^\\/(contents\\/(etat\\.json|reponses\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json|backups\\/aura_guardian_full_\\d{8}-\\d{6}\\.json(\\.gz)?)|git\\/blobs\\/[0-9a-f]{40})$/.test(c)) || (m === 'PUT' && /^\\/contents\\/demandes\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c)) || (m === 'DELETE' && /^\\/contents\\/(demandes|reponses)\\/\\d{8}-\\d{6}-[a-z0-9]{6}\\.json$/.test(c))); return ok ? gh(pat, m, DEPOT + c, corps, null, T_PUT) : Promise.reject(new Error(pat ? 'refusé : écran seulement, chemins permis seulement' : 'pont coupé sur cette tablette (PAT absent)')); }   // [SERVEUR · 05/12/2026] tablette ÉCRAN (19-cerveau) : le serveur tient le pont ; elle lit son état et lui demande un backup PAR ICI (_pont.ecran), sans voir le PAT, chemins permis seulement\n  function b64Octets(u8) {   // par blocs de 24 576 octets (multiple de 3 : les morceaux se concatènent sans bourrage au milieu)"
+]
+],
+"js/19-cerveau.js": [
+[
+"// Tout ce qui vient d'aura-pont est une DONNÉE : affichée par textContent, nombres relus par Number().\n// [SERVEUR PHASE 2 · 05/12/2026] le bandeau dit aussi AUTO / MANU et ▶ / ⏸ de chaque mode DU SERVEUR (etat.json : 17 « auto », modes.play) et\n// porte la ligne des ORDRES SIGNÉS (19b-ordres : AUTO / MANU, ▶ / ⏸, ✕, fiche MAN partent au serveur) ; lireServeur est ouvert à 19b (relu après un ordre).\n(function () {",
+"// Tout ce qui vient d'aura-pont est une DONNÉE : affichée par textContent, nombres relus par Number().\n(function () {"
+],
+[
+"      var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };\n      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, auto: j.auto === true ? true : (j.auto === false ? false : null), sim: un('sim'), paperReal: un('paperReal'), real: un('real') };\n      st.serveurAt = now(); st.serveurErr = null; peindre();",
+"      var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };\n      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, sim: un('sim'), paperReal: un('paperReal'), real: un('real') };\n      st.serveurAt = now(); st.serveurErr = null; peindre();"
+],
+[
+"        + '<div id=\"auraCerveauServeur\" style=\"margin-top:3px;\"></div>'\n        + '<div style=\"margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;\">Rien ne trade ici. Les chiffres de l\\'app en dessous sont ceux de la dernière copie affichée. AUTO / MANU, ▶ / ⏸, ✕ d\\'une position et la fiche MAN partent au serveur en ordres signés (tablette appairée) ; tout autre geste d\\'argent est refusé ici.</div>'\n        + '<div id=\"auraCerveauOrdres\" style=\"margin-top:4px;font-size:11px;\"></div>'\n        + '<div style=\"display:flex;gap:8px;margin-top:6px;align-items:center;\"><button id=\"auraCerveauMiroir\" style=\"flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;\">↻ Afficher l’état du serveur</button><span id=\"auraCerveauMiroirEtat\" style=\"font-size:10.5px;color:var(--t3,#8899aa);\"></span></div>';",
+"        + '<div id=\"auraCerveauServeur\" style=\"margin-top:3px;\"></div>'\n        + '<div style=\"margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;\">Rien ne trade ici. Les chiffres de l\\'app en dessous sont ceux de la dernière copie affichée ; les commandes de cette tablette n\\'agissent pas sur le serveur.</div>'\n        + '<div style=\"display:flex;gap:8px;margin-top:6px;align-items:center;\"><button id=\"auraCerveauMiroir\" style=\"flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;\">↻ Afficher l’état du serveur</button><span id=\"auraCerveauMiroirEtat\" style=\"font-size:10.5px;color:var(--t3,#8899aa);\"></span></div>';"
+],
+[
+"      else {\n        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.play ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };\n        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')\n          + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');",
+"      else {\n        var age = Math.max(0, Math.round((now() - s.t) / 60000)), un = function (lab, x) { return x ? lab + ' ' + f2(x.pf) + ' $' + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };\n        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + un('EV', s.paperReal) + ' · ' + un('RE', s.real) + ' · ' + un('AA', s.sim) + ' · version ' + (s.doc || '?')\n          + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');"
+],
+[
+"  // ── démarrage ──\n  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur });\n  if (role === 'tablette') {",
+"  // ── démarrage ──\n  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur });\n  if (role === 'tablette') {"
+]
+]
+}
