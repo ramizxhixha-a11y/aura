@@ -17,6 +17,7 @@ const ROOT = args.root, PREV = args.prev, CUR = args.cur, OUT = args.out;
 const WARM = Number(args.warm || 20), PORT = Number(args.port || 8801), TAG = args.tag || path.basename(ROOT);
 const HOURS = args.hours ? Number(args.hours) : null;
 const SEED = Number(args.seed || 1), WUP = Number(args.wup || 4), OBS = args.observe === '1';
+const ROLE = (args.role === 'tablette') ? 'tablette' : 'serveur';   // [GO MÉMOIRE · 06/12/2026] le rôle de la page rejouée (19-cerveau) : « serveur » = le cerveau, comme l'app de Rams depuis le 05/12
 const MODES = String(args.modes || 'ev');   // [HORLOGE PAR MODE] 'ev' (défaut, comme avant) ou 'evre' : EV + RE en marche ensemble, comme l'app de Rams
 const THF = (args.thforce !== undefined) ? Number(args.thforce) : -1;   // essai mécanique : horizon d'indice THF « prouvé » par des trades virtuels fabriqués (jamais pour mesurer)   // graine du hasard de la page ; bougies de rodage (moteur en marche, non comptées)
 const CANDLE = 900000;
@@ -70,6 +71,7 @@ const FLAGS = ['aura_assainissement_v1', 'aura_delev_20260818_v2', 'aura_etage1_
   const stateStr = JSON.stringify(prev);
   const tBoot = t0 - 180000;
   const init = `(() => {
+    window.__AURA_ROLE = ${JSON.stringify(ROLE)};   // [GO MÉMOIRE · 06/12/2026] depuis go serveur (05/12) une page « tablette » dont le cerveau désigné est le serveur est un ÉCRAN : le moteur ne bat pas (19-cerveau). Le rejeu joue donc le rôle du cerveau (--role tablette : l'ancien comportement)
     const RealDate = Date; let simNow = ${tBoot};
     function SimDate(...a) { if (!new.target) return new RealDate(simNow).toString(); return a.length ? new RealDate(...a) : new RealDate(simNow); }
     Object.setPrototypeOf(SimDate, RealDate); SimDate.prototype = RealDate.prototype;
