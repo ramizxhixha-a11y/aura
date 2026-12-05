@@ -110,6 +110,14 @@
         gh.ecrits.push(chemin);
         return Promise.resolve(rep(cree ? 201 : 200, { content: { name: chemin.split('/').pop(), path: chemin, sha: fichiers[chemin].sha, size: octets(b).length }, commit: { sha: hache('c' + gh.n), message: corps.message } }));
       }
+      if (m === 'DELETE') {   // [SERVEUR PHASE 2 · 05/12/2026] retrait d'un fichier (API « Contents » : message + sha du fichier) — le ménage des ordres de la tablette écran (19b, 19)
+        if (droits.pont !== 'rw') return Promise.resolve(rep(403, { message: 'Resource not accessible by personal access token', status: '403' }));
+        if (!gh.existe(chemin)) return Promise.resolve(rep(404, { message: 'Not Found', status: '404' }));
+        if (!corps || typeof corps !== 'object' || typeof corps.message !== 'string' || !corps.sha) return Promise.resolve(rep(422, { message: 'Invalid request.\n\n"sha" wasn\'t supplied.', status: '422' }));
+        if (corps.sha !== fichiers[chemin].sha) return Promise.resolve(rep(409, { message: chemin + ' does not match ' + corps.sha, status: '409' }));
+        delete fichiers[chemin]; gh.ecrits.push('-' + chemin); gh.n++;
+        return Promise.resolve(rep(200, { content: null, commit: { sha: hache('c' + gh.n), message: corps.message } }));
+      }
       return Promise.resolve(rep(404, { message: 'Not Found', status: '404' }));
     };
     return gh;

@@ -337,7 +337,7 @@ if(typeof _netwatchTick==='function') window._netwatchTick = _netwatchTick;
 function _notifIfRare() { /* désactivé · Q3 */ }
 if(typeof _notifIfRare==='function') window._notifIfRare = _notifIfRare;
 
-function _openManTrade(pair, side) {
+function _openManTrade(pair, side, donne) {
   // [MANU · 05/10/2026] sonde du 05/10 (vraie app, backup du 04/10 21:04, clics réels) : (1) TP / SL pré-remplis en PRIX pour le sens SUGGÉRÉ
   // puis appliqués tels quels au sens CLIQUÉ → un LONG cliqué quand la fiche suggérait SHORT recevait un TP SOUS l'entrée et un SL au-dessus :
   // fermé au passage suivant du moteur de sortie (07 « TP atteint » à +0,00 %) ; SOL : prix arrondis au dollar (TP 121 / SL 122) ; (2) ps.stake
@@ -349,10 +349,15 @@ function _openManTrade(pair, side) {
   const ps = S.pairStates && S.pairStates[pair];
   if (!ps) { if (typeof showToast === 'function') showToast('⚠ Paire invalide'); return null; }
   const num = (id) => { const el = document.getElementById(id); const v = el ? parseFloat(el.value) : NaN; return isFinite(v) ? v : NaN; };
-  const stake = num('manIn_stake_' + k);
-  const lev   = Math.max(1, Math.round(num('manIn_lev_' + k)) || 1);
+  // [SERVEUR PHASE 2 · 05/12/2026] donne = l'ordre SIGNÉ de la tablette écran (19b « ouvrir », exécuté sur le serveur) : mise, levier, TP / SL (%) et consignes
+  // viennent de SA fiche, pas du DOM du serveur. Sans donne, sur une tablette ÉCRAN, la fiche envoie l'ouverture au serveur et rien ne s'ouvre ici.
+  const _d = (donne && typeof donne === 'object') ? donne : null;
+  const stake = _d ? Number(_d.mise) : num('manIn_stake_' + k);
+  const lev   = Math.max(1, Math.round(_d ? Number(_d.levier) : num('manIn_lev_' + k)) || 1);
   if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }
-  const lv = (typeof _manSideLevels === 'function') ? _manSideLevels(pair, side) : null;
+  const lv = _d ? { tp: _d.tpPct > 0 ? _d.tpPct : null, sl: _d.slPct > 0 ? _d.slPct : null } : ((typeof _manSideLevels === 'function') ? _manSideLevels(pair, side) : null);
+  try { const _o = window._auraOrdres; if (!_d && _o && _o.ecran()) { const _c = (S._manConsignes && S._manConsignes[pair]) || {};
+    if (_o.ouvrir({ paire: pair, sens: side, mise: stake, levier: lev, tpPct: lv && lv.tp, slPct: lv && lv.sl, perteMaxPct: _c.maxLossPct, dureeMin: _c.timeoutMin })) { try { closePairDetail(); } catch(e) {} return null; } } } catch(e) {}
 
   const before = {};
   (S.openPositions || []).forEach(p => { if (p) before[p.id] = 1; });
@@ -371,7 +376,7 @@ function _openManTrade(pair, side) {
   const e = Number(pos.entryPrice), d = side === 'long' ? 1 : -1;
   if (lv && lv.tp > 0 && e > 0) pos.tp = e * (1 + d * lv.tp / 100);
   if (lv && lv.sl > 0 && e > 0) pos.sl = e * (1 - d * lv.sl / 100);
-  const cons = (S._manConsignes && S._manConsignes[pair]) || {};
+  const cons = _d ? { maxLossPct: _d.perteMaxPct, timeoutMin: _d.dureeMin } : ((S._manConsignes && S._manConsignes[pair]) || {});   // [SERVEUR PHASE 2] consignes de la fiche de la tablette
   pos._manOpenedAt   = Date.now();
   pos._manMaxLossPct = cons.maxLossPct > 0 ? cons.maxLossPct : 2.0;
   pos._manTimeoutMin = cons.timeoutMin > 0 ? cons.timeoutMin : 60;

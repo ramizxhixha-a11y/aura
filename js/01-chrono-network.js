@@ -474,6 +474,8 @@ window._auraGetGlobalS = _auraGetGlobalS;
     _toast('⏸ ' + modeInfo.name + ' en pause', modeInfo.type);
   };
   window.toggleSim = function toggleSim() {
+    // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : ▶ / ⏸ du mode affiché part au serveur en ordre SIGNÉ (19b « play ») ; le moteur de la copie reste arrêté
+    try { var _o = window._auraOrdres; if (_o && _o.ecran() && _o.play()) return; } catch(e) {}
     // [FIX SIMULTANÉ · 09/08/2026] le toggle décidait sur l'état GLOBAL du moteur :
     // EV en play → presser ▶ en AA appelait stopSim() (sans effet, EV vivant) →
     // impossible de démarrer AA tant qu'un autre mode tournait (bug signalé par Rams).

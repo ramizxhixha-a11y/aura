@@ -16,6 +16,7 @@
 //   F   garde : banc-fixtures/n101-retours.json redonne 10h du commit 733ed6a au caractère près
 // Ce qui se voit sur la vraie page (backup chargé, fiche AVAX de l'EV, −) : node rejeu/sonde_n101.js --root . --avant <copie> --backup <b>
 'use strict';
+const _SO = require('./banc-fixtures/sans-ordres.js');   // [SERVEUR PHASE 2 · 05/12/2026] les gardes épinglent le texte SANS la retouche des ordres signés (banc-ordres.js), retirée d'abord
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path'), crypto = require('crypto');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -175,7 +176,7 @@ T('G · garde : 02, 03, 07, 09b1, 09b2, 09c, 09f2, 09j, 10e, 15b au texte d\'ava
   const H = { 'js/02-state-init.js': '9f458ee895a6c0bc', 'js/03-per-pair-position-buttons-controls-buid.js': 'edeb1cf93142e44b', 'js/07-v90-mode-bunker-sos.js': '037d807afdbdafed',
     'js/09b1-build-snapshot.js': '393c4df7cf1df426', 'js/09b2-save-load.js': '246e0b7eb4e21195', 'js/09j-helpers.js': '469be1c86f4a9337', 'js/09f2-bricks-man.js': 'd88b74ad5e9d428c',
     'js/10e-helpers-adaptatifs.js': 'c79bbfdff68a816f', 'js/15b-tendance-reelle.js': '08582a20cd8f495a' };
-  Object.keys(H).forEach(f => assert.strictEqual(h16(require('./banc-fixtures/sans-n106.js')(require('./banc-fixtures/sans-n80.js')(require('./banc-fixtures/sans-n108.js')(require('./banc-fixtures/sans-n109.js')(rd(f), f), f), f), f)), H[f], f + ' a changé'));   // [GO N° 106 · 15/11/2026] hors go n° 106 (08, 09b2 : amplitude de l'école, banc-n106.js)   // [GO N° 80 · 15/11/2026] hors go n° 80 (15b : liquidation de la poche au prix de la liquidation, banc-n80.js) · [GO N° 108 · 15/11/2026] hors go n° 108 (15b : liquidation propre de l'EV relue sur les bougies 1 h, banc-fixtures/sans-n108.js)   // [GO N° 109 · 20/11/2026] hors go n° 109 (03 : note prouvée, banc-fixtures/sans-n109.js)
+  Object.keys(H).forEach(f => assert.strictEqual(h16(require('./banc-fixtures/sans-n106.js')(require('./banc-fixtures/sans-n80.js')(require('./banc-fixtures/sans-n108.js')(require('./banc-fixtures/sans-n109.js')(_SO(rd(f), f), f), f), f), f)), H[f], f + ' a changé'));   // [GO N° 106 · 15/11/2026] hors go n° 106 (08, 09b2 : amplitude de l'école, banc-n106.js)   // [GO N° 80 · 15/11/2026] hors go n° 80 (15b : liquidation de la poche au prix de la liquidation, banc-n80.js) · [GO N° 108 · 15/11/2026] hors go n° 108 (15b : liquidation propre de l'EV relue sur les bougies 1 h, banc-fixtures/sans-n108.js)   // [GO N° 109 · 20/11/2026] hors go n° 109 (03 : note prouvée, banc-fixtures/sans-n109.js)
   assert.ok(!/pairLeverage/.test(rd('js/09c-auto-open.js')), '09c ne lit pas le levier de la paire');
 });
 

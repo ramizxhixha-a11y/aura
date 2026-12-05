@@ -1,4 +1,4 @@
-// [SERVEUR · 05/12/2026] VERSION 20261205a · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
+// [SERVEUR · 05/12/2026] VERSION 20261205b · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
 // AURA = une page web. Ici elle tourne 24 h/24 dans Chromium sans écran (Playwright), comme sur la tablette, avec un profil PERSISTANT
 // (IndexedDB et localStorage gardés d'un lancement à l'autre). Le code est le dépôt du code cloné (AURA_CODE), servi en local
 // (127.0.0.1, jamais exposé). Le lanceur :
@@ -17,11 +17,15 @@
 //     liste fermée, servie par la page) ;
 //   • SIGTERM : sauvegarde, puis fermeture.
 // Rien ici ne décide d'un trade, ne touche une position ni AUTO / MANU : le lanceur ne fait que garder la page en vie.
+// [SERVEUR PHASE 2 · 05/12/2026] + RELAIS DES ORDRES SIGNÉS de la tablette écran (js/19b-ordres.js) : toutes les 10 s, il relève ordres/ dans
+// aura-pont, remet le TEXTE de chaque ordre à la page (window._auraOrdres.recevoir) — c'est ELLE qui vérifie la clé épinglée (serveur/cerveau.json
+// de CE clone), la signature, la date, le rejeu, et qui exécute par les fonctions des gestes —, écrit sa réponse dans ordres-faits/<id>.json et
+// retire l'ordre. Le lanceur ne lit d'un ordre que son nom et sa taille ; il ne l'exécute pas et ne décide de rien (page pas prête : il revient).
 // Secrets : /etc/aura/aura.env (lisible par root et aura seuls), jamais écrits ailleurs, jamais envoyés à Sentry.
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261205a';
+const V = '20261205b';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -35,7 +39,7 @@ const PAGE = '/AURA8_v118.html', VIDE = '/__aura_vide';
 const DEPOT = 'https://api.github.com/repos/ramizxhixha-a11y/aura-pont';
 const RE_PAT = /^github_pat_[A-Za-z0-9_]{20,243}$/;
 const RE_AMORCE = /^backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?$/;
-const SURV_MS = 60000, CHECKIN_MS = 300000, MAJ_MS = 300000, JOUR_MS = 86400000;
+const SURV_MS = 60000, CHECKIN_MS = 300000, MAJ_MS = 300000, JOUR_MS = 86400000, ORDRES_MS = 10000;
 // Migrations « une fois » de l'app (drapeau localStorage) déjà passées sur la tablette : marquées faites avant le 1er chargement.
 // banc-serveur.js vérifie que toute clé de cette forme présente dans le code est ici ou dans NON_DRAPEAUX (une nouvelle migration doit être jugée).
 const DRAPEAUX = ['aura_delev_20260818_v2', 'aura_etage1_maxpos3_20260813', 'aura_fee_rates_binance_20260728', 'aura_fitness_restore_20260805',
@@ -72,10 +76,70 @@ async function battement(statut) {
 }
 
 // ── aura-pont (PAT du serveur) ──
-async function pont(methode, chemin, corps, brut) {
+async function pont(methode, chemin, corps, brut, etag) {
   const r = await borne(fetch(DEPOT + chemin, { method: methode, redirect: 'error', headers: { Authorization: 'Bearer ' + PAT, Accept: brut ? 'application/vnd.github.raw' : 'application/vnd.github+json',
-    'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'aura-serveur', ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined }), 120000, 'aura-pont ' + chemin);
+    'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'aura-serveur', ...(etag ? { 'If-None-Match': etag } : {}), ...(corps ? { 'Content-Type': 'application/json' } : {}) }, body: corps ? JSON.stringify(corps) : undefined }), 120000, 'aura-pont ' + chemin);
   return r;
+}
+
+// ── [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés : ordres/<id>.json → page (19b recevoir) → ordres-faits/<id>.json ──
+// dep : { pont, evaluer(id, texte) → réponse de la page, faits: Map id → date, sauverFaits(), signaler, journal, now }. Rien n'est exécuté ici.
+const RE_ORDRE = /^(\d{8}-\d{6}-[a-z0-9]{6})\.json$/, ORDRE_MAX = 4096, ORDRE_VIE_MS = 360000, FAIT_VIE_MS = 86400000, FAITS_MAX = 500;
+function dateOrdre(id) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/.exec(id); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN; }
+function relaisOrdres(dep) {
+  let etag = null, occupe = false, menageAt = 0;
+  const enAttente = new Map();   // id → texte de la réponse déjà bâtie par la page, écriture ratée : jamais renvoyée à la page
+  const b64 = s => Buffer.from(s, 'utf8').toString('base64');
+  async function retirer(chemin, sha) { try { const r = await dep.pont('DELETE', '/contents/' + chemin, { message: 'ménage du serveur · ' + chemin, sha }); return r.ok; } catch (e) { return false; } }
+  async function repondre(id, texte) {
+    const r = await dep.pont('PUT', '/contents/ordres-faits/' + id + '.json', { message: 'reponse ordre ' + id + ' (serveur)', content: b64(texte) });
+    return r.ok || r.status === 422;   // 422 : la réponse existe déjà
+  }
+  async function menage() {   // réponses de plus de 24 h (une réponse d'appairage refusé reste là un jour : elle porte la clé publique à épingler)
+    const r = await dep.pont('GET', '/contents/ordres-faits');
+    if (!r.ok) return;
+    const L = await r.json(); if (!Array.isArray(L)) return;
+    for (const e of L) { const m = e && e.type === 'file' && RE_ORDRE.exec(String(e.name)); if (m && dep.now() - dateOrdre(m[1]) > FAIT_VIE_MS) await retirer('ordres-faits/' + e.name, e.sha); }
+  }
+  return async function relever() {
+    if (occupe) return; occupe = true;
+    try {
+      if (dep.now() - menageAt > 3600000) { menageAt = dep.now(); try { await menage(); } catch (e) {} }
+      const r = await dep.pont('GET', '/contents/ordres', null, false, etag);
+      if (r.status === 304) return;
+      if (r.status === 404) { etag = null; return; }
+      if (!r.ok) throw new Error('liste des ordres : HTTP ' + r.status);
+      const L = await r.json(), t = dep.now(); let reste = 0;
+      for (const e of (Array.isArray(L) ? L : [])) {
+        const m = e && e.type === 'file' && RE_ORDRE.exec(String(e.name)); if (!m) continue;
+        const id = m[1], age = t - dateOrdre(id);
+        if (dep.faits.has(id) && !enAttente.has(id)) { await retirer('ordres/' + e.name, e.sha); continue; }   // déjà relayé : seulement retiré
+        let texte = enAttente.get(id);
+        if (texte === undefined) {
+          if (!(Number(e.size) <= ORDRE_MAX) || !(age <= ORDRE_VIE_MS)) {   // trop gros, ou trop vieux pour être encore valide : refusé sans passer par la page
+            texte = JSON.stringify({ id, cmd: null, ok: false, err: !(Number(e.size) <= ORDRE_MAX) ? 'ordre trop long : refusé par le serveur' : 'ordre arrivé trop tard au serveur (' + Math.round(age / 1000) + ' s) : rien n\'est fait', t: dep.now(), relais: V });
+          } else {
+            const g = await dep.pont('GET', '/contents/ordres/' + e.name, null, true);
+            if (g.status === 404) continue;
+            if (!g.ok) { reste++; continue; }
+            const brut = await g.text();
+            let rep; try { rep = await dep.evaluer(id, brut.length <= ORDRE_MAX ? brut : ''); } catch (x) { rep = { attendre: true, err: x.message }; }
+            if (!rep || rep.attendre) {   // page en rechargement, état pas prêt : on revient au prochain relevé ; trop vieux : refus
+              if (age <= ORDRE_VIE_MS - 30000) { reste++; continue; }
+              rep = { id, cmd: null, ok: false, err: 'le serveur n\'a pas pu le lire à temps (' + sansSecret((rep && rep.err) || 'page absente') + ') : rien n\'est fait' };
+            }
+            texte = sansSecret(JSON.stringify(Object.assign({}, rep, { relais: V }))).slice(0, 20000);
+          }
+          enAttente.set(id, texte); dep.faits.set(id, dep.now()); dep.sauverFaits();
+          let o = null; try { o = JSON.parse(texte); } catch (x) {}
+          await dep.signaler(o && o.ok ? 'info' : 'warning', 'ordre ' + (o && o.cmd || '?') + ' ' + id + ' : ' + (o && o.ok ? 'exécuté' : 'refusé · ' + String(o && o.err || '?').slice(0, 140)));
+        }
+        if (await repondre(id, texte)) { enAttente.delete(id); await retirer('ordres/' + e.name, e.sha); }
+        else reste++;
+      }
+      etag = reste ? null : (r.headers && r.headers.get && r.headers.get('etag')) || null;
+    } finally { occupe = false; }
+  };
 }
 
 // ── le code servi en local ──
@@ -254,6 +318,13 @@ async function principal() {
   }
   await demarrerPage(null);
   await signaler('info', 'démarré · version ' + V + ' · branche ' + branche());
+  if (!ESSAI && RE_PAT.test(PAT)) {   // [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés de la tablette écran, toutes les 10 s
+    const fichierFaits = path.join(ETAT, 'ordres.json'), lus = lireJson(fichierFaits, null), faits = new Map(Array.isArray(lus && lus.faits) ? lus.faits.filter(x => Array.isArray(x) && RE_ORDRE.test(x[0] + '.json')) : []);
+    const relever = relaisOrdres({ pont, faits, now: () => Date.now(), signaler, journal,
+      sauverFaits: () => { const a = [...faits.entries()].slice(-FAITS_MAX); faits.clear(); a.forEach(([k, v]) => faits.set(k, v)); try { ecrireJson(fichierFaits, { faits: a, v: V }); } catch (e) {} },
+      evaluer: (id, texte) => (page ? borne(page.evaluate(([i, t]) => (window._auraOrdres && typeof window._auraOrdres.recevoir === 'function') ? window._auraOrdres.recevoir(i, t) : { attendre: true, err: 'module des ordres absent' }, [id, texte]), 60000, 'ordre') : Promise.resolve({ attendre: true, err: 'page absente' })) });
+    (async () => { while (!arret) { await dort(ORDRES_MS); if (arret) break; try { await relever(); } catch (e) { journal('ordres :', e.message); } } })();
+  }
   let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0;
   while (!arret) {
     await dort(SURV_MS);
@@ -278,7 +349,7 @@ async function quitter(sig) {
   try { serveur.close(); } catch (e) {}
   process.exit(0);
 }
-module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V };   // pour banc-serveur.js (rien ne démarre à l'import)
+module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
 if (require.main === module) {
   process.on('SIGTERM', () => quitter('SIGTERM'));
   process.on('SIGINT', () => quitter('SIGINT'));
