@@ -242,11 +242,11 @@ function sansRetraitVoix(h) {
 }
 T('G · garde : n94-retours redonne 08 et 11 de 121562e au caractère près ; les autres fichiers js/ et le HTML au texte de 121562e', () => {
   const A = { 'js/08-learning-history-render.js': 'dad75731357decaf', 'js/11-gestion-paires.js': '9c5179b84cae2ea3' };
-  Object.keys(A).forEach(f => { const s = rd(f); assert.notStrictEqual(h16(s), A[f], f + ' : la retouche manque'); assert.strictEqual(h16(sansN94(s, f)), A[f], f + ' : autre chose a bougé'); });
+  Object.keys(A).forEach(f => { const s = require('./banc-fixtures/sans-serveur.js')(rd(f), f); assert.notStrictEqual(h16(s), A[f], f + ' : la retouche manque'); assert.strictEqual(h16(sansN94(s, f)), A[f], f + ' : autre chose a bougé'); });   // [GO SERVEUR · 05/12/2026] retouche serveur retirée d'abord
   const H = require('./banc-fixtures/n94-gardes.json');   // empreintes de 121562e : tous les js/ sauf 08 et 11 ; le HTML au jeton près (DOC_V et ses ?v=)
   Object.keys(H).forEach(f => {
-    if (f === 'AURA8_v118.html#jeton') { const h = sansRetraitVoix(rd('AURA8_v118.html')).replace(/\n<script src="js\/18-fibonacci-lecture\.js\?v=[0-9a-z]+"><\/script><!-- \[GO FIBONACCI[^\n]*-->/, '').replace(/\n<script src="js\/18b-liberer\.js\?v=[0-9a-z]+"><\/script><!-- \[GO LIBÉRER[^\n]*-->/, '').replace(/\n<script src="js\/18c-gains-paires\.js\?v=[0-9a-z]+"><\/script><!-- \[GO LIBÉRER[^\n]*-->/, ''), j = /var DOC_V = '([^']+)'/.exec(h)[1]; assert.strictEqual(h16(h.split(j).join('JETON')), H[f], 'HTML : autre chose que le jeton a changé'); }
-    else assert.strictEqual(h16(rd(f)), H[f], f + ' a changé');
+    if (f === 'AURA8_v118.html#jeton') { const h = sansRetraitVoix(rd('AURA8_v118.html').replace(/\n<script src="js\/19-cerveau\.js\?v=[0-9a-z]+"><\/script>/, '')).replace(/\n<script src="js\/18-fibonacci-lecture\.js\?v=[0-9a-z]+"><\/script><!-- \[GO FIBONACCI[^\n]*-->/, '').replace(/\n<script src="js\/18b-liberer\.js\?v=[0-9a-z]+"><\/script><!-- \[GO LIBÉRER[^\n]*-->/, '').replace(/\n<script src="js\/18c-gains-paires\.js\?v=[0-9a-z]+"><\/script><!-- \[GO LIBÉRER[^\n]*-->/, ''), j = /var DOC_V = '([^']+)'/.exec(h)[1]; assert.strictEqual(h16(h.split(j).join('JETON')), H[f], 'HTML : autre chose que le jeton a changé'); }
+    else assert.strictEqual(h16(require('./banc-fixtures/sans-serveur.js')(rd(f), f)), H[f], f + ' a changé');   // [GO SERVEUR · 05/12/2026] 01, 17, 17b, 00s : retouche serveur retirée
   });
   assert.ok(Object.keys(H).length >= 55, 'gardes : ' + Object.keys(H).length);
 });

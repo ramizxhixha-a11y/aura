@@ -148,7 +148,7 @@
       if (!window.confirm('Afficher sur cette tablette l\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\nIl remplace l\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + dit)) { retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep); return; }
       var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };
       retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep);
-      if (!ecrit.idb) { try { window._auraChosenStateWriting = false; } catch (e) {} return fail('écriture refusée par le stockage : l\'état de la tablette est resté entier'); }
+      if (!ecrit.idb) return fail('écriture refusée par le stockage : l\'état de la tablette est resté entier');   // 09b2 a déjà levé sa garde de sauvegarde
       setTimeout(function () { try { location.reload(); } catch (e) {} }, 300);
     } catch (e) { fail('réseau : ' + txt(e && e.message, 120)); }
   }
