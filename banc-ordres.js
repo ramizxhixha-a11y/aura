@@ -373,7 +373,7 @@ T('lanceur : relais ordres/ → page → ordres-faits/ ; jamais deux fois à la 
   assert.deepStrictEqual(vus, [id1]); assert.ok(P.F.has('ordres/' + id1 + '.json'), 'ordre gardé'); assert.ok(!P.F.has('ordres-faits/' + id1 + '.json'));
   page = 'prete'; now += 10000; await relever();
   assert.deepStrictEqual(vus, [id1, id1]); assert.ok(!P.F.has('ordres/' + id1 + '.json'), 'ordre retiré');
-  assert.deepStrictEqual(JSON.parse(P.F.get('ordres-faits/' + id1 + '.json')), { id: id1, cmd: 'auto', ok: true, r: { auto: false }, relais: '20261205b' });
+  assert.deepStrictEqual(JSON.parse(P.F.get('ordres-faits/' + id1 + '.json')), { id: id1, cmd: 'auto', ok: true, r: { auto: false }, relais: require('./serveur/aura-serveur.js').V });
   assert.ok(faits.has(id1)); assert.ok(sig.some(([n, m]) => n === 'info' && /ordre auto .* exécuté/.test(m)));
   P.F.set('ordres/' + id1 + '.json', '{"ordre":1}'); now += 10000; await relever();   // remis dans ordres/ : retiré, JAMAIS redonné à la page
   assert.strictEqual(vus.length, 2); assert.ok(!P.F.has('ordres/' + id1 + '.json'));

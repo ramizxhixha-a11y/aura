@@ -1,4 +1,4 @@
-// [SERVEUR PHASE 2 · 05/12/2026] VERSION 20261205c · js/19b-ordres.js — ORDRES SIGNÉS : la tablette ÉCRAN commande le serveur (go serveur phase 2)
+// [SERVEUR PHASE 2 · 05/12/2026] VERSION 20261205d · js/19b-ordres.js — ORDRES SIGNÉS : la tablette ÉCRAN commande le serveur (go serveur phase 2)
 // Depuis go serveur, AURA tourne sur le serveur et la tablette est un écran (19-cerveau) : ses boutons n'agissaient plus sur rien. Ce module fait
 // partir AU SERVEUR ces gestes de Rams, et eux seuls :
 //   • AUTO / MANU (02 setBotMode : bouton de l'en-tête, « ⏸ Pause bot », fin des vacances)          → ordre « auto »   { on }
@@ -20,8 +20,9 @@
 //   LIMITES dites : tout script servi par la même origine (ramizxhixha-a11y.github.io) peut SE SERVIR de la clé (pas la lire), comme du PAT ;
 //   tablette perdue ou changée = retirer sa clé de cerveau.json (une livraison).
 // TRANSPORT : aura-pont. La tablette dépose ordres/<id>.json PAR son pont (17b _pont.ecran : chemins fermés, ce module ne voit jamais le PAT) ; le
-// LANCEUR du serveur (serveur/aura-serveur.js) relève ordres/ toutes les 10 s, remet le TEXTE à la page (recevoir), écrit ordres-faits/<id>.json
-// et retire l'ordre ; la tablette lit la réponse toutes les 5 s et la dit. Aller-retour ≈ 10 à 40 s.
+// LANCEUR du serveur (serveur/aura-serveur.js) relève ordres/ toutes les 3 s, remet le TEXTE à la page (recevoir), écrit ordres-faits/<id>.json
+// et retire l'ordre ; la tablette lit la réponse toutes les 1,5 s et la dit. [VITESSE · 05/12 22:52 « très lent »] mesuré sur aura-pont avant :
+// 12 à 31 s (relèves de 10 s et 5 s, cerveau.json relu avant chaque boîte) ; visé : ≈ 5 à 8 s (chaque écriture GitHub coûte ≈ 1 s).
 // [CORRECTIF 05/12 22:24 · « quand je mets play rien ne se passe »] sur l'écran, le bouton ▶ / ⏸ montrait le moteur LOCAL (toujours arrêté → ▶) : Rams a
 // appuyé pour lancer EV et AA qui tournaient sur le serveur → deux PAUSES (*app*). Désormais : l'état d'un mode SUR LE SERVEUR = le plus frais de la
 // réponse au dernier ordre play (heure du serveur) et d'etat.json (écrit toutes les 5 min) — joue(m) ; le bouton le montre (relu chaque seconde) ; le sens
@@ -30,11 +31,11 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261205c';
+  var V = '20261205d';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
-  var PAS_MS = 5000, ATTENTE_MS = 200000, T_RESEAU = 20000, REFUS_MS = 30000;
+  var PAS_MS = 5000, REP_MS = 1500, EPINGLE_MS = 300000, ATTENTE_MS = 200000, T_RESEAU = 20000, REFUS_MS = 30000;   // REP_MS : relève de la réponse d'un ordre ; EPINGLE_MS : « ma clé est épinglée » relu au plus toutes les 5 min (le SERVEUR vérifie à chaque ordre)
   var RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_POS = /^[A-Za-z0-9_-]{1,40}$/;
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
 
@@ -214,7 +215,7 @@
     });
   }
   function idbReq(db, mode, faire) { return new Promise(function (ok, ko) { var tx = db.transaction('cles', mode), r = faire(tx.objectStore('cles')); tx.oncomplete = function () { ok(r.result); }; tx.onerror = tx.onabort = function () { ko(tx.error || new Error('IndexedDB')); }; }); }
-  var cle = null;
+  var cle = null, epAt = 0;   // epAt : dernière lecture de l'épinglage de CETTE tablette
   function maCle(creer) {   // { prive (CryptoKey non extractible), pub, id } ou null
     if (cle) return Promise.resolve(cle);
     return idb(function (db) {
@@ -266,7 +267,7 @@
         var c = await maCle(cmd === 'appairer');
         if (!c) { toast('🔐 cette tablette n\'est pas appairée au serveur : touche « Appairer » dans le bandeau du serveur', 6000, 'warn'); return; }
         if (cmd !== 'appairer') {
-          var E = await epinglees(); st.epinglee = E.some(function (x) { return x.id === c.id; });
+          if (!(st.epinglee === true && now() - epAt < EPINGLE_MS)) { var E = await epinglees(); st.epinglee = E.some(function (x) { return x.id === c.id; }); epAt = now(); }   // la boîte s'ouvre sans attendre le réseau
           if (!st.epinglee) { toast('🔐 clé ' + fmt(c.id) + ' pas encore épinglée : dis à Claude « oui ' + fmt(c.id) + ' »', 7000, 'warn'); return; }
           if (!window.confirm('Envoyer au SERVEUR : ' + (quoi || cmd) + ' ?\n\nC\'est le serveur qui le fait (10 à 40 s), dans son état à lui — pas dans la copie affichée ici.')) return;
         }
@@ -278,7 +279,7 @@
         toast('📡 ordre envoyé au serveur : ' + (quoi || cmd) + '…', 4000, 'info');
         var rep = null, shaRep = null, fin = now() + ATTENTE_MS;
         while (now() < fin && !rep) {
-          await attendre(PAS_MS);
+          await attendre(REP_MS);
           var g = await gh('GET', '/contents/ordres-faits/' + id + '.json');
           if (g.st === 404) continue;
           if (g.st !== 200 || !g.j || typeof g.j.content !== 'string') continue;
@@ -366,7 +367,7 @@
     if (!ecran()) return;
     maCle(false).then(function (c) {
       if (!c) { peindre(); return; }
-      return epinglees().then(function (E) { st.epinglee = E.some(function (x) { return x.id === c.id; }); peindre(); });
+      return epinglees().then(function (E) { st.epinglee = E.some(function (x) { return x.id === c.id; }); epAt = now(); peindre(); });
     }).catch(function (e) { st.err = txt(e && e.message, 120); peindre(); });
   }
 
