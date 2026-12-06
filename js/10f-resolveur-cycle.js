@@ -214,7 +214,7 @@ function _resolvePairCycleCore(pair, ps) {
   // gardaient les trois places des semaines (seuls TP / SL / perte max, sur le prix). EV seulement (10g pose __thNoteOnly).
   if (typeof window !== 'undefined' && window.__thNoteOnly && !(S.openPositions || []).some(p => p && p.pair === pair)) return;
   const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;
-  const volFilter = volCV>0.05?0.85:volCV<0.008?1.10:1.0;
+  const volFilter = (volCV/_k)>0.05?0.85:(volCV/_k)<0.008?1.10:1.0;   // [GO JOUR · 06/12/2026] volatilité ramenée à 15 min (÷ k) : au jour, volCV > 0,05 presque toujours (mise × 0,85 sinon)
   const minConv   = 0.48;
 
   if(!ps.userCycleSet) {

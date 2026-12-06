@@ -213,16 +213,12 @@ function _pathRecord() {
 // [GO JOUR · 06/12/2026] UNE RÈGLE APPRISE PAR PAS DE TEMPS. La mémoire des trades est celle de l'EV (10c) ; chaque trade porte le pas de l'EV à
 // son ouverture (t.tf ; sans : 15 min, d'avant ce jour). Une règle ne s'apprend que sur les trades du pas ACTUEL de l'EV, porte ce pas (r.tf) et ne
 // s'applique qu'aux positions du même pas (pos._tf) : les chemins de 15 min ne coupent jamais une position du jour. Les grilles (jalons, gains, stops)
-// restent celles de 15 min, lues à l'échelle de la bougie (k, T de 18d) — à 15 min : k = T = 1, tout est comme avant.
-function _ruleTf() { try { var t = (S && S.paperRealTimeframe) || '15m'; return (typeof _tfKey === 'function') ? _tfKey(t) : '15m'; } catch (e) { return '15m'; } }
-function _ruleTfOf(x) { return (x && x.tf) || '15m'; }
-function _ruleK(tf) { return (typeof _tfScale === 'function') ? _tfScale(tf) : 1; }
-function _ruleT(tf) { return (typeof _tfTime === 'function') ? _tfTime(tf) : 1; }
-function _ruleTag(r, tf) { if (r && tf && tf !== '15m') r.tf = tf; return r; }   // le pas n'est écrit que hors 15 min : à 15 min, la règle est celle d'avant
+// restent celles de 15 min, lues à l'échelle de la bougie (k, T de 18d) — à 15 min : k = T = 1, tout est comme avant. Le pas n'est écrit (r.tf) que
+// hors 15 min, et chaque fonction lit 18d par typeof (seule, sans 18d : 15 min).
 // Évalue la règle d'horizon d'UNE paire sur sa mémoire ; retourne { H, n, worse, gain } ou null.
 function _horizonEvalPair(pair, trades, tf) {
-  tf = tf || _ruleTf();
-  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && t.path.at && _ruleTfOf(t) === tf; });
+  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');
+  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && t.path.at && ((t && t.tf) || '15m') === tf; });
   closed = closed.slice(-HZ_WINDOW);
   for (var i = 0; i < HZ_MARKS.length; i++) {
     var H = HZ_MARKS[i], neg = [];
@@ -231,7 +227,7 @@ function _horizonEvalPair(pair, trades, tf) {
     var worse = 0, delta = 0;
     neg.forEach(function (x) { if (x.fin < x.atH) worse++; delta += x.fin - x.atH; });
     var fracWorse = worse / neg.length, meanDelta = delta / neg.length;
-    if (fracWorse >= HZ_MIN_WORSE && meanDelta < 0) return _ruleTag({ H: H, n: neg.length, worse: Math.round(fracWorse * 100), gain: Math.round(-meanDelta * 100) / 100 }, tf);
+    if (fracWorse >= HZ_MIN_WORSE && meanDelta < 0) return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ H: H, n: neg.length, worse: Math.round(fracWorse * 100), gain: Math.round(-meanDelta * 100) / 100 });
   }
   return null;
 }
@@ -243,11 +239,11 @@ function _horizonRefresh(pair) {
     var pairs = pair ? [pair] : Object.keys(S.pairStates || {});
     pairs.forEach(function (p) {
       var r = _horizonEvalPair(p, mem), old = S.horizonRules[p] || null;
-      var changed = (!!r !== !!old) || (r && old && (r.H !== old.H || _ruleTfOf(r) !== _ruleTfOf(old)));
+      var changed = (!!r !== !!old) || (r && old && (r.H !== old.H || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));
       if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.horizonRules[p] = r; } else delete S.horizonRules[p];
       if (changed && S.chainLog) {
         try {   // le journal ne doit jamais faire tomber les règles
-          S.chainLog.push({ icon: '\u23F3', desc: r ? ('Horizon appris \u00b7 ' + p + ' \u00b7 fermer si encore n\u00e9gative \u00e0 ' + (r.H * _ruleT(_ruleTfOf(r))) + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire, +' + r.gain + ' % en moyenne)') : ('Horizon d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
+          S.chainLog.push({ icon: '\u23F3', desc: r ? ('Horizon appris \u00b7 ' + p + ' \u00b7 fermer si encore n\u00e9gative \u00e0 ' + (r.H * ((typeof _tfTime === 'function') ? _tfTime(((r && r.tf) || '15m')) : 1)) + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire, +' + r.gain + ' % en moyenne)') : ('Horizon d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
           if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
         } catch (e) {}
       }
@@ -260,8 +256,8 @@ function _horizonExit(pos, pnlPct, now) {
   try {
     var r = S && S.horizonRules && pos && S.horizonRules[pos.pair];
     if (!r || !(pnlPct < 0)) return null;
-    if ((pos._tf || '15m') !== _ruleTfOf(r)) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
-    var _hm = r.H * _ruleT(_ruleTfOf(r));                     // jalon à l'échelle de la bougie (1 j : × 96)
+    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
+    var _hm = r.H * ((typeof _tfTime === 'function') ? _tfTime(((r && r.tf) || '15m')) : 1);                     // jalon à l'échelle de la bougie (1 j : × 96)
     var ageMin = ((now || Date.now()) - Number(pos.openedAt || 0)) / 60000;
     if (!(ageMin >= _hm)) return null;
     return { H: r.H, why: 'Horizon appris ' + _hm + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire)' };
@@ -289,8 +285,10 @@ var CAP_MIN_N = 8, CAP_MIN_WORSE = 0.6, CAP_WINDOW = 30;
 var CAP_RETEST = 20;
 function _capEval(kind, trades, start, ceiling) {
   var field = (kind === 'total') ? 'openTotal' : 'openSameDir';
+  var _ctf = ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] les emplacements s'apprennent aussi sur les trades du pas ACTUEL de l'EV (sans : le départ, la config)
   var closed = (trades || []).filter(function (t) {
     if (!t || !t.closedAt || !isFinite(t.pnlPct) || !isFinite(t[field])) return false;
+    if (((t && t.tf) || '15m') !== _ctf) return false;
     if (kind === 'total') return true;
     var isLong = String(t.side).toLowerCase().indexOf('long') === 0 || t.side === 'buy';
     return (kind === 'long') === isLong;
@@ -370,8 +368,8 @@ function _halfStable(deltas) {
   return a > 0 && b > 0;
 }
 function _gainEvalPair(pair, trades, tf) {
-  tf = tf || _ruleTf();   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV seulement ; les repères gb sont déjà à l'échelle de leur bougie (_pathRecord)
-  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mfe) && _ruleTfOf(t) === tf; }).slice(-GAIN_WINDOW);
+  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV seulement ; les repères gb sont déjà à l'échelle de leur bougie (_pathRecord)
+  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mfe) && ((t && t.tf) || '15m') === tf; }).slice(-GAIN_WINDOW);
   if (closed.length < GAIN_MIN_N) return null;
   var best = null;
   GAIN_M.forEach(function (m) { GAIN_F.forEach(function (f) {
@@ -387,7 +385,7 @@ function _gainEvalPair(pair, trades, tf) {
   if (!best || !(best.gain > 0) || best.acted < GAIN_MIN_ACTED) return null;
   if (best.better / best.acted < GAIN_MIN_BETTER) return null;
   if (!_halfStable(best.deltas)) return null;
-  return _ruleTag({ m: best.m, f: best.f, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 }, tf);
+  return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ m: best.m, f: best.f, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 });
 }
 function _gainRefresh(pair) {
   try {
@@ -396,11 +394,11 @@ function _gainRefresh(pair) {
     var pairs = pair ? [pair] : Object.keys(S.pairStates || {});
     pairs.forEach(function (p) {
       var r = _gainEvalPair(p, mem), old = S.gainRules[p] || null;
-      var changed = (!!r !== !!old) || (r && old && (r.m !== old.m || r.f !== old.f || _ruleTfOf(r) !== _ruleTfOf(old)));
+      var changed = (!!r !== !!old) || (r && old && (r.m !== old.m || r.f !== old.f || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));
       if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.gainRules[p] = r; } else delete S.gainRules[p];
       if (changed && S.chainLog) {
         try {
-          S.chainLog.push({ icon: '\uD83D\uDD12', desc: r ? ('Gain appris \u00b7 ' + p + ' \u00b7 pic \u2265 +' + (Math.round(r.m * _ruleK(_ruleTfOf(r)) * 100) / 100) + ' % \u2192 garder ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Gain d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
+          S.chainLog.push({ icon: '\uD83D\uDD12', desc: r ? ('Gain appris \u00b7 ' + p + ' \u00b7 pic \u2265 +' + (Math.round(r.m * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1) * 100) / 100) + ' % \u2192 garder ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Gain d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
           if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
         } catch (e) {}
       }
@@ -412,9 +410,9 @@ function _gainRefresh(pair) {
 function _gainExit(pos, pnlPct) {
   try {
     var r = S && S.gainRules && pos && S.gainRules[pos.pair]; if (!r) return null;
-    if ((pos._tf || '15m') !== _ruleTfOf(r)) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
+    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
     var mfe = pos._path && Number(pos._path.mfe);
-    if (!(mfe >= r.m * _ruleK(_ruleTfOf(r))) || !(pnlPct <= r.f * mfe)) return null;
+    if (!(mfe >= r.m * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1)) || !(pnlPct <= r.f * mfe)) return null;
     return { why: 'Gain appris \u00b7 pic +' + mfe.toFixed(2) + ' % \u2192 sortie \u00e0 ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins)' };
   } catch (e) { return null; }
 }
@@ -428,9 +426,9 @@ function _gainExit(pos, pnlPct) {
 // stable sur les deux moitiés), désarmée sinon. Elle S'AJOUTE au stop ATR (qui reste la borne extérieure).
 var STOP_D = [0.4, 0.6, 0.8, 1.2];
 function _stopEvalPair(pair, trades, tf) {
-  tf = tf || _ruleTf();   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV ; la case d de la grille est lue à l'échelle de la bougie (d × k)
-  var kd = _ruleK(tf);
-  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mae) && _ruleTfOf(t) === tf; }).slice(-GAIN_WINDOW);
+  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV ; la case d de la grille est lue à l'échelle de la bougie (d × k)
+  var kd = ((typeof _tfScale === 'function') ? _tfScale(tf) : 1);
+  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mae) && ((t && t.tf) || '15m') === tf; }).slice(-GAIN_WINDOW);
   if (closed.length < GAIN_MIN_N) return null;
   var best = null;
   STOP_D.forEach(function (d0) {
@@ -448,7 +446,7 @@ function _stopEvalPair(pair, trades, tf) {
   if (!best || !(best.gain > 0) || best.acted < GAIN_MIN_ACTED) return null;
   if (best.better / best.acted < GAIN_MIN_BETTER) return null;
   if (!_halfStable(best.deltas)) return null;
-  return _ruleTag({ d: best.d, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 }, tf);
+  return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ d: best.d, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 });
 }
 function _stopRefresh(pair) {
   try {
@@ -457,11 +455,11 @@ function _stopRefresh(pair) {
     var pairs = pair ? [pair] : Object.keys(S.pairStates || {});
     pairs.forEach(function (p) {
       var r = _stopEvalPair(p, mem), old = S.stopRules[p] || null;
-      var changed = (!!r !== !!old) || (r && old && (r.d !== old.d || _ruleTfOf(r) !== _ruleTfOf(old)));
+      var changed = (!!r !== !!old) || (r && old && (r.d !== old.d || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));
       if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.stopRules[p] = r; } else delete S.stopRules[p];
       if (changed && S.chainLog) {
         try {
-          S.chainLog.push({ icon: '\uD83D\uDED1', desc: r ? ('Stop appris \u00b7 ' + p + ' \u00b7 fermer \u00e0 \u2212' + (Math.round(r.d * _ruleK(_ruleTfOf(r)) * 100) / 100) + ' % (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Stop d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
+          S.chainLog.push({ icon: '\uD83D\uDED1', desc: r ? ('Stop appris \u00b7 ' + p + ' \u00b7 fermer \u00e0 \u2212' + (Math.round(r.d * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1) * 100) / 100) + ' % (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Stop d\u00e9sarm\u00e9 \u00b7 ' + p + ' \u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
           if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
         } catch (e) {}
       }
@@ -472,8 +470,8 @@ function _stopRefresh(pair) {
 function _stopExit(pos, pnlPct) {
   try {
     var r = S && S.stopRules && pos && S.stopRules[pos.pair]; if (!r) return null;
-    if ((pos._tf || '15m') !== _ruleTfOf(r)) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
-    var dk = r.d * _ruleK(_ruleTfOf(r));                      // la case à l'échelle de la bougie (15 min : r.d)
+    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas
+    var dk = r.d * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1);                      // la case à l'échelle de la bougie (15 min : r.d)
     if (!(pnlPct <= -dk)) return null;
     return { d: r.d, why: 'Stop appris \u2212' + (Math.round(dk * 100) / 100) + ' % (' + r.n + ' chemins)' };
   } catch (e) { return null; }

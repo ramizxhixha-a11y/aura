@@ -52,6 +52,9 @@
       if (typeof setPaperRealTimeframe !== 'function') { delete cfg.jour; return false; }   // 02 pas chargé : rien (retenté dans 20 s)
       cfg.jourAvant = avant;
       setPaperRealTimeframe('1j');
+      // les règles apprises de l'EV (10i : emplacements, horizon, gain, stop) sont recalculées sur le nouveau pas : celles de 15 min s'effacent
+      // (sans trades du jour : emplacements au départ de la config, aucune règle de sortie) — rien n'est effacé de la mémoire des trades
+      ['_capRefresh', '_horizonRefresh', '_gainRefresh', '_stopRefresh'].forEach(function (n) { try { if (typeof window[n] === 'function') window[n](); } catch (e) {} });
       if (S.chainLog) {
         S.chainLog.push({ icon: '📅', desc: 'Bougie du jour (Rams, 06/12) · l\'EV décide sur la bougie du jour (avant : ' + avant + ') et tient plusieurs jours · sorties à l\'échelle du jour (×' + tfScale('1j') + ', mesuré) · RE inchangé',
           hash: (typeof rndHash === 'function') ? rndHash() : Math.random().toString(36).slice(2, 8),

@@ -19,6 +19,7 @@
 //   J12 page : 18d chargé après 18c et avant 19b, au jeton de la page (banc-fixtures/jeton.js)
 //   J13 places prises : la paire qui tient une position se gère (garde réelle de 10f), les autres notent seulement
 //   J15 RE à 5 min : pas sans échelle → clé 15 min, aucun pas posé, règles d'avant appliquées (relecture du 06/12)
+//   J16 10i _capEval : emplacements appris sur le pas actuel ; la migration recalcule emplacements et règles (relecture du 06/12)
 //   J14 03 _thNote / _vjNote : perte max du trade virtuel et du bilan des voix bornée × k du pas noté (avant : rebornée à 1,5–3 %)
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
@@ -87,13 +88,14 @@ const OLD = {
   tp: (c, v) => Math.max(1.2, c * 4.5 * (1 + v * 8)),
   sl: (c, v) => Math.max(0.6, OLD.tp(c, v) * 0.35),
   cap: (sl) => Math.min(3, Math.max(1.5, 2 * sl)),
+  vf: (v) => v > 0.05 ? 0.85 : v < 0.008 ? 1.10 : 1.0,
 };
 function f10(k, conv, volCV) {
   const c = base({ effectiveConviction: conv, conviction: conv, volCV, _thTbC: 0, _slNoise: (volCV * 100) * 1.4 });
   if (k !== null) c._modeTfScale = () => k;
   vm.runInContext(K_DECL.replace('const ', 'var '), c);
   const get = (d) => vm.runInContext(stmt(F10, d).replace(/^const /, 'var ').replace(/^(\w+)\s*=/, 'var $1 ='), c);
-  ['const tpPctE=', 'const slPctE', 'const tpPct=', 'const slPct=', 'const _thTp =', 'const _thSl =', 'const _thTpC =', 'const _thSlC =', 'const _tpGuess =', 'const _tpFrac'].forEach(get);
+  ['const tpPctE=', 'const slPctE', 'const tpPct=', 'const slPct=', 'const _thTp =', 'const _thSl =', 'const _thTpC =', 'const _thSlC =', 'const _tpGuess =', 'const _tpFrac', 'const volFilter ='].forEach(get);
   vm.runInContext(stmt(F10, 'const _thCapD =').replace(/^const /, 'var '), c);
   const call = stmt(F10, '_thNote(pair, finalSignalWithMem,');
   const args = call.slice(call.indexOf('finalSignalWithMem,') + 'finalSignalWithMem,'.length, call.lastIndexOf(')'));
@@ -108,7 +110,7 @@ T('J3 10f : 15 min = formules d\'avant ; k : k × avant(volCV / k) ; témoin : 1
       assert.strictEqual(c.tpPctE, OLD.tpE(conv, v)); assert.strictEqual(c.slPctE, OLD.slE(conv, v));
       assert.strictEqual(c.tpPct, OLD.tp(conv, v)); assert.strictEqual(c.slPct, OLD.sl(conv, v));
       assert.strictEqual(c._thTp, OLD.tpE(conv, v)); assert.strictEqual(c._thSl, OLD.slE(conv, v));
-      assert.strictEqual(c._tpGuess, OLD.tpE(conv, v)); assert.strictEqual(c._tpFrac, OLD.tpE(conv, v) / 100);
+      assert.strictEqual(c._tpGuess, OLD.tpE(conv, v)); assert.strictEqual(c._tpFrac, OLD.tpE(conv, v) / 100); assert.strictEqual(c.volFilter, OLD.vf(v));
       assert.deepStrictEqual(Array.from(c.__caps), [OLD.cap(OLD.slE(conv, v)), OLD.cap(OLD.slE(conv, v))]);
       assert.strictEqual(c._thCapD, OLD.cap(OLD.slE(conv, v))); assert.strictEqual(c._thCapC, OLD.cap(OLD.slE(conv, v)));
     }
@@ -117,7 +119,7 @@ T('J3 10f : 15 min = formules d\'avant ; k : k × avant(volCV / k) ; témoin : 1
       near(c.tpPctE, k * OLD.tpE(conv, w), 'tpPctE'); near(c.slPctE, k * OLD.slE(conv, w), 'slPctE');
       near(c.tpPct, k * OLD.tp(conv, w), 'tpPct'); near(c.slPct, k * OLD.sl(conv, w), 'slPct');
       near(c._thTp, k * OLD.tpE(conv, w), '_thTp'); near(c._thSl, k * OLD.slE(conv, w), '_thSl');
-      near(c._tpGuess, k * OLD.tpE(conv, w), '_tpGuess'); near(c._tpFrac, k * OLD.tpE(conv, w) / 100, '_tpFrac');
+      near(c._tpGuess, k * OLD.tpE(conv, w), '_tpGuess'); assert.strictEqual(c.volFilter, OLD.vf(w), 'filtre de mise sur la volatilité ramenée à 15 min'); near(c._tpFrac, k * OLD.tpE(conv, w) / 100, '_tpFrac');
       near(c.__caps[0], k * OLD.cap(OLD.slE(conv, w)), 'perte max du trade virtuel');
       near(c._thCapD, k * OLD.cap(OLD.slE(conv, w)), 'perte max du bilan aux horizons');
       if (k === 11.99 && Math.abs(c.tpPctE - OLD.tpE(conv, v)) > 0.5) vuDiff++;
@@ -328,7 +330,20 @@ T('J15 RE à 5 min (pas sans échelle mesurée) : aucun pas posé, les règles d
   assert.strictEqual(c._tfKey('5m'), '15m'); assert.strictEqual(c._tfKey('1j'), '1j'); assert.strictEqual(c._tfKey('3j'), '15m');
   c._pathRecord(); assert.strictEqual(pos._tf, undefined, 'RE 5 min : aucun pas posé');
   assert.ok(c._stopExit(pos, -1), 'RE 5 min : la règle de 15 min s\'applique (comme avant)');
-  S.paperRealTimeframe = '5m'; assert.strictEqual(c._ruleTf(), '15m', 'EV à 5 min : règles de la clé 15 min (comme avant)');
+  S.paperRealTimeframe = '5m'; const r5 = c._stopEvalPair('BTC/USDT', trades(12, null, -0.5, -0.9, -0.1).map(t => Object.assign(t, { pair: 'BTC/USDT' })));
+  assert.ok(r5 && r5.tf === undefined, 'EV à 5 min : règles de la clé 15 min, apprises sur les trades sans pas (comme avant)');
+});
+
+// ── J16 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+T('J16 emplacements appris par pas : ceux de 15 min ne bornent pas l\'EV du jour ; la migration recalcule les règles (relecture du 06/12)', () => {
+  const mem = []; for (let i = 0; i < 12; i++) { mem.push({ closedAt: 1 + i, pnlPct: 0.5, openTotal: 0, openSameDir: 0, side: 'long' }); mem.push({ closedAt: 100 + i, pnlPct: -0.8, openTotal: 2, openSameDir: 0, side: 'long' }); }
+  const c = pathCtx('15m', [], 1e12);
+  assert.strictEqual(c._capEval('total', mem, 3, 11).level, 2, '15 min : la 3e place a nui → 2 (comme avant)');
+  c.S.paperRealTimeframe = '1j'; assert.strictEqual(c._capEval('total', mem, 3, 11).level, 3, 'jour : aucun trade du jour → le départ (config)');
+  const memJ = mem.map(t => Object.assign({ tf: '1j' }, t)); assert.strictEqual(c._capEval('total', memJ, 3, 11).level, 2, 'jour : appris sur ses propres trades');
+  const S = { tradingMode: 'paperReal', paperRealTimeframe: '15m', realTimeframe: '5m', paperRealConfig: {}, chainLog: [], walletStore: { paperReal: { realPairCycle: {} } } };
+  const m = ctxMig(S), vus = []; ['_capRefresh', '_horizonRefresh', '_gainRefresh', '_stopRefresh'].forEach(n => { m[n] = () => vus.push(n); });
+  m._jour.migrer(); assert.deepStrictEqual(vus, ['_capRefresh', '_horizonRefresh', '_gainRefresh', '_stopRefresh'], 'les quatre recalculées après le changement de pas');
 });
 
 // ── J12 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
