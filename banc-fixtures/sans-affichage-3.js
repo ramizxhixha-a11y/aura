@@ -10,6 +10,7 @@
 'use strict';
 const R = require('./affichage-3-retours.json');
 module.exports = function sansAffichage3(src, file) {
+  src = require('./retouches.js')(src);   // [GO MÉTHODE · 06/12/2026] d'abord les retouches d'après go méthode (les plus récentes), puis celle-ci
   (R[file] || []).forEach(([n, o]) => { if (src.split(n).length === 2) src = src.replace(n, () => o); });
   return src;
 };

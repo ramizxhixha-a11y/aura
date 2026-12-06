@@ -30,7 +30,7 @@ function fnFrom(src, head) {
   throw new Error('fin introuvable : ' + head);
 }
 const fnSrc = (src, name) => { const m = new RegExp('(^|\\n)function ' + name.replace(/\$/g, '\\$') + '\\s*\\(').exec(src); return m ? fnFrom(src.slice(m.index + m[1].length), 'function ' + name) : null; };
-const h16 = s => crypto.createHash('sha256').update(s || '').digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s || '')).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const s02 = rd('js/02-state-init.js'), s03 = rd('js/03-per-pair-position-buttons-controls-buid.js'), s06 = rd('js/06-v63-patterns-chartistes.js'),
       s07 = rd('js/07-v90-mode-bunker-sos.js'), s09j = rd('js/09j-helpers.js'), s11 = rd('js/11-gestion-paires.js'), css01 = rd('css/01-base.css'), html = rd('AURA8_v118.html');
 const fmt2 = fnSrc(s02, 'fmt$2');

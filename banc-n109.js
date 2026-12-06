@@ -15,7 +15,7 @@ const fs = require('fs'), vm = require('vm'), assert = require('assert'), path =
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const F03 = 'js/03-per-pair-position-buttons-controls-buid.js';
 const REF = require('./banc-fixtures/note-prouvee-ref.js'), sansN109 = require('./banc-fixtures/sans-n109.js');
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const LIVRE = rd(F03), AVANT = sansN109(require('./banc-fixtures/sans-memoire.js')(LIVRE, F03), F03);   // [GO MÉMOIRE · 06/12/2026] la retouche de go mémoire retirée en premier (banc-memoire-apprise.js)
 const ARG = process.argv[2], TEMOIN = ARG === '--temoin';
 const SRC = TEMOIN ? AVANT : (ARG ? fs.readFileSync(ARG, 'utf8') : LIVRE);
