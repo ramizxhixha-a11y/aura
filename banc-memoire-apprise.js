@@ -63,7 +63,8 @@ T('M1 longueurs, avance, plafond de garde', () => {
   assert.deepStrictEqual(Array.from(M.rungs(0)), []); assert.deepStrictEqual(Array.from(M.rungs(1)), [1]);
   assert.deepStrictEqual(Array.from(M.rungs(20)), [1, 2, 4, 8, 16]); assert.deepStrictEqual(Array.from(M.rungs(40)), [1, 2, 4, 8, 16, 32]);
   assert.deepStrictEqual(Array.from(M.rungs(239)), [1, 2, 4, 8, 16, 32, 64, 128]); assert.deepStrictEqual(Array.from(M.rungs(240)), [1, 2, 4, 8, 16, 32, 64, 128, 240]);
-  assert.strictEqual(M.edge('', 60), 0); assert.strictEqual(M.edge('1111', 60), 4 / 6); assert.strictEqual(M.edge('1100', 60), 0); assert.strictEqual(M.edge('0'.repeat(100), 60), -60 / 62, 'lue sur la fenêtre de jugement');
+  assert.strictEqual(M.edge('', 60), 0); assert.strictEqual(M.edge('1|1|1|1', 60), 4 / 6); assert.strictEqual(M.edge('1111', 60), 1 / 3, 'une bougie = une preuve'); assert.strictEqual(M.edge('1100', 60), 0);
+  assert.strictEqual(M.edge('0|'.repeat(100).slice(0, -1), 60), -60 / 62, 'lue sur la fenêtre de jugement'); assert.ok(Math.abs(M.edge('110|1|0000', 60) - ((1 / 3) + 1 - 1) / 5) < 1e-12, 'par bougie : moyenne de ses notes');
   const a = { id: 'x', memory: [] };
   assert.strictEqual(M.state(a).k, 20, 'départ : la longueur d\'avant'); assert.strictEqual(M.cap(a), 40);
   a._mem.k = 1; assert.strictEqual(M.cap(a), 2); a._mem.k = 128; assert.strictEqual(M.cap(a), KEEP); a._mem.k = 240; assert.strictEqual(M.cap(a), KEEP);
@@ -81,22 +82,23 @@ T('M2a sans preuve : la mémoire ne pèse rien ; prédictions de toutes les long
   assert.strictEqual(o.memBiasCnt, 1, 'le souvenir proche est rappelé'); assert.strictEqual(o.memBias, 0, 'sans preuve : poussée nulle');
   const p = c.ps._voteSnap.mem.macro_v1;
   assert.deepStrictEqual(Object.keys(p.p).map(Number), [1, 2, 4, 8, 16]); assert.strictEqual(p.p[1], 1, 'le plus récent (juste) rappelé dès la longueur 1');
-  assert.strictEqual(p.k, 20); assert.strictEqual(p.l, 1);
+  assert.strictEqual(p.k, 20); assert.strictEqual(p.l, 1); assert.strictEqual(p.c, null, 'photo sans bougie (AA) : bougie inconnue');
   assert.ok(!c.ps._voteSnap.mem.bot, 'les bots n\'ont pas de mémoire de décision');
   assert.strictEqual(mem[20].recalled, 1, 'le rappel appliqué est compté'); assert.strictEqual(mem[0].recalled, 0);
+  c.ps._voteSnap = { px: 100, votes: {}, k: 1796513400000 }; run10f(c, S10F, { macro_v1: 0.4 }); assert.strictEqual(c.ps._voteSnap.mem.macro_v1.c, 1796513400000, 'la bougie de la photo (EV / RE)');
 });
 T('M2b avec preuve : poussée = force × avance × vote ; souvenir FAUX sur vote vendeur → vers l\'achat (témoin : l\'ancienne formule vendait) ; avance négative → inversée', () => {
   const mk = (won, v, live) => { const c = ctx('paperReal'); const a = { id: 'm', fitness: 1500, memory: [ep(won, v, 990)], _mem: { v: 1, k: 20, rec: {}, live, n: live.length } }; c.S.agents = [a]; c.ps._voteSnap = {}; return c; };
   const sim1 = (v) => { const lm = 1 - Math.abs(0.6 - 0.6), tr = 1, sg = 1 - Math.abs(v - v) / 2, rec = Math.min(1, 990 / 1000) * 0.3 + 0.7; return (lm * 0.4 + tr * 0.35 + sg * 0.25) * rec; };
-  const e40 = 40 / 42;
-  let c = mk(true, 0.5, '1'.repeat(40)); let o = run10f(c, S10F, { m: 0.5 });
+  const e40 = 40 / 42, L1 = '1|'.repeat(40).slice(0, -1), L0 = '0|'.repeat(40).slice(0, -1);
+  let c = mk(true, 0.5, L1); let o = run10f(c, S10F, { m: 0.5 });
   assert.ok(Math.abs(o.memBias - sim1(0.5) * e40 * 0.5) < 1e-12, 'juste, vote acheteur → achat : ' + o.memBias);
-  c = mk(false, -0.5, '1'.repeat(40)); o = run10f(c, S10F, { m: -0.5 });
+  c = mk(false, -0.5, L1); o = run10f(c, S10F, { m: -0.5 });
   assert.ok(o.memBias > 0 && Math.abs(o.memBias - sim1(-0.5) * e40 * 0.5) < 1e-12, 'faux, vote vendeur → vers l\'achat : ' + o.memBias);
   if (S10F_AVANT) { const c0 = ctx('paperReal', { module: false }); c0.S.agents = [{ id: 'm', fitness: 1500, memory: [ep(false, -0.5, 990)] }]; const o0 = run10f(c0, S10F_AVANT, { m: -0.5 }); assert.ok(o0.memBias < 0, 'témoin : l\'ancien 10f poussait vers la VENTE : ' + o0.memBias); }
-  c = mk(true, 0.5, '0'.repeat(40)); o = run10f(c, S10F, { m: 0.5 });
+  c = mk(true, 0.5, L0); o = run10f(c, S10F, { m: 0.5 });
   assert.ok(o.memBias < 0 && Math.abs(o.memBias + sim1(0.5) * e40 * 0.5) < 1e-12, 'mémoire qui se trompe → poussée inversée : ' + o.memBias);
-  c = mk(true, 0.5, '1'.repeat(40)); c.S.tradingMode = 'sim'; o = run10f(c, S10F, { m: 0.5 }); assert.ok(o.memBias > 0, 'AA : même règle que l\'EV');
+  c = mk(true, 0.5, L1); c.S.tradingMode = 'sim'; o = run10f(c, S10F, { m: 0.5 }); assert.ok(o.memBias > 0, 'AA : même règle que l\'EV');
 });
 
 T('M2c le rappel de la longueur retenue = VRAI 03 recallMemory sur ses K derniers souvenirs (égalité : le plus ancien ; plus récent lointain)', () => {
@@ -178,7 +180,7 @@ T('M4b la longueur retenue s\'apprend (seule la longueur 64 prédit → 64) ; é
   }
   c.window.__voteOverride = null;
   assert.strictEqual(a._mem.k, 64, 'retenue : ' + a._mem.k); assert.strictEqual(M.cap(a), 128);
-  assert.ok(M.weight(a) > 0.9, 'avance hors échantillon : ' + M.weight(a)); assert.strictEqual(a._mem.rec['64'].length, 200);
+  assert.ok(M.weight(a) > 0.9, 'avance hors échantillon : ' + M.weight(a)); assert.strictEqual(a._mem.rec['64'].replace(/\|/g, '').length, 200, 'bougie inconnue : chaque note est la sienne');
   // égalité : on garde la longueur en place
   const b = { id: 'b', memory: [], _mem: { v: 1, k: 8, rec: { 8: '1100', 2: '1100' }, live: '', n: 0 } };
   c.window.__voteOverride = { mem: { b: { p: { 2: 1, 8: 1 }, l: 1, k: 8 } } }; M.judged(b, true); assert.strictEqual(b._mem.k, 8, 'égalité : gardée');
@@ -187,7 +189,7 @@ T('M4b la longueur retenue s\'apprend (seule la longueur 64 prédit → 64) ; é
   const e = { id: 'e', memory: [], _mem: { v: 1, k: 20, rec: { 4: '1', 16: '1', 1: '0' }, live: '', n: 0 } };
   c.window.__voteOverride = { mem: { e: { p: { 4: 1, 16: 1, 1: -1 }, l: 1, k: 20 } } }; M.judged(e, true); assert.strictEqual(e._mem.k, 4, 'longueur en place sans note : la plus courte des meilleures');
   // pas de rappel (0) : pas de note
-  c.window.__voteOverride = { mem: { b: { p: { 2: 0, 8: 0 }, l: 0, k: 8 } } }; M.judged(b, true); assert.strictEqual(b._mem.rec['8'], '11001'); assert.strictEqual(b._mem.live, '1');
+  c.window.__voteOverride = { mem: { b: { p: { 2: 0, 8: 0 }, l: 0, k: 8 } } }; M.judged(b, true); assert.strictEqual(b._mem.rec['8'], '1100|1'); assert.strictEqual(b._mem.live, '1');
   // jugement hors photo (fermeture de position) : rien noté
   c.window.__voteOverride = { pair: 'BTC/USDT', votes: {} }; M.judged(b, false); assert.strictEqual(b._mem.live, '1');
 });
@@ -199,6 +201,21 @@ T('M4c monde sans information : le poids reste proche de 0 (moyenne de 30 analys
   const w1 = run(al => (R() < 0.8 ? (al ? -1 : 1) : (al ? 1 : -1))); assert.ok(w1 < -0.4, 'à l\'envers : ' + w1);
 });
 
+T('M4d une bougie = une preuve (constat app 06/12 : 11 paires fausses d\'une bougie → −0,85) : 11 fausses de la même bougie → −1/3 ; une bougie juste ensuite → 0 ; notes d\'avant sans séparateur = une bougie', () => {
+  const c = ctx('paperReal'), M = c._mem, a = { id: 'a', memory: [] };
+  const jug = (cand, ok, n) => { for (let i = 0; i < n; i++) { c.window.__voteOverride = { mem: { a: { p: { 1: 1, 2: 1 }, l: 1, k: 20, c: cand } } }; M.judged(a, ok); } };
+  jug(1796513400000, false, 11);
+  assert.strictEqual(a._mem.live, '00000000000'); assert.ok(Math.abs(M.weight(a) + 1 / 3) < 1e-12, 'une bougie : ' + M.weight(a));
+  assert.ok(Math.abs(M.edge('00000000000', 60) - (-11 / 13)) > 0.4, 'témoin : compté par note, −0,85');
+  jug(1796514300000, true, 11);
+  assert.strictEqual(a._mem.live, '00000000000|11111111111'); assert.strictEqual(M.weight(a), 0);
+  assert.strictEqual(a._mem.rec['1'], '00000000000|11111111111');
+  const q = M.summary(a); assert.strictEqual(q.bougies, 2); assert.strictEqual(q.n, 22); assert.strictEqual(q.justes, 11);
+  const b = { id: 'b', memory: [], _mem: { v: 1, k: 20, rec: {}, live: '00000000000', n: 11 } };   // notes de 20261206a (sans séparateur)
+  assert.ok(Math.abs(M.weight(b) + 1 / 3) < 1e-12);
+  c.window.__voteOverride = { mem: { b: { p: { 1: 1 }, l: 1, k: 20, c: 1796514300000 } } }; M.judged(b, true); assert.strictEqual(b._mem.live, '00000000000|1');
+  c.window.__voteOverride = null;
+});
 console.log('── M5 · garde, sauvegarde, purge ──');
 T('M5a VRAI 03 enrichMemory : 20 → 40 puis stable ; retenue qui baisse → rien d\'effacé ; au plus FIT_KEEP', () => {
   const c = ctx('paperReal');

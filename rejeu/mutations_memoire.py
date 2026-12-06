@@ -1,4 +1,4 @@
-# rejeu/mutations_memoire.py — [GO MÉMOIRE · 06/12/2026] chaque mutation casse EXPRÈS la livraison (03m module, 10f poussée, 03 enrichMemory /
+# rejeu/mutations_memoire.py — [GO MÉMOIRE · 06/12/2026, b : une bougie = une preuve] chaque mutation casse EXPRÈS la livraison (03m module, 10f poussée, 03 enrichMemory /
 # _dcForwardJudge, 09b2 purge) ; banc-memoire-apprise.js doit voir chacune (le banc lit le dépôt muté par BANC_ROOT ; le code d'avant, par git).
 # usage : python3 -I rejeu/mutations_memoire.py <racine du dépôt>      → « TUÉES : n / n » attendu
 import os, sys, subprocess, tempfile, shutil
@@ -7,12 +7,15 @@ MOD, F10, F03, F9B2 = 'js/03m-memoire-apprise.js', 'js/10f-resolveur-cycle.js', 
 M = [
   ('poids = meilleure longueur (dans l\'échantillon)', MOD, "  function weight(a) { var m = state(a); return edge(m.live, win()); }", "  function weight(a) { var m = state(a), b = -1; Object.keys(m.rec).forEach(function (k) { b = Math.max(b, edge(m.rec[k], win())); }); return Object.keys(m.rec).length ? b : 0; }"),
   ('poids jamais négatif', MOD, "  function weight(a) { var m = state(a); return edge(m.live, win()); }", "  function weight(a) { var m = state(a); return Math.max(0, edge(m.live, win())); }"),
-  ('avance sans le + 2', MOD, "    return (c - (s.length - c)) / (s.length + 2);", "    return (c - (s.length - c)) / (s.length + 1);"),
+  ('avance sans le + 2', MOD, "  function edge(bits, W) { var q = tally(bits, W); return q.G ? q.sum / (q.G + 2) : 0; }", "  function edge(bits, W) { var q = tally(bits, W); return q.G ? q.sum / (q.G + 1) : 0; }"),
+  ('une note = une preuve (bougie ignorée)', MOD, "    if (s && !(last === cand && cand === cand)) s += '|';", "    if (s) s += '|';"),
+  ('bougie de la photo non posée', MOD, "c: (Number(snap.k) > 0) ? Number(snap.k) : null };", "c: null };"),
+  ('bougie inconnue regroupée', MOD, "    if (s && !(last === cand && cand === cand)) s += '|';", "    if (s && !(last === cand || (last !== last && cand !== cand))) s += '|';"),
   ('longueurs à partir de 2', MOD, "    for (var k = 1; k < max && k <= n; k *= 2) out.push(k);", "    for (var k = 2; k < max && k <= n; k *= 2) out.push(k);"),
   ('garde = longueur retenue (pas × 2)', MOD, "  function cap(a) { return Math.min(keepMax(), 2 * state(a).k); }", "  function cap(a) { return Math.min(keepMax(), state(a).k); }"),
   ('égalité : on change de longueur', MOD, "if (e > bestE + 1e-12) { bestE = e; bestK = k; }", "if (e >= bestE - 1e-12) { bestE = e; bestK = k; }"),
   ('note sans rappel', MOD, "          var p = mp.p[k]; if (p !== 1 && p !== -1) return;", "          var p = mp.p[k] || -1;"),
-  ('avance réelle jamais notée', MOD, "        if (mp.l === 1 || mp.l === -1) { m.live = (m.live + (((mp.l > 0) === !!aligned) ? '1' : '0')).slice(-KEEP); m.n++; }", "        m.n++;"),
+  ('avance réelle jamais notée', MOD, "        if (mp.l === 1 || mp.l === -1) { m.live = note(m.live, m.lc, cand, (mp.l > 0) === !!aligned, KEEP); m.lc = cand; m.n++; }", "        m.n++;"),
   ('pas de borne FIT_KEEP au jugement', MOD, "      if (Array.isArray(a.memory)) while (a.memory.length > KEEP) a.memory.shift();", ""),
   ('rappel du plus récent à égalité', MOD, "if (s >= bestS) { bestS = s; best = ep; }", "if (s > bestS) { bestS = s; best = ep; }"),
   ('prédiction de la longueur retenue = la plus courte', MOD, "        if (j === K) kept = hit;", "        if (j === 1) kept = hit;"),
