@@ -1,3 +1,6 @@
+// [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · + LIEN DIRECT avec les écrans (serveur/lien.js : tunnel sortant Cloudflare, WebSocket chiffré de bout en
+// bout, l'écran signé par sa clé épinglée) : ordres en moins d'une seconde, synchro complète sans GitHub, VUE vivante chaque seconde. Le relais par
+// aura-pont reste (repli) ; un même ordre arrivé par les deux chemins reçoit la même réponse et n'est exécuté qu'une fois (cache des réponses).
 // [SERVEUR · 05/12/2026] VERSION 20261205d · serveur/aura-serveur.js — LE LANCEUR D'AURA SUR LE SERVEUR (go serveur)
 // AURA = une page web. Ici elle tourne 24 h/24 dans Chromium sans écran (Playwright), comme sur la tablette, avec un profil PERSISTANT
 // (IndexedDB et localStorage gardés d'un lancement à l'autre). Le code est le dépôt du code cloné (AURA_CODE), servi en local
@@ -25,12 +28,13 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261205d';
+const V = '20261206h';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
 const PROFIL = path.resolve(E.AURA_PROFIL || path.join(ETAT, 'profil'));
 const PORT = Number(E.AURA_PORT) || 8800;
+const PORT_LIEN = Number(E.AURA_PORT_LIEN) || 8801;   // [GO SYNCHRONISATION · 06/12/2026] le lien direct (127.0.0.1 : seul le tunnel y mène)
 const PAT = String(E.AURA_PONT_PAT || '').trim();
 const DSN = String(E.AURA_SENTRY_DSN || '').trim();
 const CRON = String(E.AURA_SENTRY_CRON || 'aura8-serveur').trim();
@@ -89,6 +93,37 @@ function dateOrdre(id) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/.ex
 function relaisOrdres(dep) {
   let etag = null, occupe = false, menageAt = 0;
   const enAttente = new Map();   // id → texte de la réponse déjà bâtie par la page, écriture ratée : jamais renvoyée à la page
+  const reponses = new Map();    // [GO SYNCHRONISATION · 06/12/2026] id → texte de la réponse : un ordre arrivé par le lien PUIS par aura-pont (lien coupé en route) reçoit la même réponse, sans 2e passage
+  const refus = (id, err) => JSON.stringify({ id, cmd: null, ok: false, err, t: dep.now(), relais: V });
+  // traiter(id, brut, age) → texte de la réponse, ou null (page pas prête : revenir) — le chemin commun d'aura-pont et du lien direct
+  // [relecture adverse 06/12, constat 4] un même id arrivé par les deux chemins PENDANT que la page travaille reçoit la MÊME promesse (une seule lecture par la page)
+  const enCours = new Map();
+  function traiter(id, brut, age) {
+    if (reponses.has(id)) return Promise.resolve(reponses.get(id));
+    if (enCours.has(id)) return enCours.get(id);
+    const p = traiterUneFois(id, brut, age);
+    enCours.set(id, p); p.then(() => enCours.delete(id), () => enCours.delete(id));
+    return p;
+  }
+  async function traiterUneFois(id, brut, age) {
+    if (dep.faits.has(id)) return refus(id, 'ordre déjà reçu par le serveur (sa réponse est perdue : relance du lanceur) — relis l\'état avant de refaire le geste');
+    let texte;
+    if (!(typeof brut === 'string' && brut.length <= ORDRE_MAX)) texte = refus(id, 'ordre trop long : refusé par le serveur');
+    else if (!(age <= ORDRE_VIE_MS)) texte = refus(id, 'ordre arrivé trop tard au serveur (' + Math.round(age / 1000) + ' s) : rien n\'est fait');
+    else {
+      let rep; try { rep = await dep.evaluer(id, brut); } catch (x) { rep = { attendre: true, err: x.message }; }
+      if (!rep || rep.attendre) {   // page en rechargement, état pas prêt : on revient ; trop vieux : refus
+        if (age <= ORDRE_VIE_MS - 30000) return null;
+        rep = { id, cmd: null, ok: false, err: 'le serveur n\'a pas pu le lire à temps (' + sansSecret((rep && rep.err) || 'page absente') + ') : rien n\'est fait' };
+      }
+      texte = sansSecret(JSON.stringify(Object.assign({}, rep, { relais: V }))).slice(0, 20000);
+    }
+    dep.faits.set(id, dep.now()); dep.sauverFaits();
+    reponses.set(id, texte); if (reponses.size > FAITS_MAX) reponses.delete(reponses.keys().next().value);
+    let o = null; try { o = JSON.parse(texte); } catch (x) {}
+    await dep.signaler(o && o.ok ? 'info' : 'warning', 'ordre ' + (o && o.cmd || '?') + ' ' + id + ' : ' + (o && o.ok ? 'exécuté' : 'refusé · ' + String(o && o.err || '?').slice(0, 140)));
+    return texte;
+  }
   const b64 = s => Buffer.from(s, 'utf8').toString('base64');
   async function retirer(chemin, sha) { try { const r = await dep.pont('DELETE', '/contents/' + chemin, { message: 'ménage du serveur · ' + chemin, sha }); return r.ok; } catch (e) { return false; } }
   async function repondre(id, texte) {
@@ -101,7 +136,7 @@ function relaisOrdres(dep) {
     const L = await r.json(); if (!Array.isArray(L)) return;
     for (const e of L) { const m = e && e.type === 'file' && RE_ORDRE.exec(String(e.name)); if (m && dep.now() - dateOrdre(m[1]) > FAIT_VIE_MS) await retirer('ordres-faits/' + e.name, e.sha); }
   }
-  return async function relever() {
+  async function relever() {
     if (occupe) return; occupe = true;
     try {
       if (dep.now() - menageAt > 3600000) { menageAt = dep.now(); try { await menage(); } catch (e) {} }
@@ -113,33 +148,28 @@ function relaisOrdres(dep) {
       for (const e of (Array.isArray(L) ? L : [])) {
         const m = e && e.type === 'file' && RE_ORDRE.exec(String(e.name)); if (!m) continue;
         const id = m[1], age = t - dateOrdre(id);
-        if (dep.faits.has(id) && !enAttente.has(id)) { await retirer('ordres/' + e.name, e.sha); continue; }   // déjà relayé : seulement retiré
-        let texte = enAttente.get(id);
+        let texte = enAttente.get(id);   // [relecture adverse 06/12, constat 5] déjà relayé, réponse perdue (relance du lanceur) : traiter écrit le refus EXPLICITE (« relis l'état ») au lieu de se taire ; une réponse déjà écrite n'est jamais remplacée (422)
         if (texte === undefined) {
-          if (!(Number(e.size) <= ORDRE_MAX) || !(age <= ORDRE_VIE_MS)) {   // trop gros, ou trop vieux pour être encore valide : refusé sans passer par la page
-            texte = JSON.stringify({ id, cmd: null, ok: false, err: !(Number(e.size) <= ORDRE_MAX) ? 'ordre trop long : refusé par le serveur' : 'ordre arrivé trop tard au serveur (' + Math.round(age / 1000) + ' s) : rien n\'est fait', t: dep.now(), relais: V });
-          } else {
+          if (reponses.has(id)) texte = reponses.get(id);   // [GO SYNCHRONISATION] déjà servi par le lien : la même réponse, sans la page
+          else if (!(Number(e.size) <= ORDRE_MAX) || !(age <= ORDRE_VIE_MS)) texte = await traiter(id, Number(e.size) <= ORDRE_MAX ? '' : 'x'.repeat(ORDRE_MAX + 1), age);   // trop gros ou trop vieux : refusé sans passer par la page
+          else {
             const g = await dep.pont('GET', '/contents/ordres/' + e.name, null, true);
             if (g.status === 404) continue;
             if (!g.ok) { reste++; continue; }
             const brut = await g.text();
-            let rep; try { rep = await dep.evaluer(id, brut.length <= ORDRE_MAX ? brut : ''); } catch (x) { rep = { attendre: true, err: x.message }; }
-            if (!rep || rep.attendre) {   // page en rechargement, état pas prêt : on revient au prochain relevé ; trop vieux : refus
-              if (age <= ORDRE_VIE_MS - 30000) { reste++; continue; }
-              rep = { id, cmd: null, ok: false, err: 'le serveur n\'a pas pu le lire à temps (' + sansSecret((rep && rep.err) || 'page absente') + ') : rien n\'est fait' };
-            }
-            texte = sansSecret(JSON.stringify(Object.assign({}, rep, { relais: V }))).slice(0, 20000);
+            texte = await traiter(id, brut.length <= ORDRE_MAX ? brut : 'x'.repeat(ORDRE_MAX + 1), age);
+            if (texte === null) { reste++; continue; }
           }
-          enAttente.set(id, texte); dep.faits.set(id, dep.now()); dep.sauverFaits();
-          let o = null; try { o = JSON.parse(texte); } catch (x) {}
-          await dep.signaler(o && o.ok ? 'info' : 'warning', 'ordre ' + (o && o.cmd || '?') + ' ' + id + ' : ' + (o && o.ok ? 'exécuté' : 'refusé · ' + String(o && o.err || '?').slice(0, 140)));
+          enAttente.set(id, texte);
         }
         if (await repondre(id, texte)) { enAttente.delete(id); await retirer('ordres/' + e.name, e.sha); }
         else reste++;
       }
       etag = reste ? null : (r.headers && r.headers.get && r.headers.get('etag')) || null;
     } finally { occupe = false; }
-  };
+  }
+  relever.traiter = traiter;   // [GO SYNCHRONISATION · 06/12/2026] le lien direct passe par le MÊME chemin (faits, cache des réponses, page qui vérifie)
+  return relever;
 }
 
 // ── le code servi en local ──
@@ -259,7 +289,7 @@ async function majCode() {
     git('reset', '--hard', neuf);
     journal('code :', avant.slice(0, 7), '→', neuf.slice(0, 7), '·', changes.length, 'fichier(s)');
     if (changes.some(f => /^serveur\/(package(-lock)?\.json)$/.test(f))) cp.execFileSync('npm', ['ci', '--omit=dev', '--no-audit', '--no-fund'], { cwd: path.join(CODE, 'serveur'), stdio: 'inherit', timeout: 600000 });
-    if (changes.some(f => /^serveur\/(aura-serveur\.js|package(-lock)?\.json)$/.test(f))) return 'lanceur';
+    if (changes.some(f => /^serveur\/([a-z-]+\.js|package(-lock)?\.json)$/.test(f))) return 'lanceur';   // [GO SYNCHRONISATION · 06/12/2026] tout script du lanceur (lien.js compris)
     if (changes.some(f => /^(AURA8_v118\.html|js\/|css\/|guardian|serveur\/cerveau\.json)/.test(f))) return 'app';
     return null;
   } catch (e) { await signaler('warning', 'mise à jour du code impossible : ' + String(e.stderr || e.message).slice(0, 200)); return null; }
@@ -279,8 +309,11 @@ async function backupDuJour() {
   } catch (e) { await signaler('warning', 'backup du jour non demandé : ' + e.message); }
 }
 
+// [GO SYNCHRONISATION · 06/12/2026] le lien direct est-il voulu ? serveur/cerveau.json de CE clone, clé « lien » = « oui » (une livraison l'arrête)
+function lienVoulu() { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return !!c && c.lien === 'oui'; }
+
 // ── la boucle ──
-let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0;
+let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0, lien = null;
 async function demarrerPage(motif) {
   await fermer();
   await ouvrir();
@@ -318,12 +351,23 @@ async function principal() {
   }
   await demarrerPage(null);
   await signaler('info', 'démarré · version ' + V + ' · branche ' + branche());
-  if (!ESSAI && RE_PAT.test(PAT)) {   // [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés de la tablette écran, toutes les 3 s
-    const fichierFaits = path.join(ETAT, 'ordres.json'), lus = lireJson(fichierFaits, null), faits = new Map(Array.isArray(lus && lus.faits) ? lus.faits.filter(x => Array.isArray(x) && RE_ORDRE.test(x[0] + '.json')) : []);
-    const relever = relaisOrdres({ pont, faits, now: () => Date.now(), signaler, journal,
-      sauverFaits: () => { const a = [...faits.entries()].slice(-FAITS_MAX); faits.clear(); a.forEach(([k, v]) => faits.set(k, v)); try { ecrireJson(fichierFaits, { faits: a, v: V }); } catch (e) {} },
-      evaluer: (id, texte) => (page ? borne(page.evaluate(([i, t]) => (window._auraOrdres && typeof window._auraOrdres.recevoir === 'function') ? window._auraOrdres.recevoir(i, t) : { attendre: true, err: 'module des ordres absent' }, [id, texte]), 60000, 'ordre') : Promise.resolve({ attendre: true, err: 'page absente' })) });
-    (async () => { while (!arret) { await dort(ORDRES_MS); if (arret) break; try { await relever(); } catch (e) { journal('ordres :', e.message); } } })();
+  // [SERVEUR PHASE 2 · 05/12/2026] relais des ordres signés de la tablette écran, toutes les 3 s · [GO SYNCHRONISATION · 06/12/2026] + le lien direct, même chemin
+  const fichierFaits = path.join(ETAT, 'ordres.json'), lus = lireJson(fichierFaits, null), faits = new Map(Array.isArray(lus && lus.faits) ? lus.faits.filter(x => Array.isArray(x) && RE_ORDRE.test(x[0] + '.json')) : []);
+  const relever = relaisOrdres({ pont, faits, now: () => Date.now(), signaler, journal,
+    sauverFaits: () => { const a = [...faits.entries()].slice(-FAITS_MAX); faits.clear(); a.forEach(([k, v]) => faits.set(k, v)); try { ecrireJson(fichierFaits, { faits: a, v: V }); } catch (e) {} },
+    evaluer: (id, texte) => (page ? borne(page.evaluate(([i, t]) => (window._auraOrdres && typeof window._auraOrdres.recevoir === 'function') ? window._auraOrdres.recevoir(i, t) : { attendre: true, err: 'module des ordres absent' }, [id, texte]), 60000, 'ordre') : Promise.resolve({ attendre: true, err: 'page absente' })) });
+  if (!ESSAI && RE_PAT.test(PAT)) (async () => { while (!arret) { await dort(ORDRES_MS); if (arret) break; try { await relever(); } catch (e) { journal('ordres :', e.message); } } })();
+  if (lienVoulu()) {   // [GO SYNCHRONISATION · 06/12/2026] le lien direct (serveur/lien.js) ; « lien » ≠ « oui » dans serveur/cerveau.json = pas de lien (repli GitHub seul)
+    try {
+      const { creerLien } = require('./lien.js');
+      const enVol = {};   // [relecture N8] une lecture de la page encore en cours (page gelée) : on n'en empile pas une autre
+      const lirePage = (fn, ms, quoi) => { if (!page || enVol[quoi]) return Promise.resolve(null); enVol[quoi] = true; const p = page.evaluate(fn); p.then(() => { enVol[quoi] = false; }, () => { enVol[quoi] = false; }); return borne(p, ms, quoi).catch(() => null); };
+      lien = creerLien({ CODE, ETAT, PORT_LIEN, ESSAI, pont, signaler, journal, now: () => Date.now(),
+        ordre: (id, texte) => relever.traiter(id, texte, Date.now() - dateOrdre(id)),
+        vue: () => lirePage(() => (window._auraLien && typeof window._auraLien.vue === 'function') ? window._auraLien.vue() : null, 15000, 'vue'),
+        snap: () => lirePage(() => (window._auraLien && typeof window._auraLien.snap === 'function') ? window._auraLien.snap() : null, 60000, 'snapshot') });
+      await lien.demarrer();
+    } catch (e) { lien = null; await signaler('warning', 'lien direct non démarré : ' + e.message + ' — les écrans passent par GitHub'); }
   }
   let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0;
   while (!arret) {
@@ -333,8 +377,9 @@ async function principal() {
       await surveiller();
       if (Date.now() - majAt >= MAJ_MS) {
         majAt = Date.now();
-        const quoi = await majCode();
-        if (quoi === 'lanceur') { await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }
+        let quoi = await majCode();
+        if (quoi === 'app' && (!!lien) !== lienVoulu()) quoi = 'lanceur';   // [GO SYNCHRONISATION · 06/12/2026] « lien » changé dans cerveau.json : le lanceur redémarre pour l'ouvrir ou le fermer
+        if (quoi === 'lanceur') { if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
         if (quoi === 'app') { await recharger('nouvelle version de l\'app'); await signaler('info', 'nouvelle version de l\'app chargée'); }
       }
       if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }
@@ -345,11 +390,12 @@ async function principal() {
 async function quitter(sig) {
   if (arret) return; arret = true;
   journal('signal', sig, ': sauvegarde puis arrêt');
+  if (lien) { try { await lien.arreter(); } catch (e) {} }   // [GO SYNCHRONISATION · 06/12/2026] écrans prévenus, tunnel fermé, lien.json → adresse nulle
   await sauver(); await fermer();
   try { serveur.close(); } catch (e) {}
   process.exit(0);
 }
-module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
+module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres, lienVoulu };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
 if (require.main === module) {
   process.on('SIGTERM', () => quitter('SIGTERM'));
   process.on('SIGINT', () => quitter('SIGINT'));

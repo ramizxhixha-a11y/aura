@@ -3,6 +3,8 @@
   "note": "Qui décide (js/19-cerveau.js) : « serveur » = AURA tourne sur le serveur loué et la tablette est un écran ; « tablette » = la tablette décide, comme avant. Changé par une livraison, jamais par l'app.",
   "depuis": "2026-12-05T19:55:00Z",
   "serveur": "Hetzner CX23 hel1 (id 179160738), amorce backups/aura_guardian_full_20261205-203916.json.gz, cycle 2234207",
+  "lien": "oui",
+  "note_lien": "[GO SYNCHRONISATION · 06/12/2026] « oui » = le lanceur ouvre le LIEN DIRECT avec les écrans (serveur/lien.js : tunnel sortant Cloudflare, WebSocket chiffré de bout en bout, écran signé par sa clé ci-dessous) ; toute autre valeur = pas de lien, les écrans passent par GitHub comme avant (le lanceur redémarre pour l'appliquer).",
   "cles": [
     {
       "id": "b2c95ff8a0a98d05",

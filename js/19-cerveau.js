@@ -2,6 +2,9 @@
 // d'argent est refusé » — faux depuis 20261206e/f : réglages, transferts, injections partent aussi) → texte court et juste, bandeau compact ;
 // carte « Capital engagé » à $0 sur l'écran (07 renderHomePrices n'est appelée que par 08 simTick, muet sur un écran) → rendu léger de
 // l'accueil toutes les 2 s sur l'écran (affichage seulement : rien ne trade, rien ne part au serveur).
+// [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · LIEN DIRECT (19c) : la synchro complète passe d'abord par lui (état du serveur en quelques secondes, sans
+// GitHub) ; tant qu'il vit, l'écran reçoit la vue chaque seconde — la synchro automatique (rechargement) ne revient qu'après 6 h ; le bandeau dit « en direct »
+// et l'âge en secondes ; etat.json (5 min) n'écrase jamais une vue plus fraîche.
 // [GO TÉLÉCOMMANDE · 06/12/2026] VERSION 20261206d · l'écran se SYNCHRONISE seul avec le serveur (accord donné une fois) : à l'ouverture et au retour sur l'app
 // [SERVEUR · 05/12/2026] VERSION 20261205a · js/19-cerveau.js — UN SEUL CERVEAU (go serveur)
 // AURA tourne 24 h/24 sur un serveur loué (serveur/aura-serveur.js : CETTE page, sans écran, dans Chromium). Deux cerveaux à la fois, ce
@@ -38,7 +41,7 @@
   var CONF = 'serveur/cerveau.json';
   var RELIRE_MS = 300000, INCONNU_MS = 15000, BANDEAU_MS = 60000, T_RESEAU = 20000, T_BACKUP = 240000, PAS_MS = 5000;
   var RE_FICHIER = /^backups\/aura_guardian_full_\d{8}-\d{6}\.json(\.gz)?$/;
-  var LS_SYNC = 'aura_synchro', LS_SYNC_AT = 'aura_synchro_at', SYNC_MS = 300000;   // [GO TÉLÉCOMMANDE · 06/12/2026]
+  var LS_SYNC = 'aura_synchro', LS_SYNC_AT = 'aura_synchro_at', SYNC_MS = 300000, SYNC_VIVANT_MS = 21600000;   // [GO TÉLÉCOMMANDE · 06/12/2026] · [GO SYNCHRONISATION] 6 h quand le lien vit
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
 
   // état PUBLIC (objet simple, relu par 17-pont-lecture sans rien appeler)
@@ -115,7 +118,8 @@
       if (r.st !== 200 || !r.j || typeof r.j.content !== 'string') throw new Error('GitHub ' + r.st + (r.st === 401 ? ' (PAT expiré ou révoqué)' : ''));
       var j = JSON.parse(deB64(r.j.content)), m = (j && j.modes && typeof j.modes === 'object') ? j.modes : {};
       var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };
-      st.serveur = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, auto: j.auto === true ? true : (j.auto === false ? false : null), sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
+      var lu = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, auto: j.auto === true ? true : (j.auto === false ? false : null), sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
+      if (st.serveur && st.serveur.lien && st.serveur.t >= lu.t) st.serveur.doc = lu.doc; else st.serveur = lu;   // [GO SYNCHRONISATION · 06/12/2026] la vue du lien (19c) est plus fraîche : etat.json ne donne que la version
       st.serveurAt = now(); st.serveurErr = null; peindre();
     }).catch(function (e) { st.serveurErr = txt(e && e.message, 120); peindre(); });
   }
@@ -137,6 +141,21 @@
     st.miroir = 'en cours'; peindre();
     var id = idDemande();
     try {
+      // [GO SYNCHRONISATION · 06/12/2026] le lien direct d'abord (19c : l'état complet du serveur en quelques secondes, sans GitHub) ; null → GitHub, comme avant
+      var Ln = window._auraLien, envL = null;
+      if (Ln && typeof Ln.vivant === 'function' && Ln.vivant()) { try { envL = await Ln.etatComplet(); } catch (e) { envL = null; } }
+      if (envL) {
+        var snapL = envL._type === 'aura_guardian_full' ? envL.aura : null;
+        var refusL = typeof window._chosenStateRefus === 'function' ? window._chosenStateRefus(snapL) : 'restauration indisponible';
+        if (refusL) return fail('état du serveur refusé : ' + refusL);
+        var ditL = typeof window._chosenStateText === 'function' ? window._chosenStateText(snapL) : '';
+        st.miroir = null; peindre();
+        if (!auto && !window.confirm('Afficher sur cet écran l\'état du SERVEUR (reçu par le lien direct, cycle ' + snapL.cycle + ') ?\nIl remplace l\'état de cet écran, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + ditL)) return;
+        var ecritL = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snapL) : { idb: false };
+        if (!ecritL.idb) return fail('écriture refusée par le stockage : l\'état de l\'écran est resté entier');
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 300);
+        return;
+      }
       var w = await gh('PUT', '/contents/demandes/' + id + '.json', { message: 'demande ' + id + ' · backup (écran de la tablette)', content: b64(JSON.stringify({ id: id, cmd: 'backup', t: now(), ttl: 900, args: {} })) });
       if (w.st !== 200 && w.st !== 201) return fail('demande refusée par GitHub (' + w.st + ')');
       var shaDem = (w.j && w.j.content && w.j.content.sha) || null, shaRep = null, rep = null, fin = now() + T_BACKUP;
@@ -180,8 +199,8 @@
         lsSet(LS_SYNC, choix); peindre();
       }
       if (choix !== 'oui') return false;
-      var der = Number(lsGet(LS_SYNC_AT)) || 0;
-      if (der > 0 && now() - der < SYNC_MS) return false;
+      var der = Number(lsGet(LS_SYNC_AT)) || 0, Lv = window._auraLien, vit = !!(Lv && typeof Lv.vivant === 'function' && Lv.vivant() && window._auraLienSt && window._auraLienSt.bases > 0);
+      if (der > 0 && now() - der < (vit ? SYNC_VIVANT_MS : SYNC_MS)) return false;   // [GO SYNCHRONISATION · 06/12/2026] la vue vivante tient l'argent à jour : pas de rechargement avant 6 h
       lsSet(LS_SYNC_AT, String(now()));
       pSync = afficherServeur(true);
       return true;
@@ -221,8 +240,8 @@
       var s = st.serveur, t;
       if (!s) t = st.serveurErr ? '⚠ état du serveur illisible : ' + st.serveurErr : 'lecture de l’état du serveur…';
       else {
-        var age = Math.max(0, Math.round((now() - s.t) / 60000)), O = window._auraOrdres, un = function (lab, x, m) { var jp = (O && typeof O.joue === 'function') ? O.joue(m) : null; if (jp === null && x) jp = x.play; return x ? lab + ' ' + f2(x.pf) + ' $' + (jp ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };   // ▶ / ⏸ : le plus frais (réponse d'un ordre, etat.json) — 19b joue()
-        t = (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : 'serveur vu il y a ' + age + ' min · ') + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal, 'paperReal') + ' · ' + un('RE', s.real, 'real') + ' · ' + un('AA', s.sim, 'sim') + ' · version ' + (s.doc || '?')
+        var ageS = Math.max(0, Math.round((now() - s.t) / 1000)), age = Math.round(ageS / 60), O = window._auraOrdres, un = function (lab, x, m) { var jp = (O && typeof O.joue === 'function') ? O.joue(m) : null; if (jp === null && x) jp = x.play; return x ? lab + ' ' + f2(x.pf) + ' $' + (jp ? ' ▶' : ' ⏸') + (x.pos ? ' · ' + x.pos + ' pos.' : '') : lab + ' —'; };   // ▶ / ⏸ : le plus frais (réponse d'un ordre, etat.json) — 19b joue()
+        var Lt = window._auraLien; t = (Lt && typeof Lt.texteEtat === 'function' ? Lt.texteEtat() + ' · ' : '') + (age > 15 ? '⚠ serveur muet depuis ' + age + ' min · ' : (ageS < 120 ? 'serveur vu il y a ' + ageS + ' s · ' : 'serveur vu il y a ' + age + ' min · ')) + (s.auto === true ? 'AUTO · ' : (s.auto === false ? 'MANU · ' : '')) + un('EV', s.paperReal, 'paperReal') + ' · ' + un('RE', s.real, 'real') + ' · ' + un('AA', s.sim, 'sim') + ' · version ' + (s.doc || '?')
           + (st.serveurErr ? ' · ⚠ ' + st.serveurErr : '');
       }
       e.textContent = t;
@@ -232,7 +251,7 @@
   }
 
   // ── démarrage ──
-  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur, synchro: synchro, basculerSynchro: basculerSynchro, derniereSynchro: function () { return pSync; } });
+  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur, synchro: synchro, basculerSynchro: basculerSynchro, derniereSynchro: function () { return pSync; }, peindre: peindre });
   if (role === 'tablette') {
     var garde = lsGet(LS_AVIS);
     if (valide(garde)) { st.avis = garde; st.source = 'gardé'; st.ecran = ecran(); if (st.ecran) poserBandeau(); }
