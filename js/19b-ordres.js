@@ -1,3 +1,5 @@
+// [BOUTON ▶ / ⏸ · 06/12/2026 21:00] VERSION 20261206i · bouton() : serveur pas encore lu → le drapeau de la copie (plus « rien ») ; appelé aussi par 01 startSim et 19
+// (Rams : « le bouton play ou pause est instable quand il y a une synchronisation » — 28 bascules ▶/⏸ et 16 toasts en 8 s après une synchro, rejeu/sonde_lien.js).
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · un ordre part d'abord par le LIEN DIRECT (19c, ≈ 1 s) ; sans réponse, le MÊME ordre (même id, même
 // signature) part par aura-pont comme avant — le serveur ne l'exécute jamais deux fois (19b recevoir « déjà exécuté », cache des réponses du lanceur).
 // + bonjour(corps) : signe le « bonjour » du lien (forme vérifiée ici : ni commande ni id, il ne peut pas servir d'ordre) ; suivreAuto(on) : la copie suit
@@ -45,7 +47,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261206h';
+  var V = '20261206i';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
@@ -425,7 +427,8 @@
   function bouton() {   // sur l'écran, le bouton ▶ / ⏸ montre le mode affiché SUR LE SERVEUR (pas le moteur local, toujours arrêté)
     try {
       if (!ecran()) return;
-      var p = joue(modeAffiche()), b = el('simToggleBtn'); if (p === null || !b) return;
+      var m = modeAffiche(), p = joue(m), b = el('simToggleBtn'); if (!b) return;
+      if (p === null) p = enJeu(m);   // [GO SYNCHRONISATION · 06/12 21:00] serveur pas encore lu : le drapeau de la copie (synchro complète, vue du lien = l'état du serveur)
       if (b.textContent !== (p ? '⏸' : '▶') && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(p);
     } catch (e) {}
   }
