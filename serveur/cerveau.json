@@ -14,6 +14,17 @@
       },
       "nom": "tablette de Rams",
       "depuis": "2026-12-05"
+    },
+    {
+      "id": "c3c7d3e3b6cdc310",
+      "jwk": {
+        "kty": "EC",
+        "crv": "P-256",
+        "x": "21rCxxtPdocf3NJpsNP6FzRnYpeVf4b9nt7Ykjn7UNk",
+        "y": "D7kFC8ooaA5uumXbgbiU12bRSHhbYEyx1ymVajrHFp0"
+      },
+      "nom": "téléphone de Rams",
+      "depuis": "2026-12-06"
     }
   ],
   "note_cles": "[SERVEUR PHASE 2 · 05/12/2026] clés publiques (ECDSA P-256) des tablettes dont le serveur accepte les ORDRES SIGNÉS (js/19b-ordres.js) : { id = 16 hexa du SHA-256 de la clé (le « code » montré sur la tablette), jwk { kty, crv, x, y }, nom, depuis }. Épinglée par une livraison, sur le « oui » de Rams qui a comparé le code ; retirée de même (tablette perdue ou changée)."
