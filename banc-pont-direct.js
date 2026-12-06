@@ -362,7 +362,7 @@ T('P18 · hors liste : commande inconnue (eval, ouvrir, fermer, constructor, __p
   const mauvais = ['eval', 'ouvrir', 'openPosition', 'closePosition', 'constructor', '__proto__', 'toString', 'PING', ' ping', '', 'lire;backup'];
   const ids = mauvais.map((cmd, i) => X.demande(10 + i, cmd, { code: '__touche++', quoi: 'S' }));
   await X.avancer(3 * MIN);
-  ids.forEach((id, i) => { const r = X.rep(id); assert.ok(r, mauvais[i]); assert.strictEqual(r.ok, false); assert.strictEqual(r.cmd, null); assert.ok(/commande inconnue \(liste fermée : ping, etat, diag, lire, backup\)/.test(r.err), r.err); assert.strictEqual('r' in r, false); });
+  ids.forEach((id, i) => { const r = X.rep(id); assert.ok(r, mauvais[i]); assert.strictEqual(r.ok, false); assert.strictEqual(r.cmd, null); assert.ok(/commande inconnue \(liste fermée : ping, etat, diag, lire, backup, guardian\)/.test(r.err), r.err); assert.strictEqual('r' in r, false); });
   const a = X.demande(30, 'ping', 'texte'), b = X.demande(31, 'ping', [1]), cId = X.demande(32, 'ping', undefined, { id: 'autre' });
   const j = X.nom(33); X.gh.poser('demandes/' + j + '.json', '{ pas du json');
   const n = X.nom(34); X.gh.poser('demandes/' + n + '.json', JSON.stringify({ id: n, cmd: 'ping' }));
@@ -743,13 +743,13 @@ T('P35 · textes : de l\'app, le pont n\'appelle que buildSnapshot, _perfOp, (go
   assert.ok(p.includes("if (!jeton) return Promise.reject(new Error('pont coupé'));\n    if (url !== DEPOT && url.indexOf(DEPOT + '/') !== 0 && url !== SONDE) return Promise.reject(new Error('adresse hors du pont'));\n    var h = { 'Authorization': 'Bearer ' + jeton, 'Accept': 'application/vnd.github+json' };"), 'garde d\'adresse AVANT l\'en-tête Authorization');
   assert.strictEqual((p.match(/Authorization/g) || []).length, 1, 'le PAT n\'entre dans une requête qu\'à un endroit'); assert.ok(p.includes("redirect: 'error'") && p.includes("cache: 'no-store'") && p.includes("credentials: 'omit'"));
   assert.ok(p.includes("var SONDE = API + 'aura/contents/" + F17B + "';")); assert.ok(fs.existsSync(path.join(ROOT, F17B)));
-  assert.ok(p.includes("var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'];")); assert.ok(p.includes("var LS_PAT = 'aura_pont_pat', LS_MEM = 'aura_pont_mem';"));
+  assert.ok(p.includes("var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian'];"));   // [GO GUARDIAN · 06/12/2026] + guardian (l'analyse Guardian de la page, lecture seule) assert.ok(p.includes("var LS_PAT = 'aura_pont_pat', LS_MEM = 'aura_pont_mem';"));
   assert.deepStrictEqual([...new Set(p.match(/window\._perfOp|window\.buildSnapshot|window\.(?!(?:add|remove)EventListener)\w+\s*\(/g) || [])].sort(), ['window._perfOp', 'window.buildSnapshot'], 'de l\'app, le pont n\'appelle que buildSnapshot et _perfOp');
   // [GO PONT · 14/11/2026] relecture : la règle ci-dessus ne voit que « window.X( » — liste FERMÉE de ce que 17b lit sur window (un alias s'y verrait) ;
   // depuis go pont : _auraSentry, dont seul signal() est appelé (banc-pont-signal S7), avec un texte de SIGNAUX.
   // [GO SERVEUR · 05/12/2026] + window._auraCerveau (19-cerveau) : lu par cerveauBloque() seulement — peutAgir() faux = tablette ÉCRAN : le pont se tait
   // et n'ouvre que _pont.ecran (chemins fermés, PAT jamais donné ; banc-serveur.js).
-  assert.deepStrictEqual([...new Set(p.match(/window\.\w+/g))].sort(), ['window._auraCerveau', 'window._auraLastOp', 'window._auraSentry', 'window._perfOp', 'window._pont', 'window._pontLecture', 'window._pontStatus', 'window._stateReady', 'window.addEventListener', 'window.buildSnapshot', 'window.pontDirectActiver', 'window.pontDirectCouper', 'window.pontDirectEnvoyer', 'window.removeEventListener'], 'ce que le pont lit sur window');
+  assert.deepStrictEqual([...new Set(p.match(/window\.\w+/g))].sort(), ['window.GuardianCore', 'window.__AURA_ROLE', 'window._auraCerveau', 'window._auraLastOp', 'window._auraSentry', 'window._perfOp', 'window._pont', 'window._pontLecture', 'window._pontStatus', 'window._stateReady', 'window.addEventListener', 'window.buildSnapshot', 'window.pontDirectActiver', 'window.pontDirectCouper', 'window.pontDirectEnvoyer', 'window.removeEventListener'].sort(), 'ce que le pont lit sur window');   // [GO GUARDIAN · 06/12/2026] + GuardianCore (commande « guardian », lecture seule) et __AURA_ROLE (relève 5 s sur le serveur)
   assert.ok(M.PONT.startsWith('// ═══ [PONT DIRECT · 11/10/2026] VERSION ' + PONT_TOK + ' · « go pont »')); assert.ok(M.LECT.startsWith('// ═══ [PONT DIRECT · 11/10/2026] VERSION ' + PONT_TOK + ' · LECTURE'));
   assert.ok(p.includes("var PONT_V = '" + PONT_TOK + "'") && l.includes("var LECT_V = '" + PONT_TOK + "'"));
 });
@@ -787,7 +787,7 @@ T('P38 · valider et dateDuNom (fonctions réelles) : table de vérité ; base64
   assert.strictEqual(P.valider({ id: 'a', cmd: 'ping', t: t + 300000 }, 'a', t), null); assert.ok(/futur/.test(P.valider({ id: 'a', cmd: 'ping', t: t + 300001 }, 'a', t)));
   assert.ok(/périmée/.test(P.valider({ id: 'a', cmd: 'x', t: t - 86400001 }, 'a', t)), 'plus de cas « oubli » : une demande lue reçoit toujours sa réponse'); assert.ok(/args/.test(P.valider({ id: 'a', cmd: 'ping', t, args: null }, 'a', t))); assert.ok(/args/.test(P.valider({ id: 'a', cmd: 'ping', t, args: [] }, 'a', t)));
   assert.strictEqual(P.dateDuNom('20261011-094512-ab12'), T0); assert.ok(Number.isNaN(P.dateDuNom('x'))); assert.strictEqual(P.dateDuNom('20261231-235959-zz99'), Date.UTC(2026, 11, 31, 23, 59, 59));
-  assert.deepStrictEqual(J(P.CMDS), ['ping', 'etat', 'diag', 'lire', 'backup']); assert.ok(Object.isFrozen(P)); assert.ok(Object.isFrozen(X.c._pontLecture));
+  assert.deepStrictEqual(J(P.CMDS), ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian']); assert.ok(Object.isFrozen(P)); assert.ok(Object.isFrozen(X.c._pontLecture));
   const s = 'état é à ç € 😀 — ' + 'aé'.repeat(50000); assert.strictEqual(P.texteB64(P.b64Texte(s)), s); assert.strictEqual(Buffer.from(P.b64Texte(s), 'base64').toString('utf8'), s);
   assert.strictEqual(P.texteB64('w6l0\nYXQ='), 'état');
 });
@@ -800,7 +800,7 @@ T('P39 · rejeu/pont.js (côté session), statique — le comportement est tenu 
   assert.deepStrictEqual((o.match(/fs\.writeFileSync\([^,]+/g) || []).sort(), ['fs.writeFileSync(cible', 'fs.writeFileSync(f', "fs.writeFileSync(path.join(SORTIE"].sort(), 'n\'écrit que dans la sortie et le dossier des backups du pont');
   assert.ok(o.includes("fs.writeFileSync(cible, txt, { flag: 'wx' })"), 'un backup reçu n\'écrase jamais un fichier');
   assert.ok(o.includes('zlib.gunzipSync(b, { maxOutputLength: MAX.backupClair })'), 'décompression bornée');
-  assert.ok(o.includes("const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];"));
+  assert.ok(o.includes("const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];"));
   assert.deepStrictEqual(J(monde().c._pontLecture.sources), ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont']);
   assert.ok(o.includes("RE_BACKUP = /^backups\\/(aura_guardian_full_\\d{8}-\\d{6}\\.json)(\\.gz)?$/"), 'le nom du backup reçu est validé avant d\'écrire');
   assert.ok(brut.startsWith('// [PONT DIRECT · 11/10/2026] VERSION ' + PONT_TOK));

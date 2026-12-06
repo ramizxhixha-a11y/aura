@@ -210,7 +210,7 @@ async function demande(c, cmd, args, o) {
   const servable = p => { const id = p.slice(9, -5), age = tN - dateNom(id); return age >= -FUTUR_MS && age <= FENETRE_MS && !a.fichiers.has('reponses/' + id + '.json'); };
   const enAttente = toutes.filter(servable).length, perimees = toutes.length - enAttente;
   if (perimees) avant.push(perimees + ' demande(s) périmée(s) ou déjà servie(s) dans aura-pont : ignorées (le serveur les retire toutes les heures)');
-  if (enAttente >= MAX.enAttente) throw new Refus(enAttente + ' demandes récentes attendent déjà dans aura-pont : l\'app ne les sert pas (arrêtée ?) ou un abus — rien n\'est déposé ; voir aura_etat');
+  if (enAttente >= MAX.enAttente) throw new Refus(enAttente + ' demandes attendent déjà dans aura-pont (récentes, sans réponse) : l\'app ne les sert pas (arrêtée ?) ou un abus — rien n\'est déposé ; voir aura_etat');
   const d = new Date(c.maintenant()), p = n => String(n).padStart(2, '0');
   const id = '' + d.getUTCFullYear() + p(d.getUTCMonth() + 1) + p(d.getUTCDate()) + '-' + p(d.getUTCHours()) + p(d.getUTCMinutes()) + p(d.getUTCSeconds()) + '-' + crypto.randomBytes(3).toString('hex');
   const fichier = 'demandes/' + id + '.json', corps = { id, cmd, t: d.getTime(), ttl: TTL_S };

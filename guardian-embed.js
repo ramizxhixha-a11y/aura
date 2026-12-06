@@ -1,6 +1,6 @@
+// [GEL BOOT · 11/09/2026] VERSION 20260911a · PLUS RIEN au boot : 1er scan silencieux et 1er tick backup IDB à +120 s (au lieu de +4 s / +8 s, fenêtres exactes des deux gels de démarrage de 6-8 s) · scans silencieux sans code · ouverture du bouclier = état rendu d'abord, code ensuite (cache de session, sinon 1er fetch) · Relancer = code refait
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · écran (AURA sur le serveur) : bouclier = analyse faite SUR LE SERVEUR (lien direct), pastille = son résumé, « 📱 Analyser cet écran » pour la copie ;
 //   Backup = état du serveur ou rien ; Guardian complet ouvert à la version chargée (?v=) et nommé « état du SERVEUR ».
-// [GEL BOOT · 11/09/2026] VERSION 20260911a · PLUS RIEN au boot : 1er scan silencieux et 1er tick backup IDB à +120 s (au lieu de +4 s / +8 s, fenêtres exactes des deux gels de démarrage de 6-8 s) · scans silencieux sans code · ouverture du bouclier = état rendu d'abord, code ensuite (cache de session, sinon 1er fetch) · Relancer = code refait
 // [GEL 09/09/2026] VERSION 20260909a · scan de code une fois par session (runAll en cache) · Relancer = code inclus · boîtes modales alert remplacées par des toasts (une boîte bloquait le bot 13,4 s)
 /* ============================================================
    GUARDIAN EMBED · bouton flottant + panneau DANS AURA · maj 11/06/2026 (auto-scan périodique + toast)

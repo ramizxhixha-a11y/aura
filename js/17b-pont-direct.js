@@ -1,4 +1,3 @@
-// [GO GUARDIAN · 06/12/2026] + commande « guardian » (l'analyse Guardian de la page, lecture seule ; connecteur aura_guardian) · relève des demandes toutes les 5 s sur le serveur (15 s sur une tablette)
 // ═══ [PONT DIRECT · 11/10/2026] VERSION 20261011a · « go pont » (Rams, 11/10 00:25) ═══
 // POURQUOI : Rams n'a pas de PC, une tablette c'est tout. Une session Claude ne voyait l'app vivante que par les backups du Drive et ses captures : aucun contrôle « sur la tablette » (window._recStatus, _tlStatus, version chargée) n'était possible sans console.
 // Ce module ouvre un pont DIRECT par un dépôt GitHub PRIVÉ, séparé du code : ramizxhixha-a11y/aura-pont.
@@ -286,8 +285,7 @@
       case 'etat': return construireEtat();
       case 'diag': annoncer(cmd); return construireDiag();
       case 'lire': annoncer(cmd); return lecture().lire(args);
-      case 'backup': annoncer(cmd); return backup();
-      case 'guardian': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.rapportCompact === 'function') ? await window.GuardianCore.rapportCompact() : { _err: 'Guardian absent de cette page' };
+      case 'backup': annoncer(cmd); return backup(); case 'guardian': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.rapportCompact === 'function') ? await window.GuardianCore.rapportCompact() : { _err: 'Guardian absent de cette page' };
     }
     return { _err: 'commande inconnue' };
   }
