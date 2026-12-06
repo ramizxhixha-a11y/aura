@@ -10,7 +10,7 @@ marchés EUR 0,15 % maker / 0,25 % taker, marchés USDC 0,05 % / 0,05 %, paires 
 Kraken Pro palier 1 : 0,40 % / 0,80 % (depuis le 09/07/2026). API publique joignable du bac à sable : api.bitvavo.com/v2.
 
 ## Étapes
-- [ ] 1. Mesure : coût réel d'un aller-retour sur Bitvavo par paire du RE (frais + demi-écart mesuré sur les carnets),
+- [x] 1. Mesure : coût réel d'un aller-retour sur Bitvavo par paire du RE (frais + demi-écart mesuré sur les carnets),
       marchés (USDC si possible, sinon EUR), minimum d'ordre (5 € / 5 USDC) → `rejeu/mesure_bitvavo.py`.
 - [ ] 2. Le RE juge avec le coût Bitvavo (porte « gagnant après frais ») — changement de la décision : relu par un agent.
 - [ ] 3. Exécuteur sur le serveur (lanceur Node, clé HORS de la page et des backups) : signature HMAC Bitvavo, ordres
