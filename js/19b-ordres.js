@@ -1,3 +1,4 @@
+// [GO TÉLÉCOMMANDE · 06/12/2026] VERSION 20261206e · ordre « regler » : les RÉGLAGES aussi partent au serveur (liste fermée REGLAGES ci-dessous)
 // [SERVEUR PHASE 2 · 05/12/2026] VERSION 20261205d · js/19b-ordres.js — ORDRES SIGNÉS : la tablette ÉCRAN commande le serveur (go serveur phase 2)
 // Depuis go serveur, AURA tourne sur le serveur et la tablette est un écran (19-cerveau) : ses boutons n'agissaient plus sur rien. Ce module fait
 // partir AU SERVEUR ces gestes de Rams, et eux seuls :
@@ -27,17 +28,35 @@
 // appuyé pour lancer EV et AA qui tournaient sur le serveur → deux PAUSES (*app*). Désormais : l'état d'un mode SUR LE SERVEUR = le plus frais de la
 // réponse au dernier ordre play (heure du serveur) et d'etat.json (écrit toutes les 5 min) — joue(m) ; le bouton le montre (relu chaque seconde) ; le sens
 // d'un ▶ en vient ; inconnu (etat.json pas encore lu) → rien ne part. Le bandeau de 19 lit le même joue().
+// [GO TÉLÉCOMMANDE · 06/12/2026] Rams : « je dois pouvoir gérer de ma tablette et téléphone tout ce que je veux ». Ordre « regler » { mode, fn, a } : UNE
+// fonction de réglage de l'app, de la liste FERMÉE REGLAGES, avec ses arguments relus un par un (pas de temps EV / RE, paires EV / RE, part des
+// gains vers la caisse, levier) ; le serveur appelle la fonction elle-même, dans le portefeuille du mode visé (dansMode), sauve, relit la valeur.
+// Sur l'écran, ces fonctions sont enveloppées (gardes() : window.<fn>, ce que lisent les onclick) : le geste part au serveur, la copie ne change
+// qu'à la réponse (la fonction est alors rejouée ici, garde ouverte — applique). Rien d'autre : un nom hors liste est refusé des deux côtés.
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
   var V = '20261205d';
-  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
+  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
   var PAS_MS = 5000, REP_MS = 1500, EPINGLE_MS = 300000, ATTENTE_MS = 200000, T_RESEAU = 20000, REFUS_MS = 30000;   // REP_MS : relève de la réponse d'un ordre ; EPINGLE_MS : « ma clé est épinglée » relu au plus toutes les 5 min (le SERVEUR vérifie à chaque ordre)
   var RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_POS = /^[A-Za-z0-9_-]{1,40}$/;
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
+  // [GO TÉLÉCOMMANDE · 06/12/2026] la liste FERMÉE des réglages pilotables à distance : nom → arguments permis, libellé, valeur relue après
+  var TFS = ['5m', '15m', '1h', '4h', '1j'], RE_PAIRE = /^[A-Z0-9]{2,12}\/[A-Z]{3,5}$/;
+  var tfOk = function (a) { return (a.length === 1 && TFS.indexOf(a[0]) >= 0) ? [a[0]] : null; };
+  var paireOk = function (a) { return (a.length === 1 && RE_PAIRE.test(String(a[0]))) ? [String(a[0])] : null; };
+  var pasOk = function (pas) { return function (a) { return (a.length === 1 && pas.indexOf(a[0]) >= 0) ? [a[0]] : null; }; };
+  var REGLAGES = {
+    setPaperRealTimeframe: { ok: tfOk, lab: function (a) { return 'pas de temps de l\'EV → ' + a[0]; }, lu: function () { return S.paperRealTimeframe; } },
+    setRealTimeframe:      { ok: tfOk, lab: function (a) { return 'pas de temps du RE → ' + a[0]; }, lu: function () { return S.realTimeframe; } },
+    togglePaperRealPair:   { ok: paireOk, lab: function (a) { return 'paire ' + a[0] + ' de l\'EV : marche / arrêt'; }, lu: function (a) { return !!(S.paperRealActivePairs && S.paperRealActivePairs[a[0]]); } },
+    toggleRealPair:        { ok: paireOk, lab: function (a) { return 'paire ' + a[0] + ' du RE : marche / arrêt'; }, lu: function (a) { return !!(S.realActivePairs && S.realActivePairs[a[0]]); } },
+    changeProfitSplit:     { ok: pasOk([-5, 5]), lab: function (a) { return 'part des gains vers la caisse ' + (a[0] > 0 ? '+' : '') + a[0] + ' %'; }, lu: function () { return S.profitSplitCaissePct; } },
+    changeLeverage:        { ok: pasOk([-1, 1]), lab: function (a) { return 'levier ' + (a[0] > 0 ? '+' : '') + a[0]; }, lu: function () { return S.leverage; } }
+  };
 
   // état PUBLIC (objet simple, peint dans le bandeau ; relu par les bancs)
   var st = { v: V, role: role, cle: null, epinglee: null, enCours: null, dernier: null, err: null, recus: 0, executes: 0, refuses: 0 };
@@ -105,6 +124,13 @@
     var mode = function () { return MODES.indexOf(a.mode) >= 0 ? a.mode : null; }, pct = function (x, max) { if (x === null || x === undefined) return null; var v = num(x); return (v > 0 && v <= max) ? v : NaN; };
     switch (cmd) {
       case 'appairer': return {};
+      case 'regler': {
+        var R = Object.prototype.hasOwnProperty.call(REGLAGES, a.fn) ? REGLAGES[a.fn] : null;
+        if (!R) return 'réglage hors liste (' + Object.keys(REGLAGES).join(', ') + ')';
+        if (!mode()) return 'réglage : mode attendu';
+        var v = Array.isArray(a.a) ? R.ok(a.a) : null;
+        return v ? { mode: a.mode, fn: a.fn, a: v } : 'réglage ' + a.fn + ' : arguments hors liste';
+      }
       case 'auto': return typeof a.on === 'boolean' ? { on: a.on } : 'auto : on (vrai / faux) attendu';
       case 'play': return (mode() && typeof a.on === 'boolean') ? { mode: a.mode, on: a.on } : 'play : mode (sim, paperReal, real) et on attendus';
       case 'fermer': return (mode() && RE_POS.test(String(a.id))) ? { mode: a.mode, id: String(a.id), bot: a.bot === true } : 'fermer : mode et id de position attendus';
@@ -161,6 +187,14 @@
         sauver(); return { ouvert: true, id: txt(pos.id, 40), paire: a.paire, sens: a.sens, entree: num(pos.entryPrice), mise: num(pos.stakeUsdt) };
       });
     }
+    if (cmd === 'regler') return dansMode(a.mode, function () {
+      var f = window[a.fn];
+      if (typeof f !== 'function') return { _err: 'réglage ' + a.fn + ' absent de la page du serveur' };
+      if (a.fn === 'togglePaperRealPair' || a.fn === 'toggleRealPair') { var P = null; try { P = (typeof PAIRS !== 'undefined') ? PAIRS : null; } catch (e) {} if (!P || !Object.prototype.hasOwnProperty.call(P, a.a[0])) return { _err: 'paire ' + a.a[0] + ' inconnue du serveur' }; }
+      f.apply(null, a.a); sauver();
+      var lu = null; try { lu = REGLAGES[a.fn].lu(a.a); } catch (e) {}
+      return { mode: a.mode, fn: a.fn, a: a.a, lu: lu };
+    });
     return { _err: 'commande inconnue' };
   }
   function verifier(pub, corps, sig) {
@@ -245,12 +279,14 @@
     if (cmd === 'play') return LAB[r.mode] + (r.play ? ' en play ▶' : ' en pause ⏸') + (r.moteur ? '' : ' · moteur arrêté (aucun mode en play)');
     if (cmd === 'fermer') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' fermée';
     if (cmd === 'ouvrir') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' ouverte · mise $' + (isFinite(r.mise) ? Math.round(r.mise * 100) / 100 : '?') + ' · entrée ' + r.entree;
+    if (cmd === 'regler') { var R = Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) ? REGLAGES[r.fn] : null; return (R ? R.lab(r.a || []) : String(r.fn)) + ' · fait (' + LAB[r.mode] + ', valeur ' + txt(JSON.stringify(r.lu), 30) + ')'; }
     return 'clé appairée ✓';
   }
   function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur
     try {
       if (cmd === 'play' && MODES.indexOf(r.mode) >= 0) { connu[r.mode] = { play: r.play === true, t: num(t) || now() }; bouton(); }
-      if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
+      if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }
+      if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
       if (cmd === 'play') { if (typeof window._setModeRunning === 'function') window._setModeRunning(r.mode, r.play === true); if (r.mode === modeAffiche() && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(r.play === true); }
       var c = window._auraCerveau; if (c && typeof c.lireServeur === 'function') setTimeout(function () { c.lireServeur(); }, 1000);
     } catch (e) {}
@@ -330,10 +366,24 @@
     var m = modeAffiche(), a = { mode: m, paire: o.paire, sens: o.sens, mise: o.mise, levier: o.levier, tpPct: o.tpPct > 0 ? o.tpPct : null, slPct: o.slPct > 0 ? o.slPct : null, perteMaxPct: o.perteMaxPct > 0 ? o.perteMaxPct : null, dureeMin: o.dureeMin > 0 ? o.dureeMin : null };
     return envoyer('ouvrir', a, 'ouvrir ' + o.paire + ' ' + String(o.sens).toUpperCase() + ' en ' + (LAB[m] || m) + ' · mise $' + o.mise + ' · levier ×' + o.levier);
   }
+  // [GO TÉLÉCOMMANDE · 06/12/2026] un réglage de la liste : sur l'écran, il part au serveur (vrai = pris en charge ici)
+  function regler(fn, a) {
+    if (!ecran() || applique) return false;
+    var m = modeAffiche(), v = args('regler', { mode: m, fn: fn, a: a });
+    if (typeof v === 'string') { toast('🖥 écran : ' + v, 5000, 'warn'); return true; }
+    return envoyer('regler', v, REGLAGES[fn].lab(v.a) + ' (' + (LAB[m] || m) + ')');
+  }
+  function gardes() {   // enveloppe window.<fn> de la liste (idempotent) : écran → ordre ; sinon (serveur, tablette cerveau, réponse appliquée) → la fonction
+    Object.keys(REGLAGES).forEach(function (fn) {
+      var f = window[fn]; if (typeof f !== 'function' || f._ordre) return;
+      var g = function () { var a = Array.prototype.slice.call(arguments); if (regler(fn, a)) return; return f.apply(this, arguments); };
+      g._ordre = true; g._avant = f; window[fn] = g;
+    });
+  }
   var refusAt = 0;
   function refuse(quoi) {   // sur l'écran, un geste d'argent qui n'est pas un ordre : refusé (un mot toutes les 30 s au plus, les boucles de la copie restent muettes)
     if (!ecran()) return false;
-    if (now() - refusAt > REFUS_MS) { refusAt = now(); toast('🖥 écran : ' + (quoi || 'ce geste') + ' refusée ici — vers le serveur ne partent que AUTO / MANU, ▶ / ⏸, ✕ et la fiche MAN', 5000, 'warn'); }
+    if (now() - refusAt > REFUS_MS) { refusAt = now(); toast('🖥 écran : ' + (quoi || 'ce geste') + ' refusée ici — vers le serveur partent AUTO / MANU, ▶ / ⏸, ✕, la fiche MAN et les réglages (pas de temps, paires, part des gains, levier)', 5000, 'warn'); }
     return true;
   }
   function appairer() {
@@ -371,7 +421,8 @@
     }).catch(function (e) { st.err = txt(e && e.message, 120); peindre(); });
   }
 
-  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue });
+  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, regler: regler, gardes: gardes, REGLAGES: Object.keys(REGLAGES), refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue });
+  gardes(); setTimeout(gardes, 2000);   // [GO TÉLÉCOMMANDE] les fonctions déclarées après ce module sont enveloppées à la seconde passe
   if (role === 'tablette') {
     setTimeout(rafraichir, 4000);
     setInterval(function () { if (ecran()) { peindre(); } }, PAS_MS);

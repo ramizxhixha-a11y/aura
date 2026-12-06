@@ -119,7 +119,7 @@ T('rejeu, date, id, liste fermée, arguments : refusés AVANT d\'agir ; jamais d
     [{ cmd: 'auto', t: X.clock.t - 181000, args: { on: true } }, /périmé/],
     [{ cmd: 'auto', t: X.clock.t - 400000, ttl: 3600, args: { on: true } }, /périmé/],   // la validité est bornée à 5 min, quoi que dise l'ordre
     [{ cmd: 'auto', t: X.clock.t + 301000, args: { on: true } }, /futur/],
-    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer\)/],
+    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer, regler\)/],
     [{ cmd: 'auto', t: X.clock.t, args: { on: 'oui' } }, /on \(vrai \/ faux\)/],
     [{ cmd: 'play', t: X.clock.t, args: { mode: 'tout', on: true } }, /mode/],
     [{ cmd: 'fermer', t: X.clock.t, args: { mode: 'sim', id: '../x' } }, /id de position/],
@@ -189,6 +189,38 @@ T('rôle « tablette » : recevoir refuse tout (seul le serveur exécute)', asyn
   const k = await cleNeuve(), X = avec({ conf: CONF([k]) }); X.charger();
   const id = ID(X, 50), r = await X.O().recevoir(id, await ordre(k, { id, cmd: 'auto', t: X.clock.t, args: { on: false } }));
   assert.ok(/pas le serveur/.test(r.err)); assert.deepStrictEqual(J(X.c.__moteur.setBot), []);
+});
+
+// [GO TÉLÉCOMMANDE · 06/12/2026] les réglages de la liste fermée, côté serveur : la fonction elle-même, dans le mode visé, valeur relue ; hors liste → refusé
+const REGL_FN = "S.paperRealTimeframe = '1j'; S.realTimeframe = '5m'; S.profitSplitCaissePct = 100; S.paperRealActivePairs = { 'BTC/USDT': true }; PAIRS['BTC/USDT'] = PAIRS['BTC/USDT'] || {}; PAIRS['ETH/USDT'] = PAIRS['ETH/USDT'] || {};\n"
+  + "__moteur.regl = [];\n"
+  + "function setPaperRealTimeframe(tf) { __moteur.regl.push(['setPaperRealTimeframe', tf, S.tradingMode]); S.paperRealTimeframe = tf; } window.setPaperRealTimeframe = setPaperRealTimeframe;\n"
+  + "function setRealTimeframe(tf) { __moteur.regl.push(['setRealTimeframe', tf]); S.realTimeframe = tf; } window.setRealTimeframe = setRealTimeframe;\n"
+  + "function togglePaperRealPair(p) { __moteur.regl.push(['togglePaperRealPair', p]); S.paperRealActivePairs[p] = !S.paperRealActivePairs[p]; } window.togglePaperRealPair = togglePaperRealPair;\n"
+  + "function changeProfitSplit(d) { __moteur.regl.push(['changeProfitSplit', d]); S.profitSplitCaissePct = Math.min(100, Math.max(0, S.profitSplitCaissePct + d)); } window.changeProfitSplit = changeProfitSplit;\n"
+  + "function changeLeverage(d) { __moteur.regl.push(['changeLeverage', d, S.tradingMode]); } window.changeLeverage = changeLeverage;\n"
+  + "function archiveAndResetAll() { __moteur.regl.push(['RESET']); } window.archiveAndResetAll = archiveAndResetAll;\n"
+  + "window._auraOrdres.gardes();";
+T('[GO TÉLÉCOMMANDE] regler (serveur) : la fonction de la liste dans le mode visé, valeur relue, sauvée ; hors liste / arguments hors liste / paire inconnue → refusé, rien d\'appelé ; témoin : clé non épinglée → rien', async () => {
+  const k = await cleNeuve(), X = avec({ role: 'serveur', conf: CONF([k]) }); X.charger(); X.run(REGL_FN);
+  let n = 100; const go = async (args) => { const id = ID(X, n++); return X.O().recevoir(id, await ordre(k, { id, cmd: 'regler', t: X.clock.t, args })); };
+  let r = await go({ mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['15m'] });
+  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(X.run('S.paperRealTimeframe'), '15m'); assert.deepStrictEqual(J(r.r), { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['15m'], lu: '15m' });
+  assert.ok(X.c.__moteur.saves > 0, 'sauvé');
+  r = await go({ mode: 'real', fn: 'changeLeverage', a: [1] }); assert.strictEqual(r.ok, true); assert.deepStrictEqual(J(X.c.__moteur.regl).pop(), ['changeLeverage', 1, 'real'], 'dans le portefeuille du mode visé');
+  assert.strictEqual(X.run('S.tradingMode'), 'paperReal', 'l\'écran du serveur rendu à son mode');
+  r = await go({ mode: 'paperReal', fn: 'togglePaperRealPair', a: ['ETH/USDT'] }); assert.strictEqual(r.ok, true); assert.strictEqual(r.r.lu, true);
+  r = await go({ mode: 'paperReal', fn: 'changeProfitSplit', a: [-5] }); assert.strictEqual(r.r.lu, 95);
+  const avant = J(X.c.__moteur.regl).length;
+  for (const [args, re] of [[{ mode: 'paperReal', fn: 'archiveAndResetAll', a: [] }, /hors liste/], [{ mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['2j'] }, /arguments hors liste/],
+    [{ mode: 'paperReal', fn: 'changeProfitSplit', a: [50] }, /arguments hors liste/], [{ mode: 'paperReal', fn: 'togglePaperRealPair', a: ['XXX/USDT'] }, /inconnue du serveur/],
+    [{ mode: 'xx', fn: 'setRealTimeframe', a: ['1h'] }, /mode attendu/], [{ mode: 'paperReal', fn: 'constructor', a: [] }, /hors liste/], [{ mode: 'paperReal', fn: 'setPaperRealTimeframe', a: '1j' }, /arguments hors liste/]]) {
+    const q = await go(args); assert.strictEqual(q.ok, false, JSON.stringify(args)); assert.ok(re.test(q.err), q.err);
+  }
+  assert.strictEqual(J(X.c.__moteur.regl).length, avant, 'rien d\'appelé');
+  const Y = avec({ role: 'serveur', conf: CONF([]) }); Y.charger(); Y.run(REGL_FN);
+  const id = ID(Y, 1), q = await Y.O().recevoir(id, await ordre(k, { id, cmd: 'regler', t: Y.clock.t, args: { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['15m'] } }));
+  assert.strictEqual(q.ok, false); assert.strictEqual(Y.run('S.paperRealTimeframe'), '1j', 'témoin : clé non épinglée, rien');
 });
 
 // ══════════ côté TABLETTE ÉCRAN : la clé, la signature, l'envoi par le pont, la réponse ══════════
@@ -303,6 +335,33 @@ T('écran : clé absente ou pas encore épinglée → rien ne part (le code est 
   assert.strictEqual(X.toasts.filter(t => /écran : ouverture refusée ici/.test(t)).length, 1); assert.strictEqual(X.toasts.length, 1);
   X.reponseConfirm = false; const n = X.gh.journal.length, nc = X.confirmes.length; X.c._auraOrdres.auto(true); await attendreQue(X, () => X.confirmes.length > nc && X.c._auraOrdresSt.enCours === null);
   assert.strictEqual(X.gh.journal.filter((r, i) => i >= n && /contents\/ordres\//.test(r.url)).length, 0, 'Annuler : rien ne part');
+});
+T('[GO TÉLÉCOMMANDE] regler (écran) : le geste (onclick → window.<fn>) part au serveur en ordre signé, la copie ne change qu\'à la réponse, sans renvoyer d\'ordre ; hors écran : fait sur place', async () => {
+  const X = await tabletteEcran(); X.run(REGL_FN);
+  X.c._auraOrdres.appairer();
+  const id0 = await attendreOrdre(X), cle = cleDe(X); X.epinglees = [cle]; X.gh.retirer('ordres/' + id0 + '.json');
+  X.gh.poser('ordres-faits/' + id0 + '.json', JSON.stringify({ id: id0, cmd: 'appairer', ok: false, err: 'clé inconnue' })); await attendreQue(X, libre(X));
+  X.run("setPaperRealTimeframe('15m')");
+  assert.strictEqual(X.run('S.paperRealTimeframe'), '1j', 'la copie n\'a pas bougé'); assert.strictEqual(J(X.c.__moteur.regl).length, 0);
+  const id = await attendreOrdre(X), f = JSON.parse(X.gh.texte('ordres/' + id + '.json')), c = JSON.parse(f.corps);
+  assert.deepStrictEqual([c.cmd, c.args], ['regler', { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['15m'] }]);
+  assert.ok(X.confirmes.some(m => /pas de temps de l'EV → 15m/.test(m)), 'confirmation qui dit le réglage');
+  const Y = avec({ role: 'serveur', conf: CONF([cle]) }); Y.charger(); Y.run(REGL_FN); Y.clock.t = X.clock.t;
+  const rep = await Y.O().recevoir(id, X.gh.texte('ordres/' + id + '.json')); assert.strictEqual(rep.ok, true, JSON.stringify(rep)); assert.strictEqual(Y.run('S.paperRealTimeframe'), '15m');
+  X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify(rep)); X.gh.retirer('ordres/' + id + '.json');
+  await attendreQue(X, () => X.run('S.paperRealTimeframe') === '15m');
+  assert.ok(X.toasts.some(t => /✅ serveur · pas de temps de l'EV → 15m · fait/.test(t)), X.toasts.join(' | '));
+  await X.avancer(15000); assert.strictEqual(X.gh.journal.filter(r => r.m === 'PUT' && /contents\/ordres\//.test(r.url)).length, 2, 'appliquer la réponse ne renvoie AUCUN ordre');
+  X.run("setPaperRealTimeframe('9z')"); assert.ok(X.toasts.some(t => /arguments hors liste/.test(t)), 'hors liste : refusé sur l\'écran, rien ne part');
+  // une réponse FORGÉE dans aura-pont (ok, mais nom hors liste) : la copie ne rejoue rien
+  await attendreQue(X, libre(X)); X.run("setRealTimeframe('1h')"); const idF = await attendreOrdre(X);
+  X.gh.poser('ordres-faits/' + idF + '.json', JSON.stringify({ id: idF, cmd: 'regler', ok: true, t: X.clock.t, r: { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['XX'], lu: 'XX' } })); X.gh.retirer('ordres/' + idF + '.json');
+  await attendreQue(X, libre(X));
+  assert.ok(!J(X.c.__moteur.regl).some(x => x[1] === 'XX'), 'forgé (arguments hors liste) : rien rejoué'); assert.strictEqual(X.run('S.paperRealTimeframe'), '15m'); assert.strictEqual(X.run('S.realTimeframe'), '5m');
+  // témoin : tablette CERVEAU → le même geste agit sur place, aucun ordre
+  const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000); Z.run(REGL_FN);
+  Z.run("setPaperRealTimeframe('15m')"); assert.strictEqual(Z.run('S.paperRealTimeframe'), '15m', 'fait sur place');
+  await Z.avancer(5000); assert.strictEqual(Z.gh.journal.filter(r => /contents\/ordres\//.test(r.url)).length, 0, 'aucun ordre');
 });
 T('▶ sans état du serveur connu (etat.json pas encore lu) : rien ne part, c\'est dit (correctif du 05/12 22:24)', async () => {
   const X = avec({ conf: CONF([]), ls: { aura_pont_pat: PAT_OK } }); X.charger(); await X.avancer(3000);   // aucun etat.json dans aura-pont

@@ -43,6 +43,9 @@
   function migrer() {
     try {
       if (typeof S === 'undefined' || !S) return false;
+      // [GO TÉLÉCOMMANDE · 06/12/2026] jamais sur un ÉCRAN (19-cerveau) : la migration est celle du serveur, la synchro l'apporte — sur l'écran, le réglage
+      // partirait au serveur en ordre signé (19b gardes)
+      try { var _c = window._auraCerveau; if (_c && typeof _c.ecran === 'function' && _c.ecran() === true) return false; } catch (e) {}
       if (!S.paperRealConfig || typeof S.paperRealConfig !== 'object') S.paperRealConfig = {};
       var cfg = S.paperRealConfig;
       if (cfg.jour === MARQUE) return false;
