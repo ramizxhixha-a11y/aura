@@ -35,7 +35,7 @@ const ATTENTE = Math.max(1, Number(opt.attente) || 120), TTL = Math.min(3600, Ma
 const QUI = { GIT_AUTHOR_NAME: 'Rams (via Claude)', GIT_AUTHOR_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com', GIT_COMMITTER_NAME: 'Rams (via Claude)', GIT_COMMITTER_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com' };
 const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];
 const REF = 'refs/pont/main', RE_BACKUP = /^backups\/(aura_guardian_full_\d{8}-\d{6}\.json)(\.gz)?$/;
-const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // la liste blanche des chemins d'aura-pont (+ ordres signés : serveur phase 2)
+const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|lien\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // la liste blanche des chemins d'aura-pont (+ ordres signés : serveur phase 2)
 const MAX = { etat: 300000, reponse: 2000000, backup: 30000000, backupClair: 100000000 };   // octets lus au plus
 const usage = m => { if (m) console.error(m); console.error('usage : node rejeu/pont.js etat | journal | ping | diag | backup | lire <source> [chemin] | menage | ordres   (options en tête du fichier)'); process.exit(2); };
 const dort = s => new Promise(r => setTimeout(r, s * 1000));

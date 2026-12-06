@@ -1,0 +1,234 @@
+// banc-lien.js — [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · le LIEN DIRECT serveur ↔ écrans (serveur/lien.js, js/19c-lien.js, 19b, 19, 17b)
+// Ce banc fait tourner le VRAI serveur du lien (serveur/lien.js, sans tunnel : 127.0.0.1) contre le VRAI client de l'écran (js/19c-lien.js, dans une
+// vm avec la WebCrypto, le WebSocket, la décompression et les flux de Node — les mêmes normes que Chromium), et le VRAI relais des ordres du lanceur.
+// Règle 10 (CLAUDE.md) : chaque porte est d'abord montrée en train de VOIR la différence — même écran, clé épinglée / non épinglée : branché / refusé ;
+// même trame, intacte / un octet changé : lue / lien coupé ; même vue, application juste / application sans le décalage : égale / différente.
+// Le passage dans deux vraies pages Chromium (serveur + écran, vrai état d'un backup) : rejeu/sonde_lien.js (PASSATION, GO SYNCHRONISATION).
+'use strict';
+const fs = require('fs'), path = require('path'), assert = require('assert'), vm = require('vm'), os = require('os'), nodeCrypto = require('crypto');
+const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+// le serveur du lien a besoin de « ws » (serveur/package.json) : posé ici s'il manque (clone neuf de la session), à la version épinglée
+if (!fs.existsSync(path.join(ROOT, 'serveur', 'node_modules', 'ws', 'package.json'))) require('child_process').execFileSync('npm', ['install', '--no-save', '--no-package-lock', '--no-audit', '--no-fund', 'ws@' + JSON.parse(rd('serveur/package.json')).dependencies.ws], { cwd: path.join(ROOT, 'serveur'), stdio: 'ignore', timeout: 180000 });
+const L = require('./serveur/lien.js');
+const SRC19C = rd('js/19c-lien.js');
+let pass = 0, fail = 0;
+const TESTS = [];
+function T(name, fn) { TESTS.push([name, fn]); }
+const dort = ms => new Promise(r => setTimeout(r, ms));
+async function attendre(f, ms) { const fin = Date.now() + (ms || 8000); while (Date.now() < fin) { if (await f()) return true; await dort(25); } return false; }
+const clone = x => JSON.parse(JSON.stringify(x));
+
+// ── un état type : walletStore des 3 modes (journaux bornés, positions, paires avec bougies), clés de S, agents ──
+function hasard(g) { let s = g >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+const PAIRES = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT', 'DOGE/USDT'];
+function etatType(r) {
+  const w = m => ({ portfolio: 1000 + r() * 100, cashAccount: 100, tradingAccount: 900, totalTrades: 40, winTrades: 20, openPositions: [], pnlHistory: Array.from({ length: 80 }, () => 1000 + r()),
+    cashLog: Array.from({ length: 200 }, (_, i) => ({ t: i, type: 'gain', amount: r() })), fiscalReserveLog: Array.from({ length: 43 }, (_, i) => ({ t: 1000 - i, v: r() })),
+    pnlPeriod: { todayDate: '2026-12-06', todayStartPortfolio: 1000 }, fees: { total: 3.2 }, bunker: { on: false }, _startPortfolio: 1000,
+    pairStates: Object.fromEntries(PAIRES.map(p => [p, { price: 100 * r(), cycleTimer: 10, qYes: 100, qNo: 100, candles: Array.from({ length: 60 }, (_, i) => ({ t: i, o: r(), h: r(), l: r(), c: r(), v: r() })),
+      trades: Array.from({ length: 40 }, (_, i) => ({ id: m + p + i, pnl: r() - 0.5 })), intelLog: Array.from({ length: 40 }, (_, i) => ({ i, m: 'x' })), _voteSnap: { a: r(), b: r() } }])) });
+  return { v: 1, t: 1765000000000, cycle: 2268000, auto: true, play: { sim: true, paperReal: true, real: false }, ws: { sim: w('sim'), paperReal: w('paperReal'), real: w('real') },
+    s: { chainLog: Array.from({ length: 100 }, (_, i) => ({ icon: '•', desc: 'e' + i })), eventLog: Array.from({ length: 250 }, (_, i) => ({ k: i })), paperRealTimeframe: '1j', realTimeframe: '5m', profitSplitCaissePct: 100 },
+    ag: Object.fromEntries(Array.from({ length: 12 }, (_, i) => ['a' + i, { score: r(), conf: r(), fitness: 400 + r() * 100, streak: 0, fitnessHistory: Array.from({ length: 50 }, () => r()) }])) };
+}
+// une seconde de serveur : prix, minuteries, bougie en cours, un trade (push + shift), un journal du plus récent au plus ancien (unshift + coupe), une position
+function avancer(e, r, k) {
+  const ms = ['sim', 'paperReal', 'real'];
+  ms.forEach(m => { const w = e.ws[m]; PAIRES.forEach(p => { const ps = w.pairStates[p]; ps.price *= 1 + (r() - 0.5) / 100; ps.cycleTimer = (ps.cycleTimer + 59) % 60; ps.candles[59].c = ps.price; ps._voteSnap.a = r(); }); w.pnlHistory.push(w.portfolio); w.pnlHistory.shift(); });
+  const w = e.ws.paperReal, p = PAIRES[k % PAIRES.length];
+  if (k % 3 === 0) { w.pairStates[p].trades.push({ id: 'n' + k, pnl: r() - 0.5 }); w.pairStates[p].trades.shift(); w.totalTrades++; w.cashLog.push({ t: 1000 + k, type: 'gain', amount: r() }); w.cashLog.shift(); }
+  if (k % 4 === 0) { w.fiscalReserveLog.unshift({ t: 2000 + k, v: r() }); w.fiscalReserveLog.length = 43; }
+  if (k % 5 === 0) w.openPositions.push({ id: 'pos' + k, pair: p, side: 'long', stakeUsdt: 25, entry: w.pairStates[p].price });
+  if (k % 7 === 0 && w.openPositions.length) w.openPositions.shift();
+  if (k % 6 === 0) { e.s.chainLog.push({ icon: '🤖', desc: 'c' + k }); e.s.chainLog.shift(); e.s.eventLog.push({ k: 1000 + k }); if (e.s.eventLog.length > 250) e.s.eventLog.splice(0, e.s.eventLog.length - 250); }
+  if (k % 8 === 0) { e.ag['a' + (k % 12)].fitness += 3; e.ag['a' + (k % 12)].fitnessHistory.push(r()); e.ag['a' + (k % 12)].fitnessHistory.shift(); }
+  if (k % 9 === 0) { e.ws.real.nouveau = { k }; delete e.ws.real.bunker; }
+  if (k % 11 === 0) e.play.sim = !e.play.sim;
+  if (k % 13 === 0) e.auto = !e.auto;
+  e.cycle += 1; e.t += 1000;
+}
+
+T('vue en différences : diff puis appliquer = l\'état du serveur, 300 secondes d\'un état type (décalages, ajouts en tête, clés retirées) ; témoin : sans le décalage, l\'état diverge', async () => {
+  const r = hasard(7); let srv = etatType(r), ecran = clone(srv), octetsDiff = 0, octetsEntier = 0, n = 0;
+  const casse = (racine, op) => (op.sh ? false : L.appliquer(racine, op));   // application qui « oublie » les décalages de journaux
+  let temoin = clone(srv), temoinDiverge = false;
+  for (let k = 1; k <= 300; k++) {
+    const avant = clone(srv); avancer(srv, r, k);
+    const ops = clone(L.diff(avant, srv)); n += ops.length;   // clone : comme sur le fil (texte JSON), aucune référence partagée avec l'état du serveur
+    octetsDiff += JSON.stringify(ops).length; octetsEntier += JSON.stringify(srv).length;
+    ops.forEach(op => assert.ok(L.appliquer(ecran, op), 'opération refusée : ' + JSON.stringify(op).slice(0, 120)));
+    assert.ok(L.egal(ecran, srv), 'seconde ' + k + ' : l\'écran n\'est plus le serveur');
+    ops.forEach(op => casse(temoin, op)); if (!L.egal(temoin, srv)) temoinDiverge = true;
+  }
+  assert.ok(temoinDiverge, 'témoin : une application sans les décalages doit diverger (sinon le test ne voit rien)');
+  assert.ok(octetsDiff * 20 < octetsEntier, 'les différences pèsent moins de 5 % de la vue entière (' + octetsDiff + ' contre ' + octetsEntier + ')');
+  const ops0 = L.diff(srv, clone(srv)); assert.deepStrictEqual(ops0, [], 'rien n\'a changé : aucune opération');
+  // opérations attendues : un journal plein décalé = une seule opération « sh/ap », un journal du plus récent au plus ancien = « un/n »
+  const a = { L: [1, 2, 3, 4], M: [9, 8, 7] }, b = { L: [2, 3, 4, 5], M: [10, 9, 8] };
+  assert.deepStrictEqual(L.diff(a, b), [{ p: ['L'], o: 4, sh: 1, ap: [5] }, { p: ['M'], o: 3, un: [10], n: 3 }]);
+  assert.strictEqual(L.appliquer({ L: [1, 2] }, { p: ['L'], o: 4, sh: 1, ap: [5] }), false, 'longueur inattendue : refusée (l\'écran redemande une vue entière)');
+});
+
+T('poignée de main : clé épinglée → branché, vue entière puis différences, l\'écran (19c, vm) = le serveur ; clé non épinglée → refusé ; trame changée d\'un octet → lien coupé ; bonjour rejoué → refusé', async () => {
+  const Z = await monde();
+  try {
+    // 1. écran appairé : branché, vue entière puis différences
+    const E = await Z.ecran(Z.cleOk);
+    assert.ok(await attendre(() => E.st().etat === 'vivant' && E.st().bases === 1), 'écran appairé : vivant + vue entière (' + JSON.stringify(E.st()) + ')');
+    assert.ok(L.egal(E.S.walletStore, Z.srv.ws), 'walletStore de l\'écran = celui du serveur');
+    for (let k = 1; k <= 12; k++) { avancer(Z.srv, Z.r, k); await attendre(() => E.st().tt === Z.srv.t, 4000); }
+    assert.ok(E.st().ops > 0 && E.st().bases === 1, 'des différences, pas de nouvelle vue entière (' + JSON.stringify(E.st()) + ')');
+    assert.ok(L.egal(E.S.walletStore, Z.srv.ws), 'après 12 s : walletStore égal');
+    assert.ok(L.egal(E.S.chainLog, Z.srv.s.chainLog) && E.S.chainLog === E.chainLog0, 'chainLog égal ET même objet (un journal à relais garde son relais)');
+    assert.strictEqual(E.S.cycle, Z.srv.cycle);
+    assert.strictEqual(E.S.agents.find(a => a.id === 'a0').fitness, Z.srv.ag.a0.fitness, 'notes des agents suivies');
+    assert.strictEqual(typeof E.S.agents.find(a => a.id === 'a0').strategie, 'function', 'l\'agent de la copie garde ce que la vue ne porte pas');
+    assert.strictEqual(E.cs.serveur.lien, true); assert.strictEqual(E.cs.serveur.t, Z.srv.t, 'bandeau : l\'heure du serveur de la dernière trame');
+    assert.deepStrictEqual(E.autoVus.slice(-1), [Z.srv.auto], 'AUTO / MANU suivis par 19b suivreAuto');
+    // désaccord : la copie bouge sous la vue → vue entière redemandée, puis égale
+    E.S.walletStore.paperReal.cashLog.push({ intrus: 1 });
+    avancer(Z.srv, Z.r, 3); await attendre(() => E.st().desync >= 1 && E.st().bases === 2, 5000);
+    assert.ok(E.st().desync >= 1 && E.st().bases === 2, 'désaccord vu → vue entière redemandée (' + JSON.stringify(E.st()) + ')');
+    await attendre(() => L.egal(E.S.walletStore, Z.srv.ws), 3000); assert.ok(L.egal(E.S.walletStore, Z.srv.ws), 'égal après la vue entière');
+    // clé hors liste : une vue qui voudrait écrire S.agents ou une clé non permise n'écrit rien
+    E.S.botAutoMode = 'x'; assert.strictEqual(E.lien.appliquerOp({ p: ['s', 'agents'], v: [] }, {}), true); assert.ok(Array.isArray(E.S.agents) && E.S.agents.length === 12, 'S.agents jamais remplacé');
+    assert.strictEqual(E.lien.appliquerOp({ p: ['s', 'portfolio'], v: 1 }, {}), true); assert.notStrictEqual(E.S.portfolio, 1, 'accesseur de portefeuille jamais écrit par « s »');
+    // 2. écran NON appairé : refusé (témoin : même écran, même serveur, seule la clé change)
+    const N = await Z.ecran(Z.cleAutre);
+    assert.ok(await attendre(() => /refusé par le serveur : clé .* inconnue/.test(N.st().err || ''), 5000), 'clé non épinglée : refusée (' + JSON.stringify(N.st()) + ')');
+    assert.notStrictEqual(N.st().etat, 'vivant'); assert.strictEqual(N.st().bases, 0);
+    // 3. trame changée d'un octet par le tunnel : l'écran coupe (témoin : la même trame intacte est lue — cas 1)
+    Z.casser = 1; avancer(Z.srv, Z.r, 4);
+    assert.ok(await attendre(() => E.st().etat === 'coupé' && /trame refusée/.test(E.st().err || ''), 5000), 'trame changée : lien coupé (' + JSON.stringify(E.st()) + ')');
+    Z.casser = 0;
+    // 4. bonjour rejoué sur une nouvelle connexion (le défi a changé) : refusé
+    const r4 = await Z.rejouerBonjour();
+    assert.ok(/refus/.test(r4) && /hors forme|défi/.test(r4), 'bonjour rejoué : refusé (' + r4 + ')');
+    E.fin(); N.fin();
+  } finally { await Z.fin(); }
+});
+
+T('ordres par le lien : le MÊME relais que GitHub (page qui vérifie, faits, cache) — un ordre arrivé par le lien puis par aura-pont n\'est exécuté qu\'UNE fois et reçoit la même réponse ; page pas prête → null (l\'écran passe par GitHub)', async () => {
+  const Z = await monde();
+  try {
+    const E = await Z.ecran(Z.cleOk);
+    assert.ok(await attendre(() => E.st().etat === 'vivant', 5000));
+    const id = '20261206-180000-abcdef', fichier = JSON.stringify({ ordre: 1, corps: '{}', cle: 'x', sig: 'y' });
+    Z.maintenant = Date.UTC(2026, 11, 6, 18, 0, 5);
+    const t0 = Date.now(), rep = await E.lien.ordre(id, fichier);
+    assert.ok(typeof rep === 'string' && JSON.parse(rep).ok === true && Date.now() - t0 < 2000, 'réponse par le lien en moins de 2 s (' + rep + ')');
+    assert.deepStrictEqual(Z.vus, [id], 'la page l\'a vu une fois');
+    // le même ordre par aura-pont (lien coupé avant la réponse, par exemple) : même réponse, sans la page
+    Z.F.set('ordres/' + id + '.json', fichier); await Z.relever();
+    assert.deepStrictEqual(Z.vus, [id], 'jamais redonné à la page'); assert.strictEqual(Z.F.get('ordres-faits/' + id + '.json'), rep, 'même réponse écrite dans ordres-faits');
+    assert.ok(!Z.F.has('ordres/' + id + '.json'));
+    // page pas prête : null (l'écran dépose alors le MÊME ordre sur GitHub : le relais le reprendra)
+    Z.pagePrete = false; const id2 = '20261206-180001-bbbbbb';
+    assert.strictEqual(await E.lien.ordre(id2, fichier), null); assert.ok(!Z.faits.has(id2), 'rien de marqué : le relais le reprendra');
+    Z.pagePrete = true;
+    assert.strictEqual(await E.lien.ordre('pas-un-id', fichier), null, 'id hors forme : rien ne part');
+    E.fin();
+  } finally { await Z.fin(); }
+});
+
+T('19b bonjour, 17b, pont.js, connecteur, lanceur : le bonjour n\'est signé que s\'il a SA forme ; lien.json lisible par l\'écran (GET seul) ; au protocole ; le lanceur ne publie lien.json qu\'avec son PAT et relance sur tout script de serveur/', async () => {
+  const b = rd('js/19b-ordres.js'), i = b.indexOf('function bonjour(corps)'), corpsB = b.slice(i, b.indexOf('\n  }\n', i));
+  assert.ok(/Object\.keys\(b\)\.join\(','\) !== 'v,lien,n,e,t'/.test(corpsB) && /b\.lien !== 1/.test(corpsB) && /!ecran\(\)/.test(corpsB), 'bonjour : forme exacte, écran seulement');
+  assert.ok(!/\bcmd\b|\bid\b\s*:/.test(corpsB.replace(/c\.id/g, '')), 'bonjour : ni commande ni id');
+  const p17 = rd('js/17b-pont-direct.js');
+  assert.ok(p17.includes("(m === 'GET' && /^\\/(contents\\/((etat|lien)\\.json|"), '17b : GET lien.json permis à l\'écran');
+  assert.ok(!/\(m === 'PUT' && [^)]*lien/.test(p17) && !/\(m === 'DELETE' && [^)]*lien/.test(p17), '17b : l\'écran n\'écrit ni ne retire lien.json');
+  ['rejeu/pont.js', 'connecteur/lib/aura.js'].forEach(f => assert.ok(rd(f).includes('const RE_PROTOCOLE = /^(LISEZMOI\\.md|etat\\.json|lien\\.json|(demandes|reponses|backups|ordres|ordres-faits)'), f + ' : lien.json au protocole'));
+  const s = rd('serveur/aura-serveur.js');
+  assert.ok(/\[a-z-\]\+\\\.js\|package\(-lock\)\?\\\.json\)\$\/\.test\(f\)\)\) return 'lanceur'/.test(s), 'lanceur : relancé quand lien.js change');
+  assert.ok(/relever\.traiter\(id, texte, Date\.now\(\) - dateOrdre\(id\)\)/.test(s), 'le lien passe par le relais commun');
+  const l = rd('serveur/lien.js');
+  assert.ok(/if \(dep\.ESSAI \|\| st\.publie === st\.url\) return;/.test(l), 'lien.json : jamais en essai');
+  assert.ok(/listen\(dep\.PORT_LIEN, '127\.0\.0\.1'/.test(l), 'le serveur du lien n\'écoute que 127.0.0.1');
+  assert.ok(/if \(h !== CF\.sha256\) throw/.test(l) && /if \(hacher\(f\) === CF\.sha256\) return f;/.test(l), 'cloudflared : SHA-256 vérifié avant tout lancement');
+  const cfg = JSON.parse(rd('serveur/cerveau.json'));
+  assert.ok(cfg.lien === 'oui' || cfg.lien === 'non', 'cerveau.json : « lien » = oui / non');
+  const pkg = JSON.parse(rd('serveur/package.json')); assert.ok(/^\d+\.\d+\.\d+$/.test(pkg.dependencies.ws), 'ws épinglé');
+  const c = rd('js/19c-lien.js');
+  assert.ok(/var RE_URL = \/\^https:\\\/\\\/\[a-z0-9-\]\{3,80\}\\\.trycloudflare\\\.com\$\//.test(c), '19c : adresse trycloudflare.com seulement');
+});
+
+// ── le monde du banc : serveur du lien réel (127.0.0.1), état du serveur mutable, relais réel, écrans = 19c réel dans une vm ──
+async function monde() {
+  const WC = globalThis.crypto;
+  const code = fs.mkdtempSync(path.join(os.tmpdir(), 'banc-lien-'));
+  const genCle = async () => { const kp = await WC.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']); const j = await WC.subtle.exportKey('jwk', kp.publicKey); const pub = { kty: 'EC', crv: 'P-256', x: j.x, y: j.y }; return { prive: kp.privateKey, pub, id: L.kid(pub) }; };
+  const cleOk = await genCle(), cleAutre = await genCle();
+  fs.mkdirSync(path.join(code, 'serveur'), { recursive: true });
+  fs.writeFileSync(path.join(code, 'serveur', 'cerveau.json'), JSON.stringify({ cerveau: 'serveur', lien: 'oui', cles: [{ id: cleOk.id, jwk: cleOk.pub, nom: 'écran du banc' }] }));
+  const { relaisOrdres } = require('./serveur/aura-serveur.js');
+  const r = hasard(11), Z = { r, srv: etatType(r), cleOk, cleAutre, casser: 0, vus: [], faits: new Map(), F: new Map(), pagePrete: true, maintenant: null, ecrans: [] };
+  const rep = (st, j) => ({ status: st, ok: st >= 200 && st < 300, json: async () => j, text: async () => (typeof j === 'string' ? j : JSON.stringify(j)), headers: { get: () => null } });
+  const pont = async (m, chemin, corps, brut) => {
+    const c = chemin.replace(/^\/contents\/?/, '');
+    if (m === 'GET') { if (c === 'ordres') return rep(200, [...Z.F.keys()].filter(k => k.startsWith('ordres/')).map(k => ({ type: 'file', name: k.slice(7), sha: 's', size: Z.F.get(k).length }))); return Z.F.has(c) ? rep(200, brut ? Z.F.get(c) : { sha: 's', content: Buffer.from(Z.F.get(c)).toString('base64') }) : rep(404, {}); }
+    if (m === 'PUT') { Z.F.set(c, Buffer.from(corps.content, 'base64').toString('utf8')); return rep(201, {}); }
+    if (m === 'DELETE') { Z.F.delete(c); return rep(200, {}); }
+  };
+  const now = () => Z.maintenant || Date.now();
+  Z.relever = relaisOrdres({ pont, faits: Z.faits, now, sauverFaits: () => {}, journal: () => {}, signaler: async () => {},
+    evaluer: async (id) => { if (!Z.pagePrete) return { attendre: true, err: 'rechargement' }; Z.vus.push(id); return { id, cmd: 'auto', ok: true, r: { auto: false } }; } });
+  const journal = [];
+  const lien = L.creerLien({ CODE: code, ETAT: code, PORT_LIEN: 0, ESSAI: true, pont, signaler: async () => {}, journal: (...a) => journal.push(a.join(' ')), now: () => Date.now(),
+    ordre: (id, texte) => Z.relever.traiter(id, texte, now() - Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15))),
+    vue: async () => JSON.stringify(Z.srv), snap: async () => JSON.stringify({ _type: 'aura_guardian_full', aura: { cycle: Z.srv.cycle, walletStore: Z.srv.ws } }) });
+  const port = await lien.demarrer(), pub = lien._pub;
+  // le « tunnel » : WebSocket du navigateur vers https://<hasard>.trycloudflare.com → ws://127.0.0.1:port/lien ; Z.casser change un octet d'une trame du serveur
+  class TunnelWS {
+    constructor(u) {
+      assert.strictEqual(u, 'wss://banc-lien.trycloudflare.com/lien', 'adresse du lien : ' + u);
+      const w = new WebSocket('ws://127.0.0.1:' + port + '/lien'); w.binaryType = 'arraybuffer'; this.w = w; this.readyState = 0; this.binaryType = 'arraybuffer';
+      w.onopen = () => { this.readyState = 1; };
+      w.onmessage = ev => { let d = ev.data; if (typeof d !== 'string' && Z.casser) { const u8 = new Uint8Array(d.slice(0)); u8[u8.length - 20] ^= 1; d = u8.buffer; Z.casser = 0; } if (this.onmessage) this.onmessage({ data: d }); };
+      w.onclose = ev => { this.readyState = 3; if (this.onclose) this.onclose({ code: ev.code, reason: ev.reason }); };
+      w.onerror = () => {};
+    }
+    send(d) { this.w.send(d); }
+    close() { try { this.w.close(); } catch (e) {} this.readyState = 3; }
+  }
+  Z.ecran = async cle => {
+    const id = Math.random();
+    const S = { cycle: 1, botAutoMode: false, currentPage: 0, walletStore: { sim: {}, paperReal: {}, real: {} }, chainLog: [], eventLog: [], agents: Array.from({ length: 12 }, (_, i) => ({ id: 'a' + i, fitness: 0, strategie() {} })) };
+    Object.defineProperty(S, 'portfolio', { get() { return 42; }, set() { throw new Error('accesseur écrit'); }, configurable: true });
+    const cs = { serveur: null }, autoVus = [], minuteries = [];
+    const ctx = { console, TextEncoder, TextDecoder, Blob, Response, DecompressionStream, btoa, atob, crypto: WC, WebSocket: TunnelWS, Promise, JSON, Math, Date, Object, Array, String, Number, Uint8Array, isFinite,
+      setTimeout, clearTimeout, setInterval: (f, ms) => { const h = setInterval(f, ms); minuteries.push(h); return h; },
+      __AURA_ROLE: undefined, _stateReady: true, S, _WALLET_ACCESSOR_FIELDS: ['portfolio', 'cashAccount', 'tradingAccount', 'openPositions', 'pairStates', 'cashLog'],
+      _auraCerveauSt: cs, _auraCerveau: { ecran: () => true, peindre() {} },
+      _pont: { ecran: async (m, c) => { assert.strictEqual(m + ' ' + c, 'GET /contents/lien.json'); return { st: 200, j: { content: Buffer.from(JSON.stringify({ lien: 1, proto: L.PROTO, url: 'https://banc-lien.trycloudflare.com', cle: pub, t: Date.now(), v: L.V })).toString('base64') } }; },
+        texteB64: b => Buffer.from(b, 'base64').toString('utf8') },
+      _auraOrdres: { bonjour: async corps => { const s = new Uint8Array(await WC.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cle.prive, new TextEncoder().encode(corps))); return { cle: cle.id, sig: Buffer.from(s).toString('base64url') }; },
+        suivreAuto: on => { autoVus.push(on); S.botAutoMode = on; }, bouton() {} },
+      document: { hidden: false, visibilityState: 'visible', addEventListener() {}, getElementById: () => null, querySelector: () => null } };
+    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC19C, ctx);
+    const E = { S, cs, autoVus, lien: ctx._auraLien, st: () => ctx._auraLienSt, chainLog0: S.chainLog, fin: () => { minuteries.forEach(clearInterval); try { ctx._auraLien.couper(); } catch (e) {} } };
+    await ctx._auraLien.brancher(); Z.ecrans.push(E); return E;
+  };
+  Z.rejouerBonjour = async () => {   // une vraie poignée de main signée, puis son bonjour renvoyé sur une NOUVELLE connexion
+    const ouvrir = () => new Promise(ok => { const w = new WebSocket('ws://127.0.0.1:' + port + '/lien'); const m = []; w.onmessage = ev => m.push(ev.data); w.onopen = () => ok({ w, m }); });
+    const a = await ouvrir(); await attendre(() => a.m.length > 0); const n = JSON.parse(a.m[0]).n;
+    const kp = await WC.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), e = await WC.subtle.exportKey('jwk', kp.publicKey);
+    const corps = JSON.stringify({ v: 1, lien: 1, n, e: { kty: 'EC', crv: 'P-256', x: e.x, y: e.y }, t: Date.now() });
+    const sig = Buffer.from(new Uint8Array(await WC.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cleOk.prive, new TextEncoder().encode(corps)))).toString('base64url');
+    const bj = JSON.stringify({ t: 'bonjour', corps, cle: cleOk.id, sig });
+    a.w.send(bj); await attendre(() => a.m.length > 1, 3000); assert.ok(typeof a.m[1] !== 'string', 'le bonjour d\'origine est accepté (trame chiffrée)'); a.w.close();
+    const b = await ouvrir(); await attendre(() => b.m.length > 0); b.w.send(bj); await attendre(() => b.m.length > 1, 3000); b.w.close();
+    return String(b.m[1]);
+  };
+  Z.fin = async () => { Z.ecrans.forEach(E => E.fin()); await lien.arreter(); fs.rmSync(code, { recursive: true, force: true }); };
+  return Z;
+}
+
+(async () => {
+  for (const [name, fn] of TESTS) {
+    try { await fn(); pass++; console.log('  ✅ ' + name); }
+    catch (e) { fail++; console.log('  ❌ ' + name + '\n     ' + String(e && e.stack || e).split('\n').slice(0, 6).join('\n     ')); }
+  }
+  console.log((fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');
+  process.exit(fail ? 1 : 0);
+})();

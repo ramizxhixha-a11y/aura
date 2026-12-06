@@ -1,3 +1,7 @@
+// [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · un ordre part d'abord par le LIEN DIRECT (19c, ≈ 1 s) ; sans réponse, le MÊME ordre (même id, même
+// signature) part par aura-pont comme avant — le serveur ne l'exécute jamais deux fois (19b recevoir « déjà exécuté », cache des réponses du lanceur).
+// + bonjour(corps) : signe le « bonjour » du lien (forme vérifiée ici : ni commande ni id, il ne peut pas servir d'ordre) ; suivreAuto(on) : la copie suit
+// AUTO / MANU vus par le lien (setBotMode rejoué garde ouverte, comme une réponse d'ordre) ; bouton exporté (▶ / ⏸ repeint à chaque trame).
 // [GO TÉLÉCOMMANDE · 06/12/2026] VERSION 20261206f · ordres « transferer » (caisse ↔ trading, 02 confirmTransfer) et « injecter » (fonds fiat
 // → caisse, 02 confirmFiatInject) : l'ARGENT aussi part au serveur. La tablette fait tourner les contrôles de 02 sur sa copie et montre le
 // texte exact de 02 (levier rendu, intérêts, index remis à ×0) dans la boîte d'envoi ; le serveur rejoue la fonction de 02 avec les valeurs
@@ -41,7 +45,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261206f';
+  var V = '20261206h';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
@@ -357,16 +361,24 @@
         if (cmd !== 'appairer') {
           if (!(st.epinglee === true && now() - epAt < EPINGLE_MS)) { var E = await epinglees(); st.epinglee = E.some(function (x) { return x.id === c.id; }); epAt = now(); }   // la boîte s'ouvre sans attendre le réseau
           if (!st.epinglee) { toast('🔐 clé ' + fmt(c.id) + ' pas encore épinglée : dis à Claude « oui ' + fmt(c.id) + ' »', 7000, 'warn'); return; }
-          if (!window.confirm('Envoyer au SERVEUR : ' + (quoi || cmd) + ' ?' + (detail ? '\n\n' + txt(detail, 600) : '') + '\n\nC\'est le serveur qui le fait (10 à 40 s), dans son état à lui — pas dans la copie affichée ici.')) return;
+          if (!window.confirm('Envoyer au SERVEUR : ' + (quoi || cmd) + ' ?' + (detail ? '\n\n' + txt(detail, 600) : '') + '\n\nC\'est le serveur qui le fait (' + (lienVivant() ? '≈ 1 s par le lien direct' : '5 à 10 s par GitHub') + '), dans son état à lui — pas dans la copie affichée ici.')) return;
         }
         var corps = JSON.stringify({ v: 1, id: id, cmd: cmd, t: now(), ttl: TTL_S, args: a || {} });
         var fichier = JSON.stringify({ ordre: 1, corps: corps, cle: c.id, sig: await signer(c.prive, corps), jwk: c.pub });
-        var w = await gh('PUT', '/contents/ordres/' + id + '.json', { message: 'ordre ' + id + ' · ' + cmd + ' (tablette)', content: b64(fichier) });
-        if (w.st !== 200 && w.st !== 201) { toast('⛔ ordre non déposé (GitHub ' + w.st + ') : rien n\'est fait', 6000, 'warn'); return; }
-        shaOrdre = (w.j && w.j.content && w.j.content.sha) || null; depose = true;
-        toast('📡 ordre envoyé au serveur : ' + (quoi || cmd) + '…', 4000, 'info');
-        var rep = null, shaRep = null, fin = now() + ATTENTE_MS;
-        while (now() < fin && !rep) {
+        var rep = null, shaRep = null, parLien = false;
+        if (lienVivant() && cmd !== 'appairer') {   // [GO SYNCHRONISATION · 06/12/2026] le lien direct d'abord (19c) ; null = pas de réponse : aura-pont, MÊME ordre
+          depose = true;   // parti : une erreur après ce point ne doit plus dire « non envoyé »
+          var tl = null; try { tl = await window._auraLien.ordre(id, fichier); } catch (e) { tl = null; }
+          if (typeof tl === 'string') { try { rep = JSON.parse(tl); } catch (e) { rep = { ok: false, err: 'réponse illisible (lien)' }; } parLien = true; }
+        }
+        if (!rep) {
+          var w = await gh('PUT', '/contents/ordres/' + id + '.json', { message: 'ordre ' + id + ' · ' + cmd + ' (tablette)', content: b64(fichier) });
+          if (w.st !== 200 && w.st !== 201) { toast(depose ? '⛔ ordre parti par le lien direct sans réponse, puis NON déposé sur GitHub (' + w.st + ') : relis l\'état du serveur AVANT de refaire le geste' : '⛔ ordre non déposé (GitHub ' + w.st + ') : rien n\'est fait', 8000, 'warn'); return; }
+          shaOrdre = (w.j && w.j.content && w.j.content.sha) || null; depose = true;
+          toast('📡 ordre envoyé au serveur : ' + (quoi || cmd) + '…', 4000, 'info');
+        }
+        var fin = now() + ATTENTE_MS;
+        while (!parLien && now() < fin && !rep) {
           await attendre(REP_MS);
           var g = await gh('GET', '/contents/ordres-faits/' + id + '.json');
           if (g.st === 404) continue;
@@ -377,13 +389,28 @@
         st.dernier = { id: id, cmd: cmd, ok: rep.ok === true, err: rep.ok ? null : txt(rep.err, 200), t: now() };
         if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r, rep.t); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'transferer' || cmd === 'injecter') && synchroOui() ? ' · l\'écran se resynchronise' : (cmd === 'fermer' || cmd === 'ouvrir' || cmd === 'injecter') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
         else toast('⛔ serveur : ' + txt(rep.err || 'refusé', 220) + (Array.isArray(rep.dit) && rep.dit.length ? ' · ' + txt(rep.dit[rep.dit.length - 1], 160) : ''), 8000, 'warn');
-        if (cmd !== 'appairer' || rep.ok === true) retirer('/contents/ordres-faits/' + id + '.json', shaRep);   // la réponse d'un appairage refusé reste : elle porte la clé publique à épingler
+        if (!parLien && (cmd !== 'appairer' || rep.ok === true)) retirer('/contents/ordres-faits/' + id + '.json', shaRep);   // la réponse d'un appairage refusé reste : elle porte la clé publique à épingler
       } catch (e) {   // [GO TÉLÉCOMMANDE · 06/12/2026] une erreur APRÈS le dépôt : l'ordre peut avoir été exécuté — ne pas dire « non envoyé »
         toast(depose ? '⛔ ordre DÉPOSÉ au serveur, sa réponse n\'a pas pu être lue (' + txt(e && e.message, 120) + ') : relis l\'état du serveur (↻) AVANT de refaire le geste' : '⛔ ordre non envoyé : ' + txt(e && e.message, 140), 8000, 'warn'); st.err = txt(e && e.message, 140); }
       finally { st.enCours = null; peindre(); }
     })();
     return true;
   }
+  // ── [GO SYNCHRONISATION · 06/12/2026] le lien direct (19c) ──
+  function lienVivant() { try { var L = window._auraLien; return ecran() && !!L && typeof L.vivant === 'function' && L.vivant() === true; } catch (e) { return false; } }
+  // signe le « bonjour » du lien — et rien d'autre : { v: 1, lien: 1, n (défi du serveur), e (clé ECDH éphémère), t } ; sans id ni commande, il ne peut
+  // pas passer pour un ordre (recevoir exige id = nom du fichier et une commande de la liste) ; le serveur exige n = SON défi (aucun rejeu)
+  function bonjour(corps) {
+    if (!ecran() || typeof corps !== 'string' || corps.length > 400) return Promise.resolve(null);
+    var b = null; try { b = JSON.parse(corps); } catch (e) {}
+    if (!b || typeof b !== 'object' || Array.isArray(b) || Object.keys(b).join(',') !== 'v,lien,n,e,t' || b.v !== 1 || b.lien !== 1 || !RE_B64U.test(String(b.n)) || !pubValide(b.e) || typeof b.t !== 'number' || !isFinite(b.t)) return Promise.resolve(null);
+    return maCle(false).then(function (c) { return c ? signer(c.prive, corps).then(function (sig) { return { cle: c.id, sig: sig }; }) : null; }, function () { return null; });
+  }
+  function suivreAuto(on) {   // la copie suit AUTO / MANU du serveur, vus par le lien (comme la réponse d'un ordre « auto » : setBotMode rejoué garde ouverte)
+    if (!ecran() || typeof on !== 'boolean') return;
+    applique = true; try { if (typeof setBotMode === 'function') setBotMode(on); } catch (e) {} finally { applique = false; }
+  }
+
   // les gestes (appelés par les gardes de 01, 02, 10e) — vrai = pris en charge ici
   var applique = false;   // vrai le temps que la copie applique la réponse du serveur : la garde de 02 setBotMode laisse alors passer
   function auto(on) { if (applique) return false; return envoyer('auto', { on: !!on }, on ? 'passer en AUTO' : 'passer en MANU'); }
@@ -499,7 +526,7 @@
     }).catch(function (e) { st.err = txt(e && e.message, 120); peindre(); });
   }
 
-  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, regler: regler, transferer: transferer, injecter: injecter, gardes: gardes, REGLAGES: Object.keys(REGLAGES), refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue });
+  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, regler: regler, transferer: transferer, injecter: injecter, gardes: gardes, REGLAGES: Object.keys(REGLAGES), refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue, bonjour: bonjour, suivreAuto: suivreAuto, bouton: bouton });
   gardes(); setTimeout(gardes, 2000);   // [GO TÉLÉCOMMANDE] les fonctions déclarées après ce module sont enveloppées à la seconde passe
   if (role === 'tablette') {
     setTimeout(rafraichir, 4000);

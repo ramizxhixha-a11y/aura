@@ -5,5 +5,5 @@
   "description": "Lanceur d'AURA8 sur le serveur (go serveur, 05/12/2026) : la page de l'app dans Chromium sans écran, 24 h/24.",
   "main": "aura-serveur.js",
   "engines": { "node": ">=20" },
-  "dependencies": { "playwright": "1.63.0" }
+  "dependencies": { "playwright": "1.63.0", "ws": "8.23.1" }
 }

@@ -4,7 +4,7 @@
 // (protocole des connecteurs de Claude) hébergé sur le compte Vercel de Rams : ajouté UNE fois dans Customize › Connectors, il donne
 // à toute conversation (web, mobile, code, tâche planifiée) l'état de l'app en quelques secondes.
 // CE QU'IL FAIT — le même protocole que rejeu/pont.js (côté session) et js/17b-pont-direct.js (côté app), par l'API REST de GitHub :
-//   aura_etat     etat.json (l'app le réécrit toutes les 5 min) : âge, version chargée, cerveau, modes, portefeuilles, positions, réseau, pont ;
+//   aura_etat     etat.json (l'app le réécrit toutes les 5 min) : âge, version chargée, cerveau, modes, portefeuilles, positions, réseau, pont ; lien.json (lien direct, go synchronisation) ;
 //   aura_journal  les écritures de etat.json sur N heures : les TROUS disent quand l'app était arrêtée ;
 //   aura_ordres   les ordres signés de la tablette écran (en attente, réponses du serveur, clé à appairer et son code) ;
 //   aura_ping / aura_diag / aura_lire   une DEMANDE de la liste fermée de l'app (demandes/<id>.json → reponses/<id>.json, 15 à 40 s) ;
@@ -25,7 +25,7 @@ const crypto = require('crypto');
 
 const VERSION = '1.0.0';
 const PROPRIO = 'ramizxhixha-a11y', PONT = 'aura-pont', CODE = 'aura', API = 'https://api.github.com', BRUT = 'https://raw.githubusercontent.com';
-const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // = rejeu/pont.js
+const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|lien\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // = rejeu/pont.js
 const DOSSIERS = ['demandes', 'reponses', 'backups', 'ordres', 'ordres-faits'];
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{4,12}$/;                     // = 17b RE_NOM (sans « .json »)
 const RE_DEMANDE = /^demandes\/\d{8}-\d{6}-[a-z0-9]{4,12}\.json$/;  // le SEUL chemin où le connecteur écrit
@@ -131,6 +131,9 @@ async function etat(c) {
       + (Array.isArray(w.positions) && w.positions.length ? ' ' + vu(w.positions.map(q => q && [q.paire, q.sens, q.auto ? 'auto' : 'man', q.pnl]), 1500) : ''));
   }
   l.push('pont ' + vu(p, 400) + ' · erreurs de page ' + vu(obj(e.erreurs).n) + ' ' + vu(obj(e.erreurs).dernieres, 600) + ' · arrêts ' + vu(e.arrets, 300));
+  // [GO SYNCHRONISATION · 06/12/2026] lien.json : le lien direct serveur ↔ écrans (serveur/lien.js) — ouvert (adresse du tunnel) ou fermé, depuis quand
+  try { const bl = a.fichiers.has('lien.json') ? await blob(c, a, 'lien.json', 4000) : null, li = bl ? obj(lireJson(bl, 'lien.json')) : null;
+    l.push(li ? 'lien direct ' + (typeof li.url === 'string' ? 'OUVERT ' + vu(li.url, 120) : 'fermé') + ' · publié ' + (typeof li.t === 'number' ? iso(li.t) : '?') + ' · lanceur ' + vu(li.v) : 'lien direct : lien.json absent (lanceur d\'avant go synchronisation, ou lien coupé dans serveur/cerveau.json)'); } catch (x) { l.push('lien direct : lien.json illisible'); }
   l.push('', 'etat.json complet :', borne(JSON.stringify(e)));
   return l.join('\n');
 }
