@@ -237,6 +237,8 @@ ready(function(){
       }
       window.GuardianCore.runAll().then(rep=>{
         last=rep; updateFab(rep);
+        // [GO CORRECTION · 06/12/2026] sur le SERVEUR, Guardian répare seul ce qui est réparable (liste fermée, hors argent, vérifié — guardian-core reparerAuto)
+        try { const G = window.GuardianCore; if(G && typeof G.reparerAuto === 'function') G.reparerAuto(rep).then(r=>{ if(r && Array.isArray(r.faites) && r.faites.length){ G.runAll().then(r2=>{ last=r2; updateFab(r2); }).catch(()=>{}); } }).catch(()=>{}); } catch(x){}
         const crit = rep ? rep.results.filter(r=>r.level==='crit').length : 0;
         if(crit > _gdnPrevCrit){
           _gdnToast('🛡️ Guardian : '+crit+' problème'+(crit>1?'s':'')+' détecté'+(crit>1?'s':'')+' — touche le bouclier');

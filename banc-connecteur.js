@@ -85,14 +85,15 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
 (async () => {
   console.log('banc-connecteur — AURA en connecteur MCP lecture seule');
 
-  await t('C1 MCP : initialize (version reprise / repli), tools/list (8 outils, tous en lecture), notification, méthode et outil inconnus, requête invalide', async () => {
+  await t('C1 MCP : initialize (version reprise / repli), tools/list (9 outils : 8 en lecture, aura_reparer non destructif), notification, méthode et outil inconnus, requête invalide', async () => {
     const i = await aura.rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
-    assert.strictEqual(i.result.protocolVersion, '2025-03-26'); assert.strictEqual(i.result.serverInfo.name, 'aura8'); assert.ok(i.result.capabilities.tools); assert.ok(/LECTURE SEULE/.test(i.result.instructions));
+    assert.strictEqual(i.result.protocolVersion, '2025-03-26'); assert.strictEqual(i.result.serverInfo.name, 'aura8'); assert.ok(i.result.capabilities.tools); assert.ok(/AUCUN geste d'argent/.test(i.result.instructions) && /aura_reparer/.test(i.result.instructions));   // [GO CORRECTION · 06/12/2026] avant : « LECTURE SEULE »
     const i2 = await aura.rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
     assert.strictEqual(i2.result.protocolVersion, '2025-06-18');
     const l = await aura.rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian
-    assert.ok(l.result.tools.every(x => x.annotations.readOnlyHint === true && x.annotations.destructiveHint === false && x.inputSchema.type === 'object'));
+    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_reparer', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian · [GO CORRECTION] + aura_reparer
+    assert.ok(l.result.tools.every(x => x.annotations.destructiveHint === false && x.inputSchema.type === 'object'));
+    assert.deepStrictEqual(l.result.tools.filter(x => x.annotations.readOnlyHint !== true).map(x => x.name), ['aura_reparer'], 'seul aura_reparer agit (et jamais sur l\'argent)');
     assert.strictEqual(await aura.rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     assert.strictEqual((await aura.rpc({ jsonrpc: '2.0', id: 4, method: 'outils/inventes' })).error.code, -32601);
     assert.strictEqual((await aura.rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'aura_backup' } })).error.code, -32602);
@@ -242,6 +243,34 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     assert.ok(/PAS DE RÉPONSE/.test(r.content[0].text), r.content[0].text.slice(0, 300)); assert.ok(/6 demande\(s\) périmée\(s\) ou déjà servie\(s\)/.test(r.content[0].text));
     for (const id of ['20261206-015900-rece', '20261206-015901-rece', '20261206-015902-rece']) g.poser('demandes/' + id + '.json', '{}');
     r = await appel(g, 'aura_ping', {}, { attente: 5 }); assert.strictEqual(r.isError, true); assert.ok(/3 demandes attendent déjà/.test(r.content[0].text));
+  });
+  await t('C16 [GO CORRECTION · 06/12/2026] aura_reparer : demande « reparer » conforme à 17b (args.quoi fermé) ; compte rendu de Guardian montré (vérifiée / échec / sautée) ; « auto » par défaut ; quoi hors liste → refus SANS dépôt (témoin : liste permise → dépôt)', async () => {
+    let dem = null;
+    const g = fauxGitHub({ app: appRepond(3, d => { dem = d; return { id: d.id, cmd: 'reparer', ok: true, doc: '20261206m', inst: 'abc', r: { ok: false, ms: 812, apres: { crit: 0, warn: 1 },
+      faites: [{ id: 'sauvegarde', titre: 'Sauvegarde forcée (localStorage + IndexedDB)', ok: true, avant: '⚠ Sauvegarde possiblement figée' }, { id: 'prix', titre: 'Lecture des prix réels relancée', ok: false, err: 'le problème reste : ⚠ Prix réels figés depuis 7 min', avant: '⚠ Prix réels figés depuis 6 min' }],
+      sautees: [{ id: 'affichage', raison: 'rien à réparer' }] } }; }) });
+    g.poser('etat.json', ETAT);
+    const r = await appel(g, 'aura_reparer', { quoi: ['sauvegarde', 'prix', 'affichage'] }), s = r.content[0].text;
+    assert.strictEqual(r.isError, false, s); assert.strictEqual(dem.cmd, 'reparer'); assert.deepStrictEqual(dem.args, { quoi: ['sauvegarde', 'prix', 'affichage'] });
+    assert.ok(/1\/2 vérifiée\(s\)/.test(s), s); assert.ok(/✅ Sauvegarde forcée/.test(s) && /❌ Lecture des prix réels relancée/.test(s) && /affichage : rien à réparer/.test(s) && /après : 0 critique/.test(s), s);
+    let d2 = null; const g2 = fauxGitHub({ app: appRepond(3, d => { d2 = d; return { id: d.id, cmd: 'reparer', ok: true, r: { ok: true, faites: [], sautees: [], ms: 5 } }; }) }); g2.poser('etat.json', ETAT);
+    const r2 = await appel(g2, 'aura_reparer', {}); assert.deepStrictEqual(d2.args, { quoi: 'auto' }); assert.ok(/aucune à faire/.test(r2.content[0].text), r2.content[0].text);
+    const g3 = fauxGitHub(); g3.poser('etat.json', ETAT);
+    for (const q of ['closePosition', ['sauvegarde', 'ouvrir'], [], 'auto;tout', ['__proto__'], 5]) { const x = await appel(g3, 'aura_reparer', { quoi: q }, { attente: 5 }); assert.strictEqual(x.isError, true, JSON.stringify(q)); assert.ok(/quoi : « auto », « tout » ou une liste/.test(x.content[0].text), x.content[0].text); }
+    assert.strictEqual(g3.journal.filter(x => x.startsWith('PUT')).length, 0, 'demande déposée malgré un quoi hors liste');
+    assert.deepStrictEqual(aura._interne.argsReparer({ quoi: 'prix,prix, sauvegarde' }), { quoi: ['prix', 'sauvegarde'] });
+    // la liste du connecteur = celle de Guardian (guardian-core REPARATIONS) : un id ajouté d'un côté seulement se verrait ici
+    const gc = fs.readFileSync(path.join(__dirname, 'guardian-core.js'), 'utf8'), ids = [...gc.matchAll(/^  \{ id:'([a-z]+)', titre:/gm)].map(m => m[1]);
+    assert.deepStrictEqual(ids, aura._interne.REPARATIONS);
+    assert.ok(aura._interne.CMDS.indexOf('reparer') >= 0 && aura._interne.CMDS.indexOf('backup') < 0);
+  });
+  await t('C17 [GO CORRECTION · 06/12/2026] aura_etat dit Guardian (résumé de la dernière analyse + réparations des 24 h, etat.json « guardian ») ; problème → renvoi à aura_guardian / aura_reparer ; etat.json sans « guardian » → dit (témoin)', async () => {
+    const g = fauxGitHub(); g.poser('etat.json', Object.assign({}, ETAT, { guardian: { t: Date.parse('2026-12-06T01:58:00Z'), crit: 1, warn: 0, ok: 24, reparees24h: 2, echouees24h: 1, derniere: { t: 1, titre: 'Lecture des prix réels relancée', ok: false } } }));
+    const s = (await appel(g, 'aura_etat')).content[0].text;
+    assert.ok(/Guardian \(analyse de 2026-12-06 01:58:00 UTC\) · 1 critique\(s\) · 0 avertissement\(s\) · 24 OK · réparations 24 h : 2 dont 1 ÉCHOUÉE\(S\)/.test(s), s);
+    assert.ok(/dernière : "Lecture des prix réels relancée" \(échec\)/.test(s) && /aura_guardian ; réparer : aura_reparer/.test(s), s);
+    const g2 = fauxGitHub(); g2.poser('etat.json', ETAT); const s2 = (await appel(g2, 'aura_etat')).content[0].text;
+    assert.ok(/Guardian : pas dans etat\.json/.test(s2), s2);
   });
   await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);

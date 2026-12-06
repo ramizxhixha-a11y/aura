@@ -1126,6 +1126,7 @@ function openOutils(tab) {
   _outilsTab = tab || 'analytics';
   const panel = document.getElementById('outilsPanel');
   if(panel) panel.classList.add('show');
+  try { if (typeof window._outilsLisible === 'function') window._outilsLisible(); } catch(e) {}   // [GO CORRECTION · 06/12/2026] le contenu déjà là (panneau rouvert)
   // [BANDEAU DANS OUTILS · 06/12/2026] l'onglet marqué = l'onglet ouvert (avant : le dernier touché restait marqué à la réouverture)
   try { document.querySelectorAll('.outils-tab').forEach(b => b.classList.toggle('active', (b.getAttribute('onclick') || '').indexOf("'" + _outilsTab + "'") >= 0)); } catch(e) {}
   _renderOutilsTab();
@@ -1147,10 +1148,44 @@ function switchOutilsTab(tab, btn) {
 }
 window.switchOutilsTab = switchOutilsTab;
 
+// [GO CORRECTION · 06/12/2026] LISIBILITÉ des Outils Avancés (Rams 06/12 : « affichages tablette et GSM » ; 13/11 : « affichages faciles et reposants à
+// lire ») — sonde_ecrans (backup du jour) : 514 textes sous 10 px dans 📊 Analytics, 247 dans 🛠 Outils, 222 dans 🎨 UI (7 à 9 px, tailles écrites EN DUR
+// dans les gabarits de chaque section), 433 dans les Réglages à 412 px (échelle --fs-7/8/9 : 7 à 9 px sur un téléphone). Plancher : 10 px = le plus petit corps de l'échelle de l'app (--fs-10 = clamp(0,625 rem…), css/01-base.css).
+// Une passe quand une section s'affiche : toutes les tailles LUES d'abord, puis les écritures (pas d'aller-retour de style par élément) ; chaque
+// élément vu une fois (data-lisible). Rien d'autre ne change (couleurs, mise en page, contenus).
+(function _outilsLisible(){
+  var MIN_PX = 10, t = 0, obs = null;
+  // les deux panneaux denses : Outils Avancés (#outilsContent, panneau ouvert) et Réglages (#settingsBackdrop, 03 openSettingsModal : 433 textes sous 10 px à 412 px)
+  function racines() {
+    var r = [], p = document.getElementById('outilsPanel'), c = document.getElementById('outilsContent'), b = document.getElementById('settingsBackdrop');
+    if (p && c && p.classList.contains('show')) r.push(c);
+    if (b && b.classList.contains('active')) r.push(b);
+    return r;
+  }
+  function passe() {
+    t = 0;
+    var R = racines(), a = [];
+    for (var j = 0; j < R.length; j++) { var L = R[j].getElementsByTagName('*');
+      for (var i = 0; i < L.length; i++) { var e = L[i]; if (e.getAttribute('data-lisible')) continue; var f = parseFloat(getComputedStyle(e).fontSize); a.push([e, f > 0 && f < MIN_PX]); } }
+    for (var k = 0; k < a.length; k++) { if (a[k][1]) a[k][0].style.fontSize = MIN_PX + 'px'; a[k][0].setAttribute('data-lisible', '1'); }
+  }
+  function bientot() { if (!t) t = setTimeout(passe, 120); }
+  function brancher() {
+    var c = document.getElementById('outilsContent'), b = document.getElementById('settingsBackdrop');
+    if (!c || !b || obs || typeof MutationObserver !== 'function') return !!obs;
+    obs = new MutationObserver(bientot); obs.observe(c, { childList: true, subtree: true }); obs.observe(b, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] }); return true;
+  }
+  window._outilsLisible = function () { brancher(); bientot(); };
+  if (!brancher()) { var n = 0, iv = setInterval(function () { if (brancher() || ++n > 40) clearInterval(iv); }, 500); }
+})();
+
 function _renderOutilsTab() {
   const content = document.getElementById('outilsContent');
   if(!content) return;
   try { const _zs = document.getElementById('outilsServeur'); if (_zs) _zs.style.display = _outilsTab === 'serveur' ? '' : 'none'; } catch(e) {}   // [BANDEAU DANS OUTILS · 06/12/2026]
+  // [GO CORRECTION · 06/12/2026] l'onglet ouvert, posé sur le panneau : les barres « Export pour Claude » (10h) et « Pont direct » (17b) ne se montrent plus
+  // qu'aux onglets 🖥 Serveur et 🛠 Outils (26-outils-generic.css) — avant : en tête de CHAQUE onglet, ≈ 1/4 de l'écran du téléphone (sonde_ecrans 412 px)
+  try { const _op = document.getElementById('outilsPanel'); if (_op) _op.setAttribute('data-onglet', _outilsTab); } catch(e) {}
 
   const tab = _OUTILS_TABS[_outilsTab];
   if(!tab) return;

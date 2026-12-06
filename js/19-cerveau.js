@@ -167,6 +167,10 @@
     var fail = function (m) { st.miroir = '⛔ ' + m; peindre(); if (!auto) toast('⛔ ' + m, 6000, 'warn'); };
     st.miroir = 'en cours'; peindre();
     var id = idDemande();
+    // [GO CORRECTION · 06/12/2026] chaque sortie retire ce qui a été déposé (finally) — *app* aura-pont 06/12 22:13 UTC : demande de la tablette SERVIE
+    // (réponse et backup écrits en 15 s) mais jamais retirée ; plusieurs sorties (« backup introuvable / illisible », état refusé, réseau) partaient sans
+    // retrait. Demandes et réponses restées : le connecteur 1.0 refusait tout, le ménage du serveur n'en retire que 40 par heure.
+    var depose = { dem: null, rep: null };
     try {
       // [GO SYNCHRONISATION · 06/12/2026] le lien direct d'abord (19c : l'état complet du serveur en quelques secondes, sans GitHub) ; null → GitHub, comme avant
       var Ln = window._auraLien, envL = null;
@@ -187,12 +191,13 @@
       var w = await gh('PUT', '/contents/demandes/' + id + '.json', { message: 'demande ' + id + ' · backup (écran de la tablette)', content: b64(JSON.stringify({ id: id, cmd: 'backup', t: now(), ttl: 900, args: {} })) });
       if (w.st !== 200 && w.st !== 201) return fail('demande refusée par GitHub (' + w.st + ')');
       var shaDem = (w.j && w.j.content && w.j.content.sha) || null, shaRep = null, rep = null, fin = now() + T_BACKUP;
+      depose.dem = { chemin: '/contents/demandes/' + id + '.json', sha: shaDem };
       while (now() < fin && !rep) {
         await attendre(PAS_MS);
         var g = await gh('GET', '/contents/reponses/' + id + '.json');
         if (g.st === 404) continue;
         if (g.st !== 200 || !g.j || typeof g.j.content !== 'string') return fail('réponse illisible (' + g.st + ')');
-        shaRep = g.j.sha || null; rep = JSON.parse(deB64(g.j.content));
+        shaRep = g.j.sha || null; depose.rep = { chemin: '/contents/reponses/' + id + '.json', sha: shaRep }; rep = JSON.parse(deB64(g.j.content));
       }
       if (!rep) { await retirer('/contents/demandes/' + id + '.json', shaDem); return fail('le serveur n\'a pas répondu en 4 min (éteint ou hors ligne ?)'); }
       if (!rep.ok || !rep.r || !RE_FICHIER.test(String(rep.r.fichier || ''))) { await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep); return fail('le serveur a refusé : ' + txt(rep.err || 'réponse sans fichier', 140)); }
@@ -209,10 +214,13 @@
       st.miroir = null; peindre();
       if (!auto && !window.confirm('Afficher sur cette tablette l\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\nIl remplace l\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + dit)) { await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep); return; }
       var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };
-      await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep);   // [GO GUARDIAN] AVANT le rechargement
+      await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep); depose.dem = depose.rep = null;   // [GO GUARDIAN] AVANT le rechargement
       if (!ecrit.idb) return fail('écriture refusée par le stockage : l\'état de la tablette est resté entier');   // 09b2 a déjà levé sa garde de sauvegarde
       setTimeout(function () { try { location.reload(); } catch (e) {} }, 300);
     } catch (e) { fail('réseau : ' + txt(e && e.message, 120)); }
+    finally {   // [GO CORRECTION · 06/12/2026] rien de déposé ne reste (un retrait déjà fait : 404 → vrai tout de suite)
+      try { if (depose.dem) await retirer(depose.dem.chemin, depose.dem.sha); if (depose.rep) await retirer(depose.rep.chemin, depose.rep.sha); } catch (e) {}
+    }
   }
 
   // ── [GO TÉLÉCOMMANDE · 06/12/2026] synchro automatique : accord une fois, puis au lancement et au retour sur l'app (≥ 5 min d'écart) ──
