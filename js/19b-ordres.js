@@ -323,7 +323,7 @@
   }
   function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur
     try {
-      if (!ecran()) return;   // [GO TÉLÉCOMMANDE · 06/12/2026] relecture d4 : redevenue cerveau pendant l'attente → la réponse ne touche pas à SON état vivant
+      if (!ecran()) return;   // [GO TÉLÉCOMMANDE · 06/12/2026] relecture d4 : redevenue cerveau → la réponse ne touche pas à SON état vivant (17b refuse déjà de la lire hors écran : seconde garde)
       if (cmd === 'play' && MODES.indexOf(r.mode) >= 0) { connu[r.mode] = { play: r.play === true, t: num(t) || now() }; bouton(); }
       if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }
       if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
@@ -350,7 +350,7 @@
     if (st.enCours) { toast('📡 un ordre est déjà en route vers le serveur (' + st.enCours + ') : attends sa réponse', 4000, 'warn'); return true; }
     st.enCours = quoi || cmd; peindre();
     (async function () {
-      var id = idOrdre(), shaOrdre = null;
+      var id = idOrdre(), shaOrdre = null, depose = false;
       try {
         var c = await maCle(cmd === 'appairer');
         if (!c) { toast('🔐 cette tablette n\'est pas appairée au serveur : touche « Appairer » dans le bandeau du serveur', 6000, 'warn'); return; }
@@ -363,7 +363,7 @@
         var fichier = JSON.stringify({ ordre: 1, corps: corps, cle: c.id, sig: await signer(c.prive, corps), jwk: c.pub });
         var w = await gh('PUT', '/contents/ordres/' + id + '.json', { message: 'ordre ' + id + ' · ' + cmd + ' (tablette)', content: b64(fichier) });
         if (w.st !== 200 && w.st !== 201) { toast('⛔ ordre non déposé (GitHub ' + w.st + ') : rien n\'est fait', 6000, 'warn'); return; }
-        shaOrdre = (w.j && w.j.content && w.j.content.sha) || null;
+        shaOrdre = (w.j && w.j.content && w.j.content.sha) || null; depose = true;
         toast('📡 ordre envoyé au serveur : ' + (quoi || cmd) + '…', 4000, 'info');
         var rep = null, shaRep = null, fin = now() + ATTENTE_MS;
         while (now() < fin && !rep) {
@@ -378,7 +378,8 @@
         if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r, rep.t); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'transferer' || cmd === 'injecter') && synchroOui() ? ' · l\'écran se resynchronise' : (cmd === 'fermer' || cmd === 'ouvrir' || cmd === 'injecter') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
         else toast('⛔ serveur : ' + txt(rep.err || 'refusé', 220) + (Array.isArray(rep.dit) && rep.dit.length ? ' · ' + txt(rep.dit[rep.dit.length - 1], 160) : ''), 8000, 'warn');
         if (cmd !== 'appairer' || rep.ok === true) retirer('/contents/ordres-faits/' + id + '.json', shaRep);   // la réponse d'un appairage refusé reste : elle porte la clé publique à épingler
-      } catch (e) { toast('⛔ ordre non envoyé : ' + txt(e && e.message, 140), 6000, 'warn'); st.err = txt(e && e.message, 140); }
+      } catch (e) {   // [GO TÉLÉCOMMANDE · 06/12/2026] une erreur APRÈS le dépôt : l'ordre peut avoir été exécuté — ne pas dire « non envoyé »
+        toast(depose ? '⛔ ordre DÉPOSÉ au serveur, sa réponse n\'a pas pu être lue (' + txt(e && e.message, 120) + ') : relis l\'état du serveur (↻) AVANT de refaire le geste' : '⛔ ordre non envoyé : ' + txt(e && e.message, 140), 8000, 'warn'); st.err = txt(e && e.message, 140); }
       finally { st.enCours = null; peindre(); }
     })();
     return true;

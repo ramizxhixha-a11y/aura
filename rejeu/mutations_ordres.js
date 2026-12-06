@@ -34,12 +34,13 @@ const M = [   // [fichier, quoi, ancre, remplacement, banc]
   ['js/10e-helpers-adaptatifs.js', 'écran : la fiche ouvre sur la copie', "if (!_d && _o && _o.ecran()) {", "if (false) {", 'banc-manu.js'],
   ['js/17b-pont-direct.js', '17b : réponse du serveur forgeable par l\'écran', "(m === 'PUT' && /^\\/contents\\/(demandes|ordres)\\/", "(m === 'PUT' && /^\\/contents\\/(demandes|ordres|ordres-faits)\\/", 'banc-ordres.js'],
   // [GO TÉLÉCOMMANDE · 06/12/2026] étape 3 : l'argent par ordre (19b transferer / injecter, 02 confirmTransfer / confirmFiatInject par ordre)
-  ['js/19b-ordres.js', 'transfert vers la caisse sans le levier vu', "|| !(rd >= 0 && rd <= 1e9)) return 'transfert vers la caisse", ") return 'transfert vers la caisse", 'banc-ordres.js'],
-  ['js/19b-ordres.js', 'transfert dit fait sans ligne de caisse', "Math.abs(Math.abs(num(L1.amount)) - a.montant) < 1e-6)) return { _err: 'transfert non fait par le serveur' };", "true)) return { _err: 'transfert non fait par le serveur' };", 'banc-ordres.js'],
+  ['js/19b-ordres.js', 'transfert vers la caisse sans la somme rendue vue', "|| !(rd >= 0 && rd <= 1e9)) return 'transfert vers la caisse", ") return 'transfert vers la caisse", 'banc-ordres.js'],
+  ['js/19b-ordres.js', 'transfert dit fait sans ligne de caisse', "if (!(L1 && L1 !== L0 && L1.source ===", "if (false && !(L1 && L1 !== L0 && L1.source ===", 'banc-ordres.js'],
+  ['js/19b-ordres.js', 'transfert dit fait sur une ligne d\'un autre montant', "Math.abs(Math.abs(num(L1.amount)) - a.montant) < 1e-6)) return { _err: 'transfert non fait par le serveur' };", "true)) return { _err: 'transfert non fait par le serveur' };", 'banc-ordres.js'],
   ['js/19b-ordres.js', 'injection : devise hors liste acceptée', "if (DEVISES.indexOf(a.devise) < 0) return 'injection : devise", "if (false) return 'injection : devise", 'banc-ordres.js'],
   ['js/19b-ordres.js', 'injection refusée dite faite', "if (!(r && r.ok === true)) return { _err: 'injection non faite", "if (false) return { _err: 'injection non faite", 'banc-ordres.js'],
   ['js/19b-ordres.js', 'injection posée seule sur la copie (gain fantôme)', "if (cmd === 'transferer') dansMode(r.mode, function () {", "dansMode(r.mode, function () {", 'banc-ordres.js'],
-  ['js/19b-ordres.js', 'réponse appliquée hors écran', "if (!ecran()) return;   // [GO TÉLÉCOMMANDE · 06/12/2026] relecture d4", "// relecture d4", 'banc-ordres.js'],
+  ['js/19b-ordres.js', 'ordre déposé dit « non envoyé »', "shaOrdre = (w.j && w.j.content && w.j.content.sha) || null; depose = true;", "shaOrdre = (w.j && w.j.content && w.j.content.sha) || null;", 'banc-ordres.js'],   // (garde d4 de appliquerIci : seconde garde, 17b refuse déjà hors écran — mutation équivalente, pas listée)
   ['js/02-state-init.js', 'par ordre : levier du serveur non revérifié', "if (_parOrdre && !(Number(_ordre.lev) === _levVu &&", "if (false && !(Number(_ordre.lev) === _levVu &&", 'banc-levier.js'],
   ['js/02-state-init.js', 'par ordre : somme rendue non revérifiée', "&& Math.abs((Number(_ordre.rend) || 0) - _rend) < 0.01)) {", ")) {", 'banc-levier.js'],
   ['js/02-state-init.js', 'par ordre : 2e question', "if (_avecLev && !_parOrdre) {", "if (_avecLev) {", 'banc-levier.js'],
