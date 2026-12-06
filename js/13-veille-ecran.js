@@ -1,4 +1,5 @@
-// ▓▓▓ VERSION 20261206m ▓▓▓ (go correction : pas de veille sur la page du serveur, refus du wake lock attrapé)
+// ▓▓▓ VERSION 20260915b ▓▓▓
+// [GO CORRECTION · 06/12/2026] pas de veille sur la page du serveur, refus du wake lock attrapé (enter, plus bas)
 // 13-veille-ecran.js — Veille ∞ (design validé par Rams le 16/08/2026) — [1c-LITE · 15/09/2026] RÉÉCRITE EN CSS.
 // L'ancienne version dessinait un canvas plein écran à 60 fps (resize du canvas à chaque frame, 260 traînées,
 // 31 étoiles avec shadowBlur, eval par frame) : sonde LENT 1,0-1,8 s PAR FRAME (12/09, 14/09, 15/09), rythme de

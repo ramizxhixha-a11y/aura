@@ -125,11 +125,15 @@ window._auraGetGlobalS = _auraGetGlobalS;
           window._netPausedMode = state.currentMode;
           if (window.stopSim) window.stopSim();
         }
-        if (typeof window.showToast === 'function') window.showToast('\uD83D\uDD34 Connexion perdue \u2014 trading en pause', 4000, 'loss');
+        // [GO CORRECTION · 06/12/2026] sur un ÉCRAN (AURA tourne sur le serveur), c'est le réseau de CET appareil qui manque : le serveur continue de
+        // trader — avant : « trading en pause », faux sur la tablette et le téléphone (vu par sonde_ecrans, réseau coupé)
+        var _ecr = false; try { _ecr = !!(window._auraCerveau && typeof window._auraCerveau.ecran === 'function' && window._auraCerveau.ecran()); } catch(e) {}
+        if (typeof window.showToast === 'function') window.showToast(_ecr ? '\uD83D\uDCF5 Cet \u00e9cran a perdu le r\u00e9seau \u2014 le serveur continue de trader' : '\uD83D\uDD34 Connexion perdue \u2014 trading en pause', 4000, _ecr ? 'warn' : 'loss');
       } catch(e) {}
     } else if (prev === 'offline') {
       try {
-        if (typeof window.showToast === 'function') window.showToast('\uD83D\uDFE2 Connexion r\u00E9tablie', 3000, 'win');
+        var _ecr2 = false; try { _ecr2 = !!(window._auraCerveau && typeof window._auraCerveau.ecran === 'function' && window._auraCerveau.ecran()); } catch(e) {}
+        if (typeof window.showToast === 'function') window.showToast(_ecr2 ? '\uD83D\uDCF6 R\u00e9seau de l\u2019\u00e9cran r\u00e9tabli' : '\uD83D\uDFE2 Connexion r\u00E9tablie', 3000, 'win');
         var pm = window._netPausedMode;
         if (pm) {
           window._netPausedMode = null;

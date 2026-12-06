@@ -8,7 +8,9 @@ const M = [
   ['neutralisation retirée', LIB, "const net = s => String(s).replace(RE_CTRL, c =>", "const net = s => String(s); const _x = (c =>"],
   ['demande jamais retirée', LIB, "if (sha && sha !== '?') for (let k = 1; k <= 4; k++) {", "if (false) for (let k = 1; k <= 4; k++) {"],
   ['plafond des demandes en attente levé', LIB, "enAttente: 3,", "enAttente: 300,"],
-  ['backup admis', LIB, "const CMDS = ['ping', 'diag', 'lire', 'guardian'];", "const CMDS = ['ping', 'diag', 'lire', 'guardian', 'backup', 'etat'];"],   // [GO GUARDIAN · 06/12/2026] + guardian
+  ['backup admis', LIB, "const CMDS = ['ping', 'diag', 'lire', 'guardian', 'reparer'];", "const CMDS = ['ping', 'diag', 'lire', 'guardian', 'reparer', 'backup', 'etat'];"],   // [GO GUARDIAN · 06/12/2026] + guardian · [GO CORRECTION] + reparer
+  ['reparer hors liste admis', LIB, "if (!L || !L.length || L.length > REPARATIONS.length || L.some(k => REPARATIONS.indexOf(k) < 0))", "if (!L || !L.length)"],   // [GO CORRECTION · 06/12/2026] la liste fermée des réparations
+  ['reparer sans relève de la réponse', LIB, "  if (cmd === 'reparer' && rep.ok === true) return tete.concat([formaterReparer(rep.r)]).join('\\n');", ""],
   ['demandes mortes comptées', LIB, "return age >= -FUTUR_MS && age <= FENETRE_MS && !a.fichiers.has('reponses/' + id + '.json'); };", "return true; };"],   // [GO GUARDIAN · 06/12/2026] tuée par C15
   ['id de la réponse non vérifié', LIB, "if (rep.id !== id) throw", "if (false) throw"],
   ['réponse non bornée', LIB, "if ((Number(g.j.size) || 0) > MAX.reponse)", "if (false)"],

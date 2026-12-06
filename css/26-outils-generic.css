@@ -212,3 +212,8 @@
 :where(#outilsContent .btc-pair-card) {
   background: var(--s3, rgba(255,255,255,.04)); border-radius: 8px; padding: 8px;
 }
+
+/* ── [GO CORRECTION · 06/12/2026] barres « Export pour Claude » (10h) et « Pont direct » (17b) : aux onglets 🖥 Serveur et 🛠 Outils seulement
+   (07 _renderOutilsTab pose data-onglet) — avant : en tête de chaque onglet, ≈ 1/4 de l'écran du téléphone ── */
+#outilsPanel[data-onglet]:not([data-onglet="serveur"]):not([data-onglet="outils"]) #claudeExportBar,
+#outilsPanel[data-onglet]:not([data-onglet="serveur"]):not([data-onglet="outils"]) #pontDirectBar { display: none !important; }   /* !important : la barre de 10h porte display:flex en ligne */

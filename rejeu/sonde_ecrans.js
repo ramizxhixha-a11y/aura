@@ -40,7 +40,7 @@ const MESURE = () => {
   const vis = e => { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const sel = e => { if (e.id) return '#' + e.id; const c = (typeof e.className === 'string' && e.className.trim()) ? '.' + e.className.trim().split(/\s+/).slice(0, 2).join('.') : ''; const p = e.parentElement; return (p && p.id ? '#' + p.id + ' > ' : '') + e.tagName.toLowerCase() + c; };
   // la racine de la vue : panneau Outils / réglages ouverts, sinon la page active
-  const op = document.getElementById('outilsPanel'), sm = document.querySelector('#settingsModal.show, #settingsModal.open, .settings-modal.show');
+  const op = document.getElementById('outilsPanel'), sm = document.querySelector('#settingsBackdrop.active');   // réglages (03 openSettingsModal)
   let racine = (op && op.classList.contains('show')) ? op : (sm || document.querySelector('.page.active'));
   if (!racine) return { err: 'pas de racine' };
   const tous = Array.from(racine.querySelectorAll('*')).filter(vis);
@@ -49,7 +49,8 @@ const MESURE = () => {
   const depasse = [], coupe = [], petits = [], cibles = [];
   for (const e of tous) {
     const r = e.getBoundingClientRect();
-    if (r.right > vw + 1 && r.left < vw - 1 && !defile(e)) {
+    const cl = rogne(e), dansEcran = cl && (() => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) if (sel(a) === cl) return a.getBoundingClientRect().right <= vw + 1; return false; })();
+    if (r.right > vw + 1 && r.left < vw - 1 && !defile(e) && !dansEcran) {   // rogné par un parent qui tient dans l'écran (décor animé, bandeau défilant) : pas un dépassement
       const enfantAussi = Array.from(e.children).some(c => vis(c) && c.getBoundingClientRect().right > vw + 1);
       if (!enfantAussi) depasse.push({ el: sel(e), droite: Math.round(r.right), large: Math.round(r.width), rogne: rogne(e), txt: (e.textContent || '').trim().slice(0, 40) });
     }
@@ -70,7 +71,9 @@ const FOND = () => {   // dernier élément de la vue défilée en bas : caché 
   if (!sc || sc === document.body) return { defile: false };
   sc.scrollTop = sc.scrollHeight;
   const vis = e => { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden') return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  const feuilles = Array.from(sc.querySelectorAll('*')).filter(e => vis(e) && !e.children.length && (e.textContent || '').trim());
+  const cache = e => { const d = e.closest('details:not([open])'); if (d && !e.closest('summary')) return true;   // <details> fermé : contenu non rendu
+    const r = e.getBoundingClientRect(); for (let a = e.parentElement; a && a !== sc; a = a.parentElement) { const s = getComputedStyle(a); if (s.overflowY !== 'visible' || s.overflowX !== 'visible') { const ra = a.getBoundingClientRect(); if (r.top >= ra.bottom - 1 || r.bottom <= ra.top + 1) return true; } } return false; };
+  const feuilles = Array.from(sc.querySelectorAll('*')).filter(e => vis(e) && !e.children.length && (e.textContent || '').trim() && !cache(e));   // repliée / rognée : pas « sous la barre »
   const der = feuilles.sort((a, b) => b.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom)[0];
   const nav = document.getElementById('nav'), navTop = (nav && getComputedStyle(nav).display !== 'none' && !(op && op.classList.contains('show'))) ? nav.getBoundingClientRect().top : innerHeight;
   return { defile: true, sc: sc.id || sc.className, bas: der ? Math.round(der.getBoundingClientRect().bottom) : null, navTop: Math.round(navTop), txt: der ? der.textContent.trim().slice(0, 40) : null };
@@ -110,7 +113,7 @@ const FOND = () => {   // dernier élément de la vue défilée en bas : caché 
     for (const [nom, js] of VUES) {
       if (FILTRE && !FILTRE.has(nom)) continue;
       const e0 = erreurs.length;
-      await page.evaluate(() => { try { if (typeof closeOutils === 'function') closeOutils(); if (typeof closeSettingsModal === 'function') closeSettingsModal(); } catch (e) {} });
+      await page.evaluate(() => { try { if (typeof closeOutils === 'function') closeOutils(); if (typeof closeSettingsModal === 'function') closeSettingsModal(); const b = document.getElementById('settingsBackdrop'); if (b) b.classList.remove('active'); } catch (e) {} });
       let ouvre = null; try { await page.evaluate(js); } catch (e) { ouvre = String(e.message).slice(0, 160); }
       await page.waitForTimeout(1200);
       const m = await page.evaluate(MESURE).catch(e => ({ err: String(e.message).slice(0, 160) }));
