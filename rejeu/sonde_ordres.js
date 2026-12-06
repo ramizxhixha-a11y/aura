@@ -82,7 +82,9 @@ const capture = async (P, nom) => { if (CAPT) { fs.mkdirSync(CAPT, { recursive: 
   await attendre(() => tP.evaluate(() => !!document.getElementById('auraOrdresAppairer')), 20000);
   await capture(tP, '1-bandeau-non-appairee');
   // 1. appairer : clic réel
+  await tP.evaluate(() => { openOutils('analytics'); switchOutilsTab('serveur', document.getElementById('outilsTabServeur')); });   // [BANDEAU DANS OUTILS · 06/12/2026] Outils Avancés › 🖥 Serveur
   await tP.click('#auraOrdresAppairer');
+  await tP.evaluate(() => closeOutils());
   let L = await attendreOrdre(tP, 0); dit('appairer : ordre signé déposé (' + L.length + ')', L.length === 1);
   const f0 = JSON.parse(gh.texte(L[0])), cle = await tP.evaluate(() => window._auraOrdresSt.cle);
   const ext = await tP.evaluate(() => new Promise(ok => { const q = indexedDB.open('aura_ordres', 1); q.onsuccess = () => { const tx = q.result.transaction('cles', 'readonly'), r = tx.objectStore('cles').get('tablette'); tx.oncomplete = () => ok({ ext: r.result && r.result.prive && r.result.prive.extractable, type: r.result && r.result.prive && r.result.prive.type }); }; }));

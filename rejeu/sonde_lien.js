@@ -103,7 +103,9 @@ const argent = P => P.evaluate(() => ['sim', 'paperReal', 'real'].map(m => { con
   dit('avant appairage : lien « ' + await tP.evaluate(() => window._auraLienSt.etat) + ' »', await tP.evaluate(() => window._auraLienSt.etat !== 'vivant'));
   // 2. appairage (clic réel, par GitHub) puis la clé épinglée
   await attendre(() => tP.evaluate(() => !!document.getElementById('auraOrdresAppairer')), 20000);
+  await tP.evaluate(() => { openOutils('analytics'); switchOutilsTab('serveur', document.getElementById('outilsTabServeur')); });   // [BANDEAU DANS OUTILS · 06/12/2026] Outils Avancés › 🖥 Serveur
   await tP.click('#auraOrdresAppairer');
+  await tP.evaluate(() => closeOutils());
   await attendre(() => gh.chemins().some(x => /^ordres\//.test(x)), 30000);
   await relayer(sP, relais);
   const rapp = JSON.parse(gh.texte(gh.chemins().find(x => /^ordres-faits\//.test(x))));
@@ -121,9 +123,12 @@ const argent = P => P.evaluate(() => ['sim', 'paperReal', 'real'].map(m => { con
   // 4. la copie = le serveur (argent des 3 modes : caisse, trading, trades, positions)
   let egal = await attendre(async () => (await argent(tP)) === (await argent(sP)), 10000);
   dit('copie = serveur · ' + (await argent(sP)).slice(0, 160), egal);
+  const place = await tP.evaluate(() => { const b = document.getElementById('auraCerveauBandeau'), z = document.getElementById('outilsServeur'), o = document.getElementById('outilsTabServeur'); return { dansOutils: !!(b && z && z.contains(b)), onglet: !!(o && o.style.display !== 'none'), surAccueil: !!(b && !document.getElementById('outilsPanel').contains(b)) }; });
+  dit('bandeau du serveur rangé dans Outils Avancés › 🖥 Serveur (plus sur l\'accueil) · ' + JSON.stringify(place), place.dansOutils && place.onglet && !place.surAccueil);
   const bandeau = await tP.evaluate(() => (document.getElementById('auraCerveauServeur') || {}).textContent || '');
   dit('bandeau : « ' + bandeau.slice(0, 120) + ' »', /⚡ en direct/.test(bandeau) && /serveur vu il y a \d+ s/.test(bandeau));
   await capture(tP, '1-en-direct');
+  await tP.evaluate(() => { openOutils('analytics'); switchOutilsTab('serveur', document.getElementById('outilsTabServeur')); }); await dort(800); await capture(tP, '1b-outils-serveur'); await tP.evaluate(() => closeOutils());
   // 5. ordre AUTO / MANU (clic réel) par le lien : aucun fichier dans aura-pont, réponse rapide, copie qui suit
   const auto0 = await sP.evaluate(() => S.botAutoMode !== false), nOrdres0 = gh.chemins().filter(x => /^ordres\//.test(x)).length;
   let t5 = Date.now(); await tP.click('#modeToggleBtn');
