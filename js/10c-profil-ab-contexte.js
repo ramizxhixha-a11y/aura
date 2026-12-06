@@ -205,7 +205,7 @@ function _captureTradeContext(pair, side, stakeUsdt) {
   
   // [GO JOUR · 06/12/2026] le pas de l'EV à l'ouverture (hors 15 min seulement : un trade sans pas est de 15 min) — les règles apprises de 10i
   // ne s'apprennent que sur les trades du pas actuel
-  if ((S.paperRealTimeframe || '15m') !== '15m') ctx.tf = S.paperRealTimeframe;
+  const _ctf = (typeof _tfKey === 'function') ? _tfKey(S.paperRealTimeframe) : '15m'; if (_ctf !== '15m') ctx.tf = _ctf;   // pas sans échelle mesurée (5 min) : 15 min
 
   if (typeof _getPairAdaptiveProfile === 'function') {
     const profile = _getPairAdaptiveProfile(pair);

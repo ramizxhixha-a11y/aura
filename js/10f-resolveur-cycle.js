@@ -619,7 +619,7 @@ function _resolvePairCycleCore(pair, ps) {
   // fantomes annoncant un trade qui n'existe pas.
   if(!np) return;
   np.tp=tpE; np.sl=slE; np._holdCycles=0;
-  try { const _ntf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)
+  try { const _ntf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)
   try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}
   // [HORIZONS APPRIS · 27/09/2026] la position est MARQUÉE de l'horizon prouvé que cette conviction atteint (03 _thPick) : tenue jusqu'à la clôture
   // de sa bougie de sortie (_botExitSweep), comme le trade virtuel qui l'a prouvée — seulement si elle a été ouverte dans le sens décidé (l'entonnoir

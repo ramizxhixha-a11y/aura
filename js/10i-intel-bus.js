@@ -181,7 +181,7 @@ function _pathRecord() {
       // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à l'ouverture par 10f (bots), sinon à son premier passage ici (pas du mode traité),
       // seulement hors 15 min — absent = 15 min ; une position qui a déjà un chemin est d'avant ce jour. Ses jalons de temps (× T) et de gain (× k)
       // sont à l'échelle de SA bougie ; les clés restent celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (plus bas).
-      if (!pos._tf && !pos._path) { var _ptf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ptf !== '15m') pos._tf = _ptf; }
+      if (!pos._tf && !pos._path) { var _ptf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ptf !== '15m') pos._tf = _ptf; }
       var _pk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _pt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;
       // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux.
       if (typeof _rcPriceAge === 'function' && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && _rcPriceAge(pos.pair) > 120000) { pos._pathStale = (pos._pathStale || 0) + 1; return; }
@@ -214,7 +214,7 @@ function _pathRecord() {
 // son ouverture (t.tf ; sans : 15 min, d'avant ce jour). Une règle ne s'apprend que sur les trades du pas ACTUEL de l'EV, porte ce pas (r.tf) et ne
 // s'applique qu'aux positions du même pas (pos._tf) : les chemins de 15 min ne coupent jamais une position du jour. Les grilles (jalons, gains, stops)
 // restent celles de 15 min, lues à l'échelle de la bougie (k, T de 18d) — à 15 min : k = T = 1, tout est comme avant.
-function _ruleTf() { try { return (S && S.paperRealTimeframe) || '15m'; } catch (e) { return '15m'; } }
+function _ruleTf() { try { var t = (S && S.paperRealTimeframe) || '15m'; return (typeof _tfKey === 'function') ? _tfKey(t) : '15m'; } catch (e) { return '15m'; } }
 function _ruleTfOf(x) { return (x && x.tf) || '15m'; }
 function _ruleK(tf) { return (typeof _tfScale === 'function') ? _tfScale(tf) : 1; }
 function _ruleT(tf) { return (typeof _tfTime === 'function') ? _tfTime(tf) : 1; }

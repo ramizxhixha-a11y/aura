@@ -32,6 +32,9 @@
     return '15m';
   }
   function modeTfScale() { return tfScale(modeTf()); }
+  // Clé du pas pour les positions, les trades et les règles apprises : un pas sans échelle mesurée (5 min…) compte comme 15 min — même
+  // échelle, même clé, donc rien ne change pour lui (le RE vivant est à 5 min : ses positions restent « 15 min » pour les règles, comme avant).
+  function tfKey(tf) { tf = tf || '15m'; return (tf !== '15m' && TF_ECHELLE[tf] && TF_ECHELLE[tf] !== 1) ? tf : '15m'; }
   // Pas d'une POSITION (pos._tf, posé à l'ouverture par 10f, ou au premier chemin par 10i ; absent = 15 min, comme toute position d'avant ce jour) :
   // ses sorties sont à l'échelle de la bougie sur laquelle elle a été prise, quel que soit le pas du mode ensuite.
   function posTfScale(pos) { return tfScale((pos && pos._tf) || '15m'); }
@@ -60,7 +63,7 @@
   }
 
   if (typeof window !== 'undefined') {
-    window._tfScale = tfScale; window._tfTime = tfTime; window._modeTf = modeTf; window._modeTfScale = modeTfScale; window._posTfScale = posTfScale; window._posTfTime = posTfTime;
+    window._tfScale = tfScale; window._tfTime = tfTime; window._modeTf = modeTf; window._modeTfScale = modeTfScale; window._posTfScale = posTfScale; window._posTfTime = posTfTime; window._tfKey = tfKey;
     window._jour = { marque: MARQUE, echelle: TF_ECHELLE, temps: TF_TEMPS, migrer: migrer };
   }
   if (typeof setInterval === 'function') {

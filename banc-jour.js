@@ -18,6 +18,7 @@
 //   J11 10c : le trade porte le pas de l'EV hors 15 min ; à 15 min, rien de nouveau
 //   J12 page : 18d chargé après 18c et avant 19b, au jeton de la page (banc-fixtures/jeton.js)
 //   J13 places prises : la paire qui tient une position se gère (garde réelle de 10f), les autres notent seulement
+//   J15 RE à 5 min : pas sans échelle → clé 15 min, aucun pas posé, règles d'avant appliquées (relecture du 06/12)
 //   J14 03 _thNote / _vjNote : perte max du trade virtuel et du bilan des voix bornée × k du pas noté (avant : rebornée à 1,5–3 %)
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
@@ -283,9 +284,10 @@ T('J10 règles par pas : apprises sur leur pas, appliquées au même pas, grille
 // ── J11 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 T('J11 le trade porte le pas de l\'EV (hors 15 min)', () => {
   const S = { tradingMode: 'paperReal', paperRealTimeframe: '1j', openPositions: [] };
-  const c = base({ S, _computeIndicatorsForContext: () => ({}) }); vm.runInContext(F10C, c); c._getPairAdaptiveProfile = () => null;
+  const c = base({ S, _computeIndicatorsForContext: () => ({}) }); avec18d(c); vm.runInContext(F10C, c); c._getPairAdaptiveProfile = () => null;
   assert.strictEqual(c._captureTradeContext('BTC/USDT', 'long', 10).tf, '1j');
   S.paperRealTimeframe = '15m'; assert.ok(!('tf' in c._captureTradeContext('BTC/USDT', 'long', 10)), '15 min : rien de nouveau');
+  S.paperRealTimeframe = '5m'; assert.ok(!('tf' in c._captureTradeContext('BTC/USDT', 'long', 10)), '5 min (sans échelle mesurée) : comme 15 min');
 });
 
 // ── J13 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -316,6 +318,17 @@ T('J14 03 : la perte max du trade virtuel et du bilan des voix est bornée à l\
   near(run('1j', 20, 25, true)[2], 20); near(run('1j', 20, 25, true)[3], 2 * 11.99, 'sans stop connu : 2 % × k');
   assert.deepStrictEqual(run('15m', 20, 25, true), [3, 3, 3, 2], '15 min : bornes 1,5–3 % (comme avant)');
   assert.deepStrictEqual(run('1j', 20, 25, false), [3, 3, 3, 2], 'témoin sans 18d : rebornée à 3 %');
+});
+
+// ── J15 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+T('J15 RE à 5 min (pas sans échelle mesurée) : aucun pas posé, les règles d\'avant s\'appliquent comme avant', () => {
+  const t0 = 1e12, pos = { pair: 'BTC/USDT', side: 'long', entryPrice: 100, openedAt: t0 };
+  const S = { tradingMode: 'real', realTimeframe: '5m', paperRealTimeframe: '1j', openPositions: [pos], pairStates: { 'BTC/USDT': { price: 99 } }, stopRules: { 'BTC/USDT': { d: 0.4, n: 12 } } };
+  const c = base({ S, Date: { now: () => t0 + 16 * 60000 } }); avec18d(c); vm.runInContext(F10I, c);
+  assert.strictEqual(c._tfKey('5m'), '15m'); assert.strictEqual(c._tfKey('1j'), '1j'); assert.strictEqual(c._tfKey('3j'), '15m');
+  c._pathRecord(); assert.strictEqual(pos._tf, undefined, 'RE 5 min : aucun pas posé');
+  assert.ok(c._stopExit(pos, -1), 'RE 5 min : la règle de 15 min s\'applique (comme avant)');
+  S.paperRealTimeframe = '5m'; assert.strictEqual(c._ruleTf(), '15m', 'EV à 5 min : règles de la clé 15 min (comme avant)');
 });
 
 // ── J12 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
