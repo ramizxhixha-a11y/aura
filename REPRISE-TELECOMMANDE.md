@@ -6,7 +6,7 @@ la tablette et le téléphone sont la télécommande et l'écran.
 ## Étapes
 - [x] 1. Synchro auto de l'écran (20261206d, sur main).
 - [x] 2. Réglages en ordres signés (20261206e, sur main).
-- [ ] 3. Argent : transfert caisse ↔ trading (02 confirmTransfer) et injection fiat (02 confirmFiatInject) en ordres signés
+- [x] 3. Argent : transfert caisse ↔ trading (02 confirmTransfer) et injection fiat (02 confirmFiatInject) en ordres signés
       — 19b : commandes `transferer` et `injecter` (liste fermée) ; 02 : paramètres (sens, montant, ordre) pour le serveur,
         garde écran → ordre ; le levier vu à la confirmation (index, dette) est revérifié par le serveur (règle 9).
       — bancs : banc-ordres.js (exécution serveur, refus, écran → ordre, témoin) ; retouche 02 / 19b enregistrée.
