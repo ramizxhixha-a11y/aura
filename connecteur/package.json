@@ -1,0 +1,7 @@
+{
+  "name": "aura8-connecteur",
+  "version": "20261206.3.0",
+  "private": true,
+  "description": "AURA8 en connecteur MCP lecture seule (go connecteur, 06/12/2026) — aucune dépendance",
+  "engines": { "node": "22.x" }
+}
