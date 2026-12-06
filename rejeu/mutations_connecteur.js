@@ -1,0 +1,40 @@
+// rejeu/mutations_connecteur.js — [CONNECTEUR · 06/12/2026] chaque garde du connecteur cassée UNE à la fois dans une copie : banc-connecteur.js doit échouer.
+//   node rejeu/mutations_connecteur.js        (racine du dépôt ; la copie vit dans un dossier temporaire, rien n'est écrit dans le dépôt)
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+const RACINE = path.resolve(__dirname, '..'), LIB = 'connecteur/lib/aura.js', PORTE = 'connecteur/api/mcp/[cle].js';
+const M = [
+  ['intrus lus comme du protocole', LIB, "&& RE_PROTOCOLE.test(p)) fichiers.set", ") fichiers.set"],
+  ['neutralisation retirée', LIB, "const net = s => String(s).replace(RE_CTRL, c =>", "const net = s => String(s); const _x = (c =>"],
+  ['demande jamais retirée', LIB, "if (sha && sha !== '?') for (let k = 1; k <= 4; k++) {", "if (false) for (let k = 1; k <= 4; k++) {"],
+  ['plafond des demandes en attente levé', LIB, "enAttente: 3,", "enAttente: 300,"],
+  ['backup admis', LIB, "const CMDS = ['ping', 'diag', 'lire'];", "const CMDS = ['ping', 'diag', 'lire', 'backup', 'etat'];"],
+  ['id de la réponse non vérifié', LIB, "if (rep.id !== id) throw", "if (false) throw"],
+  ['réponse non bornée', LIB, "if ((Number(g.j.size) || 0) > MAX.reponse)", "if (false)"],
+  ['valeur non coupée', LIB, "return s.length > n ? s.slice(0, n) + '\\n… [coupé", "return false ? s.slice(0, n) + '\\n… [coupé"],
+  ['code de clé non recalculé', LIB, "&& code(j) === o.cle)\n", "&& true)\n"],
+  ['seuil des trous', LIB, "if (ecart > 420)", "if (ecart > 4200)"],
+  ['âge de etat.json', LIB, "age > 900 ?", "age > 9000 ?"],
+  ['jeton montré', LIB, "const sansJeton = s => String(s).replace(", "const sansJeton = s => String(s); const _y = ("],
+  ['clé de l\'adresse ignorée (variable)', LIB, "return attendue.length >= 32 && crypto.timingSafeEqual(h(donnee), h(attendue));", "return true;"],
+  ['clé de l\'adresse ignorée (empreinte)', LIB, "return /^[0-9a-f]{64}$/.test(e) && crypto.timingSafeEqual(h(donnee), Buffer.from(e, 'hex'));", "return true;"],
+  ['redirections permises', LIB, "redirect: 'error' }); }\n    catch (e) { throw new Refus('GitHub", "redirect: 'follow' }); }\n    catch (e) { throw new Refus('GitHub"],
+  ['GET accepté', PORTE, "if (req.method !== 'POST')", "if (false)"],
+  ['source hors liste admise', LIB, "if (SOURCES.indexOf(x.source) < 0) throw", "if (false) throw"],
+];
+let tuees = 0;
+for (const [nom, f, a, b] of M) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mut-cnx-'));
+  fs.cpSync(path.join(RACINE, 'connecteur'), path.join(tmp, 'connecteur'), { recursive: true });
+  fs.copyFileSync(path.join(RACINE, 'banc-connecteur.js'), path.join(tmp, 'banc-connecteur.js'));
+  fs.copyFileSync(path.join(RACINE, 'AURA8_v118.html'), path.join(tmp, 'AURA8_v118.html'));
+  const cible = path.join(tmp, f), src = fs.readFileSync(cible, 'utf8');
+  if (src.split(a).length !== 2) { console.log('  ⚠ ancre introuvable ou multiple : ' + nom); process.exitCode = 2; continue; }
+  fs.writeFileSync(cible, src.split(a).join(b));
+  const r = cp.spawnSync(process.execPath, ['banc-connecteur.js'], { cwd: tmp, encoding: 'utf8', timeout: 60000 });
+  const tuee = r.status !== 0; if (tuee) tuees++;
+  console.log('  ' + (tuee ? '✅ tuée' : '❌ SURVIT') + ' · ' + nom + (tuee ? ' · ' + ((r.stdout.match(/❌ (C\d+)/g) || []).join(' ')) : ''));
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+console.log(tuees + '/' + M.length + ' mutations tuées');
+if (tuees !== M.length) process.exitCode = 1;
