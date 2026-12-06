@@ -1,4 +1,6 @@
 {
   "note": "[GO MÉTHODE · 06/12/2026] retouches enregistrées APRÈS go méthode, la plus récente d abord (rejeu/retouche_enregistre.py) ; lues par banc-fixtures/retouches.js",
-  "missions": []
+  "missions": [
+    "jour"
+  ]
 }

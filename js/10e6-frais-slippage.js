@@ -37,11 +37,12 @@ function _roundTripCostPct(fc, levRatio, levRate) {
   const pct = ((taker + slip) * 2 + fund * COST_FUNDING_CYCLES + lev) * 100;
   return Math.round(pct * 10000) / 10000;
 }
-// Gain attendu (%) = TP visé, formule 10f tpPctE.
-function _expectedGainPct(conviction, volCV) {
+// Gain attendu (%) = TP visé, formule 10f tpPctE. [GO JOUR · 06/12/2026] k = échelle du pas du mode (18d ; absent ou 15 min : 1, comme avant).
+function _expectedGainPct(conviction, volCV, k) {
   const c = Math.max(0, Math.min(1, Number(conviction) || 0));
   const v = isFinite(volCV) && volCV > 0 ? volCV : 0.015;
-  return Math.round(Math.max(0.6, c * 3.2 * (1 + v * 9)) * 1000) / 1000;
+  const s = (isFinite(k) && k > 0) ? k : 1;
+  return Math.round(Math.max(0.6 * s, c * 3.2 * (s + v * 9)) * 1000) / 1000;
 }
 // Les COST_EXP_TRADES dernières clôtures exploitables (type 'position', mise > 0), plus récente en premier.
 function _lastCloses(trades) {
@@ -111,7 +112,7 @@ function _costGateForOpen(pair, stakeUsdt, levBorrowed) {
   let volCV = null;
   try { const t = (typeof getTechSignals === 'function') ? getTechSignals(pair) : null; volCV = t && t.raw && t.raw.stddev ? t.raw.stddev.cv : null; } catch (e) { volCV = null; }
   const conviction = (ps && typeof lmsrP === 'function') ? Math.abs(lmsrP(ps) - 0.5) * 2 : 0;
-  const gainPct = _expectedGainPct(conviction, volCV);
+  const gainPct = _expectedGainPct(conviction, volCV, (typeof _modeTfScale === 'function') ? _modeTfScale() : 1);   // [GO JOUR · 06/12/2026]
   const exp = _netExpectancyPct(ps && ps.trades, costPct);
   return _costVerdict(costPct, gainPct, exp, S.tradingMode);
 }

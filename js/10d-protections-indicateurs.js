@@ -66,8 +66,11 @@ function _checkReversalsAndClose() {
   if (S.tradingMode !== 'paperReal' || !S.openPositions) return;
   const cfg = S.paperRealConfig || {};
   if (!cfg.reversalDetectionEnabled) return;
-  const minProfit = cfg.reversalEarlyCloseProfit || 0.5;
-  
+  // [GO JOUR · 06/12/2026] seuils à l'échelle du pas de l'EV (18d, mesuré ; 15 min : 1 → 0,5 % et 1 % comme avant) : sur la bougie du jour, une
+  // position à +0,5 % n'est pas « déjà en profit », c'est un dixième de bougie
+  const _kr = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;
+  const minProfit = (cfg.reversalEarlyCloseProfit || 0.5) * _kr;
+
   S.openPositions.forEach(pos => {
     if (!pos.auto || !pos._paperRealMode) return;
     if (!pos.pair) return;
@@ -81,7 +84,7 @@ function _checkReversalsAndClose() {
     if (pnlPct < minProfit) return;
     const reversal = _detectReversal(pos.pair, pos.side);
     if (!reversal || !reversal.reversalDetected) return;
-    if (reversal.confidence !== 'high' && pnlPct < 1.0) return;
+    if (reversal.confidence !== 'high' && pnlPct < 1.0 * _kr) return;
     try {
       if (!S.adaptiveState) S.adaptiveState = {};
       S.adaptiveState.lastReversalDetection = {
