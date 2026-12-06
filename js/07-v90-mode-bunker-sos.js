@@ -1099,6 +1099,11 @@ const _OUTILS_TABS = {
   //  · « Auto-backup » (autoBackupSection) : emplacements effacés à chaque rendu, interrupteur et heure lus par rien, « backup manuel » = la
   //    sauvegarde ordinaire. Les vraies sauvegardes : Guardian (toutes les 3 h, Download/AURA) et Réglages › « 📦 Sauvegardes & Restauration » ;
   //  · la 2e entrée « calcSection » (même id deux fois : la 1re div rendue deux fois, la 2e vide).
+  // [BANDEAU DANS OUTILS · 06/12/2026] onglet « 🖥 Serveur » (écran seulement, 19-cerveau) : le bandeau du serveur est dans #outilsServeur, hors de #outilsContent
+  serveur: {
+    label: '🖥 Serveur',
+    sections: []
+  },
   outils: {
     label: '🛠 Outils',
     sections: [
@@ -1121,6 +1126,8 @@ function openOutils(tab) {
   _outilsTab = tab || 'analytics';
   const panel = document.getElementById('outilsPanel');
   if(panel) panel.classList.add('show');
+  // [BANDEAU DANS OUTILS · 06/12/2026] l'onglet marqué = l'onglet ouvert (avant : le dernier touché restait marqué à la réouverture)
+  try { document.querySelectorAll('.outils-tab').forEach(b => b.classList.toggle('active', (b.getAttribute('onclick') || '').indexOf("'" + _outilsTab + "'") >= 0)); } catch(e) {}
   _renderOutilsTab();
 }
 window.openOutils = openOutils;
@@ -1143,6 +1150,7 @@ window.switchOutilsTab = switchOutilsTab;
 function _renderOutilsTab() {
   const content = document.getElementById('outilsContent');
   if(!content) return;
+  try { const _zs = document.getElementById('outilsServeur'); if (_zs) _zs.style.display = _outilsTab === 'serveur' ? '' : 'none'; } catch(e) {}   // [BANDEAU DANS OUTILS · 06/12/2026]
 
   const tab = _OUTILS_TABS[_outilsTab];
   if(!tab) return;

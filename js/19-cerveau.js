@@ -2,6 +2,9 @@
 // d'argent est refusé » — faux depuis 20261206e/f : réglages, transferts, injections partent aussi) → texte court et juste, bandeau compact ;
 // carte « Capital engagé » à $0 sur l'écran (07 renderHomePrices n'est appelée que par 08 simTick, muet sur un écran) → rendu léger de
 // l'accueil toutes les 2 s sur l'écran (affichage seulement : rien ne trade, rien ne part au serveur).
+// [BANDEAU DANS OUTILS · 06/12/2026 21:39] VERSION 20261206j · Rams : « la bande AURA tourne sur le serveur, ceci est un écran : déplace-la dans Outils avancés, bien
+// rangée avec le reste » → le bandeau vit dans Outils Avancés › onglet « 🖥 Serveur » (#outilsServeur, onglet montré sur un écran seulement), plus en haut de l'accueil ;
+// mêmes éléments, mêmes id (19b, 19c, bancs) ; page sans ce panneau (ancienne coquille) : sous l'en-tête comme avant.
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · LIEN DIRECT (19c) : la synchro complète passe d'abord par lui (état du serveur en quelques secondes, sans
 // GitHub) ; tant qu'il vit, l'écran reçoit la vue chaque seconde — la synchro automatique (rechargement) ne revient qu'après 6 h ; le bandeau dit « en direct »
 // et l'âge en secondes ; etat.json (5 min) n'écrase jamais une vue plus fraîche.
@@ -213,7 +216,7 @@
   function el(id) { try { return document.getElementById(id); } catch (e) { return null; } }
   function poserBandeau() {
     try {
-      if (!document.body) { document.addEventListener('DOMContentLoaded', poserBandeau, { once: true }); return; }
+      if (!document.body || (!el('outilsServeur') && document.readyState === 'loading')) { document.addEventListener('DOMContentLoaded', poserBandeau, { once: true }); return; }   // le panneau Outils est en bas de la page
       if (el('auraCerveauBandeau')) return;
       var b = document.createElement('div');
       b.id = 'auraCerveauBandeau';
@@ -226,14 +229,15 @@
         + '<div class="acb-aide" style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici : les chiffres sont ceux de la dernière copie du serveur. Tes gestes (AUTO / MANU, ▶ / ⏸, ✕, fiche MAN, réglages, transferts, injections) partent au serveur en ordres signés (appareil appairé).</div>'
         + '<div id="auraCerveauOrdres" style="margin-top:4px;font-size:11px;"></div>'
         + '<div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap;"><button id="auraCerveauMiroir" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;">↻ Afficher l’état du serveur</button><button id="auraCerveauSynchro" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:transparent;color:#38d4f5;font-weight:700;font-size:11.5px;"></button><span id="auraCerveauMiroirEtat" style="font-size:10.5px;color:var(--t3,#8899aa);"></span></div>';
-      var sb = el('statusBar');
-      if (sb && sb.parentNode) sb.insertAdjacentElement('afterend', b); else document.body.insertBefore(b, document.body.firstChild);
+      var zs = el('outilsServeur'), sb = el('statusBar'), ot = el('outilsTabServeur');   // [BANDEAU DANS OUTILS · 06/12/2026] Outils Avancés › 🖥 Serveur
+      if (zs) { zs.appendChild(b); if (ot) ot.style.display = ''; }
+      else if (sb && sb.parentNode) sb.insertAdjacentElement('afterend', b); else document.body.insertBefore(b, document.body.firstChild);
       var bt = el('auraCerveauMiroir'); if (bt) bt.onclick = function () { afficherServeur(); };
       var bs = el('auraCerveauSynchro'); if (bs) bs.onclick = function () { basculerSynchro(); };   // [GO TÉLÉCOMMANDE · 06/12/2026]
       peindre();
     } catch (e) {}
   }
-  function retirerBandeau() { try { var b = el('auraCerveauBandeau'); if (b && b.parentNode) b.parentNode.removeChild(b); } catch (e) {} }
+  function retirerBandeau() { try { var b = el('auraCerveauBandeau'); if (b && b.parentNode) b.parentNode.removeChild(b); var ot = el('outilsTabServeur'); if (ot) ot.style.display = 'none'; } catch (e) {} }
   function f2(v) { return (typeof v === 'number' && isFinite(v)) ? v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
   function peindre() {
     try {

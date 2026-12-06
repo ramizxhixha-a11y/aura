@@ -44,13 +44,13 @@ const res = []; const R = (nom, ok, det) => { res.push({ nom, ok: !!ok, det }); 
     const bd = document.getElementById('auraCerveauBandeau'), t = id => { const e = document.getElementById(id); return e ? e.textContent.trim() : null; };
     const larg = btn.map(e => [e.id || e.className, Math.round(r(e).left), Math.round(r(e).width)]);
     return { larg, vw, ecran: !!(window._auraCerveau && window._auraCerveau.ecran()), hors, chev, hautEntete: sb ? Math.round(r(sb).height) : null,
-      bandeau: bd ? { h: Math.round(r(bd).height), texte: bd.textContent.replace(/\s+/g, ' ').slice(0, 400) } : null,
+      bandeau: bd ? { h: document.getElementById('outilsPanel') && document.getElementById('outilsPanel').contains(bd) ? 0 : Math.round(r(bd).height), texte: bd.textContent.replace(/\s+/g, ' ').slice(0, 400) } : null,   // [BANDEAU DANS OUTILS] dans le panneau Outils : 0 px sur l'accueil
       cap: { engage: t('capStaked'), libre: t('capFree'), max: t('capMax') }, trading: S.tradingAccount, caisse: S.cashAccount, page: S.currentPage };
   });
   R('page en ÉCRAN du serveur (cerveau.json local)', m.ecran, { vw: m.vw });
   R('en-tête : aucun bouton hors de l\'écran', m.hors.length === 0, m.hors);
   R('en-tête : aucun bouton n\'en chevauche un autre', m.chev.length === 0, m.chev);
-  R('bandeau du serveur : ≤ 22 % de la hauteur de l\'écran (915 px)', m.bandeau && m.bandeau.h <= 0.22 * 915, m.bandeau && m.bandeau.h);
+  R('bandeau du serveur : rangé dans Outils Avancés › 🖥 Serveur, 0 px sur l\'accueil (Rams 06/12 21:39 ; avant : ≤ 22 % de l\'écran)', m.bandeau && m.bandeau.h === 0, m.bandeau && m.bandeau.h);
   R('bandeau : ne dit plus « tout autre geste d\'argent est refusé »', m.bandeau && !/tout autre geste d.argent est refus/.test(m.bandeau.texte), m.bandeau && m.bandeau.texte);
   const num = s => Number(String(s || '').replace(/[^\d,.-]/g, '').replace(/\s/g, '').replace(/\.(?=\d{3})/g, '').replace(',', '.'));
   R('Capital engagé : LIBRE = caisse + trading de la copie (pas $0)', m.trading + m.caisse > 1 ? Math.abs(num(m.cap.libre) - (m.trading + m.caisse)) < 1 : true, { cap: m.cap, trading: m.trading, caisse: m.caisse });
