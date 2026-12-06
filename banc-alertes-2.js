@@ -304,6 +304,29 @@ const tr = (o) => Object.assign({ type: 'position', side: 'buy', pnl: 1, stakeUs
     assert.deepStrictEqual(run(false), [1019.96, 919.96, 819.96], 'EUR (10 € à 0,5 = 20 $ bruts)');
     assert.deepStrictEqual(run(true), [1019.96, 919.96, 819.96], 'USD (20 $ bruts)');
   });
+  // [GO TÉLÉCOMMANDE · 06/12/2026] l'injection part de la tablette ÉCRAN en ordre signé (19b « injecter ») : le serveur rejoue le VRAI confirmFiatInject
+  await T('U2 · par ordre (serveur) : VRAI confirmFiatInject(devise, montant, ordre) sans fenêtre → mêmes bases que U1, rend { ok } ; écran → part à 19b, la copie ne bouge pas ; témoin : hors écran, fait sur place', () => {
+    const run = (usd, ecran) => {
+      const a = app(); a.S.cashAccount = 100; a.S.fiatRates = { EUR: 0.5 }; a.S.fiatConvFeePct = 0; a.S.ownFundsLog = [];
+      a.S.pnlPeriod = { todayStartPortfolio: 1000, weekStartPortfolio: 900, monthStartPortfolio: 800, history: [] };
+      const envois = [];
+      Object.assign(a.ctx, { _computePortfolio: () => 1, computePortfolioTotal() {}, syncLeverageReserve() {}, nowStr: () => 't', rndHash: () => 'h', renderHomePrices() {}, renderHome() {}, closeFiatInjectModal() {} });
+      a.ctx.document.els = { fiatInjSelect: { value: usd ? 'USD' : 'EUR' }, fiatInjAmount: { value: usd ? '20' : '10' } };
+      if (ecran !== undefined) a.ctx._auraOrdres = { ecran: () => ecran, injecter: (d, m) => { envois.push([d, m]); return true; } };
+      const s02v = rd(F.s02);   // 02 TEL QU'IL EST (C.s02 retire les retouches des missions, dont celle-ci)
+      vm.runInContext(fnSi(s02v, '_injShiftPeriods') + fnSrc(s02v, 'previewFiatToUSDT') + '\n' + fnSrc(s02v, 'injectFundsFromFiat') + '\n' + fnSrc(s02v, 'confirmFiatInject'), a.ctx);
+      const r = ecran === undefined ? vm.runInContext(usd ? "confirmFiatInject('USD', 20, {})" : "confirmFiatInject('EUR', 10, {})", a.ctx) : a.ctx.confirmFiatInject();
+      return { ok: !!(r && r.ok === true), envois: JSON.parse(J(envois)), caisse: Math.round(a.S.cashAccount * 100) / 100, bases: [a.S.pnlPeriod.todayStartPortfolio, a.S.pnlPeriod.weekStartPortfolio, a.S.pnlPeriod.monthStartPortfolio].map(v => Math.round(v * 100) / 100) };
+    };
+    for (const usd of [false, true]) {
+      const o = run(usd);
+      assert.deepStrictEqual(o.bases, [1019.96, 919.96, 819.96], (usd ? 'USD' : 'EUR') + ' par ordre : comme U1'); assert.strictEqual(o.caisse, 119.96); assert.strictEqual(o.ok, true, 'rend { ok: true }');
+      const e = run(usd, true);
+      assert.deepStrictEqual(e.envois, [[usd ? 'USD' : 'EUR', usd ? 20 : 10]], 'écran : le geste part à 19b'); assert.strictEqual(e.caisse, 100, 'la copie ne bouge pas'); assert.deepStrictEqual(e.bases, [1000, 900, 800]);
+      const h = run(usd, false);
+      assert.deepStrictEqual(h.envois, []); assert.strictEqual(h.caisse, 119.96, 'témoin : hors écran, fait sur place');
+    }
+  });
 
   console.log('▶ V. Portefeuille Total — n° 77');
   await T('V1 · 02 computePortfolioTotal RÉEL : la « réserve frais » (cumul des frais déjà payés) n\'est plus comptée — AA du 27/10 : 1 006,47 $ en trop ; la tuile la dit « hors total »', () => {

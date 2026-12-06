@@ -6078,20 +6078,28 @@ function refreshFiatInjectPreview(){
     <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Frais (${(p.feePct*100).toFixed(2)}%)</span><span style="color:var(--down);">−${p.fee.toFixed(4)} USDT</span></div>
     <div style="display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid rgba(255,255,255,.1);font-weight:700;"><span>Net injecté</span><span style="color:var(--up);">+${p.netUSDT.toFixed(4)} USDT</span></div>`;
 }
-function confirmFiatInject(){
-  const sel = document.getElementById('fiatInjSelect');
-  const amtEl = document.getElementById('fiatInjAmount');
-  if(!sel || !amtEl) return;
-  const fiatType = sel.value;
-  const fiatAmount = parseFloat(amtEl.value) || 0;
-  if(fiatAmount <= 0) { showToast('⚠ Montant invalide', 2800, 'critical'); return; }
+function confirmFiatInject(_devise, _montant, _ordre){
+  // [GO TÉLÉCOMMANDE · 06/12/2026] _ordre (objet) : le SERVEUR exécute l'ordre signé de la tablette (19b « injecter ») — devise et montant
+  // viennent de l'ordre ; sur la tablette ÉCRAN (19-cerveau), le geste part au serveur (19b injecter). Rend { ok } (avant : rien).
+  const _parOrdre = !!(_ordre && typeof _ordre === 'object');
+  let fiatType, fiatAmount;
+  if(_parOrdre) { fiatType = String(_devise); fiatAmount = Number(_montant) || 0; }
+  else {
+    const sel = document.getElementById('fiatInjSelect');
+    const amtEl = document.getElementById('fiatInjAmount');
+    if(!sel || !amtEl) return;
+    fiatType = sel.value;
+    fiatAmount = parseFloat(amtEl.value) || 0;
+  }
+  if(fiatAmount <= 0) { showToast('⚠ Montant invalide', 2800, 'critical'); return { ok:false, reason:'montant' }; }
+  if(!_parOrdre) { try { const _o = window._auraOrdres; if(_o && _o.ecran() && _o.injecter(fiatType, fiatAmount)) return { ok:false, reason:'ordre' }; } catch(e) {} }
   let result;
   if(fiatType === 'USD') {
     // USD direct (rate=1) — pas dans S.fiatRates, on injecte manuellement via preview
     const feePct = Math.max(0, Math.min(0.05, S.fiatConvFeePct || 0.002));
     const fee = fiatAmount * feePct;
     const netUSDT = fiatAmount - fee;
-    if(netUSDT <= 0) { showToast('⚠ Montant net nul', 2800, 'critical'); return; }
+    if(netUSDT <= 0) { showToast('⚠ Montant net nul', 2800, 'critical'); return { ok:false, reason:'net_zero' }; }
     S.cashAccount = (S.cashAccount||0) + netUSDT;
     S.portfolio = _computePortfolio();   // [23/08] canonique : engagé inclus
     S.ownFundsInjected = (S.ownFundsInjected||0) + netUSDT;
@@ -6113,6 +6121,7 @@ function confirmFiatInject(){
     try { if(typeof renderHomePrices === 'function') renderHomePrices(); } catch(e){}
     try { if(typeof renderHome === 'function') renderHome(); } catch(e){}
   }
+  return result;
 }
 function fmtPct(n){ return (n>=0?'+':'')+n.toFixed(2)+'%'; }
 function nowStr(){ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':'+String(d.getSeconds()).padStart(2,'0'); }
@@ -7480,12 +7489,20 @@ function setTransferPct(pct) {
   document.getElementById('transferInput').value = val;
 }
 
-function confirmTransfer() {
-  const amount = parseFloat(document.getElementById('transferInput').value) || 0;
+function confirmTransfer(_sens, _montant, _ordre) {
+  // [GO TÉLÉCOMMANDE · 06/12/2026] _ordre (objet) : le SERVEUR exécute l'ordre signé de la tablette (19b « transferer ») — sens et montant
+  // viennent de l'ordre, la confirmation a eu lieu sur la tablette, et le levier qu'elle a vu (_ordre.lev, _ordre.db) est revérifié ici (règle 9).
+  // Sur la tablette ÉCRAN (19-cerveau), les mêmes contrôles tournent sur la copie affichée, puis le geste part au serveur (19b transferer).
+  const _parOrdre = !!(_ordre && typeof _ordre === 'object');
+  const _dir = _parOrdre ? _sens : transferDir;
+  if(_parOrdre && _dir !== 'cash2trade' && _dir !== 'trade2cash') return;
+  const amount = _parOrdre ? (Number(_montant) || 0) : (parseFloat(document.getElementById('transferInput').value) || 0);
   if(amount <= 0) { showToast('⚠ Montant invalide', 2800, 'critical'); return; }
+  let _ecr = null; if(!_parOrdre) { try { const _o = window._auraOrdres; if(_o && _o.ecran()) _ecr = _o; } catch(e) {} }
 
-  if(transferDir === 'cash2trade') {
+  if(_dir === 'cash2trade') {
     if(amount > S.cashAccount) { showToast('⚠ Fonds insuffisants en caisse', 2800, 'critical'); return; }
+    if(_ecr) { _ecr.transferer(_dir, amount, null, ''); return; }
     S.cashAccount    -= amount;
     S.tradingAccount += amount;
     if(S.cashAccount < 0.01) S.cashAccount = 0;   // MAX : pas de residu de centimes en caisse
@@ -7509,9 +7526,16 @@ function confirmTransfer() {
         showToast('⚠ Transfert non fait : après le remboursement du levier (' + fmt$2(_rend) + ')' + (_int > 0 ? ' et de ses intérêts (' + fmt$2(_int) + ')' : '') + ', il resterait ' + fmt$2(_dispo) + ' au trading', 4000, 'critical');
         return;
       }
-      if ((Number(S.leverage) || 0) > 0 || _free > 0) {
-        const _q = 'Transférer ' + fmt$2(amount) + ' vers la caisse :\n— rend d\'abord au prêteur ' + fmt$2(_rend) + ' pris au trading (dette du levier)' + (_int > 0 ? '\n— règle ' + fmt$2(_int) + ' d\'intérêts' : '')
-          + (_free > _rend + 0.005 ? '\n— il restera ' + fmt$2(_free - _rend) + ' dus' : '') + '\n— remet le levier à ×0 (il est à ×' + (Number(S.leverage) || 0) + ')\nContinuer ?';
+      // [GO TÉLÉCOMMANDE · 06/12/2026] par ordre : le levier du serveur doit être celui que la tablette a montré et fait confirmer, sinon rien
+      const _levVu = Number(S.leverage) || 0, _avecLev = _levVu > 0 || _free > 0;
+      if (_parOrdre && !(Number(_ordre.lev) === _levVu && Math.abs((Number(_ordre.db) || 0) - _db) < 0.01 && Math.abs((Number(_ordre.rend) || 0) - _rend) < 0.01)) {   // rend : la somme rendue au prêteur que la boîte a dite (relecture d3)
+        showToast('⚠ Transfert non fait : le levier du serveur a changé depuis ta confirmation (index ×' + _levVu + ', dette ' + fmt$2(_db) + ') · rafraîchis l\'écran et refais le geste', 6000, 'critical');
+        return;
+      }
+      const _q = !_avecLev ? '' : 'Transférer ' + fmt$2(amount) + ' vers la caisse :\n— rend d\'abord au prêteur ' + fmt$2(_rend) + ' pris au trading (dette du levier)' + (_int > 0 ? '\n— règle ' + fmt$2(_int) + ' d\'intérêts' : '')
+          + (_free > _rend + 0.005 ? '\n— il restera ' + fmt$2(_free - _rend) + ' dus' : '') + '\n— remet le levier à ×0 (il est à ×' + _levVu + ')\nContinuer ?';
+      if (_ecr) { _ecr.transferer(_dir, amount, { lev: _levVu, db: _db, rend: _rend }, _q); return; }
+      if (_avecLev && !_parOrdre) {
         let _ok = false; try { _ok = (typeof confirm === 'function') ? confirm(_q) : false; } catch(e) { _ok = false; }
         if (!_ok) { showToast('Transfert annulé · rien n\'a changé', 2500, 'warn'); return; }
       }
@@ -7528,7 +7552,9 @@ function confirmTransfer() {
     try { _levRestoreInfo = restoreLeverageAtCashout(); } catch(e) {}
     // Revérification après prélèvement intérêts
     // [GO LEVIER · 18/10/2026] et après le remboursement du levier libre, pris au trading (02 restoreLeverageAtCashout) : il est fait, le transfert non
-    if(amount > S.tradingAccount) {
+    // [GO TÉLÉCOMMANDE · 06/12/2026] relecture D1 : même tolérance que le contrôle d'avant (_dispo + 1e-9) — sans elle, 7,78 $ tapés au centime contre un
+    // solde de 7,779999… passaient le 1er contrôle puis échouaient ICI, APRÈS le remboursement du levier (dette rendue, index ×0, transfert non fait)
+    if(amount > S.tradingAccount + 1e-9) {
       showToast('⚠ Solde insuffisant après remboursement du levier et de ses intérêts (' + fmt$(S.tradingAccount) + ' dispo) · transfert non fait', 2800, 'critical');
       try{renderAll();}catch(e){}
       try{saveState();}catch(e){}
@@ -7563,7 +7589,7 @@ function confirmTransfer() {
   try{renderAll();}catch(e){}
   try{saveState();}catch(e){} // v105
   closeTransfer();
-  S.chainLog.push({ icon:'💸', desc:`Transfert manuel ${transferDir} ${fmt$(amount)} · approuvé utilisateur`, hash:rndHash(), time:nowStr() });
+  S.chainLog.push({ icon:'💸', desc:`Transfert manuel ${_dir} ${fmt$(amount)} · approuvé utilisateur` + (_parOrdre ? ' (ordre signé de la tablette)' : ''), hash:rndHash(), time:nowStr() });
 }
 
 
