@@ -29,7 +29,7 @@
   var RE_URL = /^https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/;
   var RE_JETON = /\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, RE_TG = /\bbot\d{5,}:[A-Za-z0-9_-]+/g;   // = 17b propre
   var DIR_SRV = 0x53, DIR_ECR = 0x45;
-  var POIGNEE_MS = 15000, ORDRE_MS = 20000, SNAP_ATTENTE_MS = 60000, LIEN_LU_MS = 20000, VERIF_MS = 5000, MUET_MS = 15000, DELAI_MIN = 3000, DELAI_MAX = 60000;
+  var POIGNEE_MS = 15000, ORDRE_MS = 30000, SNAP_ATTENTE_MS = 60000, LIEN_LU_MS = 20000, VERIF_MS = 5000, MUET_MS = 15000, DELAI_MIN = 3000, DELAI_MAX = 60000;
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
 
   function now() { return Date.now(); }
@@ -41,6 +41,10 @@
   function pubOk(j) { return (j && typeof j === 'object' && j.kty === 'EC' && j.crv === 'P-256' && RE_B64U.test(String(j.x)) && RE_B64U.test(String(j.y))) ? { kty: 'EC', crv: 'P-256', x: String(j.x), y: String(j.y) } : null; }
   function accesseur(k) { try { return Array.isArray(window._WALLET_ACCESSOR_FIELDS) && window._WALLET_ACCESSOR_FIELDS.indexOf(k) >= 0; } catch (e) { return true; } }
   function permise(k) { return CLES_S.indexOf(k) >= 0 && !accesseur(k); }
+  // [relecture adverse 06/12] jamais un nom qui touche aux prototypes (pollution de la page de l'écran, qui tient la clé d'ordres) ; on ne marche que sur ses propres clés
+  var INTERDITS = ['__proto__', 'constructor', 'prototype'];
+  function nomOk(k) { return INTERDITS.indexOf(String(k)) < 0; }
+  function propre_(o, k) { return o !== null && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, k); }
 
   // ══════════ CÔTÉ SERVEUR : vue() et snap(), appelées par le lanceur (lecture seule) ══════════
   // le filet de 17b (propre) : les secrets de S (17) et toute forme de jeton GitHub / Telegram — le PAT du pont en a la forme (masqué par RE_JETON) ;
@@ -88,11 +92,19 @@
     if (r.st !== 200 || !r.j || typeof r.j.content !== 'string') throw new Error('lien.json : GitHub ' + r.st);
     var j = JSON.parse(P.texteB64(r.j.content)), cle = pubOk(j && j.cle);
     if (!j || j.lien !== 1 || j.proto !== PROTO || !cle) throw new Error('lien.json hors forme');
+    // [relecture adverse 06/12, constat 8] clé du serveur ÉPINGLÉE dans serveur/cerveau.json (dépôt du code, même origine) : seule celle-là est acceptée
+    var ep = await epingleeServeur();
+    if (ep && (ep.x !== cle.x || ep.y !== cle.y)) throw new Error('clé du serveur dans lien.json ≠ clé épinglée (serveur/cerveau.json) : lien REFUSÉ');
+    st.cleEpinglee = !!ep;
     if (j.url !== null && !RE_URL.test(String(j.url))) throw new Error('lien.json : adresse hors forme (trycloudflare.com seulement)');
-    info = { url: j.url, cle: cle, t: Number(j.t) || 0, v: txt(j.v, 12) };
+    if (j.url !== null && !/^\/lien\/[A-Za-z0-9_-]{24}$/.test(String(j.chemin))) throw new Error('lien.json : chemin hors forme');
+    info = { url: j.url, chemin: j.url === null ? null : String(j.chemin), cle: cle, t: Number(j.t) || 0, v: txt(j.v, 12) };
     return info;
   }
 
+  function epingleeServeur() {   // { x, y } de « lien_cle » dans serveur/cerveau.json, ou null (pas encore épinglée) ; illisible → rejet (pas de lien cette fois)
+    return fetch('serveur/cerveau.json?l=' + now(), { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error('cerveau.json : HTTP ' + r.status); return r.json(); }).then(function (j) { return pubOk(j && j.lien_cle); });
+  }
   // trame : vecteur (12 : sens, 0, 0, 0, compteur 64 bits) + AES-256-GCM (étiquette comprise) ; clair = drapeau (0 JSON, 1 JSON deflate-raw) + octets
   function vecteur(dir, n) { var v = new Uint8Array(12); v[0] = dir; var x = n; for (var i = 11; i >= 4; i--) { v[i] = x % 256; x = Math.floor(x / 256); } return v; }
   async function sceller(objet) {
@@ -112,7 +124,11 @@
     if (!corps) throw new Error('trame : drapeau inconnu');
     return JSON.parse(new TextDecoder().decode(corps));
   }
-  async function envoyer(objet) { if (!vivant()) return false; var t = await sceller(objet); if (!vivant()) return false; ws.send(t); return true; }
+  var fileEnvoi = Promise.resolve();   // [relecture N4] chiffrer et envoyer DANS L'ORDRE des compteurs
+  function envoyer(objet) {
+    var p = fileEnvoi.then(async function () { if (!vivant()) return false; var w = ws, t = await sceller(objet); if (!vivant() || ws !== w) return false; w.send(t); return true; });
+    fileEnvoi = p.catch(function () { return false; }); return p;
+  }
 
   function couper(pourquoi) {
     var w = ws; ws = null; K = null; cIn = 0; cOut = 0; veutVue = false;
@@ -131,7 +147,7 @@
     if (!L.url) { st.etat = 'pas de lien (serveur)'; st.url = null; prochain = now() + 60000; peindre(); return; }
     if (ws) return;
     st.url = L.url; st.etat = 'connexion'; peindre();
-    var w; try { w = new WebSocket(L.url.replace(/^https:/, 'wss:') + '/lien'); } catch (e) { info = null; return couper('WebSocket : ' + (e && e.message)); }
+    var w; try { w = new WebSocket(L.url.replace(/^https:/, 'wss:') + L.chemin); } catch (e) { info = null; return couper('WebSocket : ' + (e && e.message)); }
     ws = w; w.binaryType = 'arraybuffer';
     var aTemps = setTimeout(function () { if (ws === w && !K) { info = null; couper('pas de poignée de main en ' + POIGNEE_MS / 1000 + ' s'); } }, POIGNEE_MS);
     refuse = false;
@@ -141,7 +157,8 @@
   }
   async function recevoir(w, L, data) {
     if (ws !== w) return;
-    if (typeof data === 'string') {   // en clair : seulement le défi et un refus
+    if (typeof data === 'string') {   // en clair : seulement le défi et un refus — jamais après la poignée de main (relecture N3)
+      if (K && st.etat === 'vivant') throw new Error('trame en clair après la poignée de main');   // avant le « ok » chiffré : seul un refus est encore permis
       var m = JSON.parse(data);
       if (m && m.t === 'refus') { st.err = 'refusé par le serveur : ' + txt(m.err, 140); refuse = true; return; }
       if (!m || m.t !== 'defi' || m.proto !== PROTO || !RE_B64U.test(String(m.n)) || K) throw new Error('défi hors forme');
@@ -180,14 +197,14 @@
   function poserSur(o, k, v) {   // pose en gardant l'objet de la copie (un journal peut porter un relais : 09b2 eventLog)
     var a = o[k];
     if (Array.isArray(a) && Array.isArray(v)) { a.length = 0; for (var i = 0; i < v.length; i++) a.push(v[i]); return; }
-    if (a && v && typeof a === 'object' && typeof v === 'object' && !Array.isArray(a) && !Array.isArray(v)) { Object.keys(a).forEach(function (x) { if (!(x in v)) delete a[x]; }); Object.keys(v).forEach(function (x) { a[x] = v[x]; }); return; }
+    if (a && v && typeof a === 'object' && typeof v === 'object' && !Array.isArray(a) && !Array.isArray(v)) { Object.keys(a).forEach(function (x) { if (!propre_(v, x)) delete a[x]; }); Object.keys(v).forEach(function (x) { if (nomOk(x)) a[x] = v[x]; }); return; }
     o[k] = v;
   }
   function champsAgent(a, v) { if (!a || !v || typeof v !== 'object') return; CHAMPS_AG.forEach(function (k) { if (k in v) a[k] = v[k]; }); }
   function poserBase(d) {
     if (!d || d.v !== 1 || !d.ws || typeof d.ws !== 'object') throw new Error('vue hors forme');
     if (!S.walletStore || typeof S.walletStore !== 'object') S.walletStore = {};
-    MODES.forEach(function (m) { var w = d.ws[m]; if (!w || typeof w !== 'object') return; if (!S.walletStore[m] || typeof S.walletStore[m] !== 'object') S.walletStore[m] = {}; Object.keys(w).forEach(function (k) { S.walletStore[m][k] = w[k]; }); });
+    MODES.forEach(function (m) { var w = d.ws[m]; if (!w || typeof w !== 'object') return; if (!S.walletStore[m] || typeof S.walletStore[m] !== 'object') S.walletStore[m] = {}; Object.keys(w).forEach(function (k) { if (nomOk(k)) S.walletStore[m][k] = w[k]; }); });
     try { if (typeof window._ensureWalletStore === 'function') window._ensureWalletStore(); } catch (e) {}
     Object.keys(d.s || {}).forEach(function (k) { if (permise(k)) poserSur(S, k, d.s[k]); });
     var A = agents(); Object.keys(d.ag || {}).forEach(function (id) { champsAgent(A[id], d.ag[id]); });
@@ -196,6 +213,7 @@
   // une opération (serveur/lien.js diff) → sa cible dans la copie ; faux = la copie n'est plus celle que le serveur croit : vue entière redemandée
   function appliquerOp(op, A) {
     var p = op && op.p; if (!Array.isArray(p) || !p.length) return false;
+    if (!p.every(nomOk)) return true;   // ignorée, jamais appliquée
     var r = p[0], o, reste;
     if (r === 'ws') { if (p.length < 2 || MODES.indexOf(p[1]) < 0) return false; if (p.length === 2) { if (!('v' in op) || !op.v || typeof op.v !== 'object') return false; S.walletStore[p[1]] = op.v; return true; } o = S.walletStore[p[1]]; reste = p.slice(2); }
     else if (r === 's') { if (p.length < 2) return false; if (!permise(p[1])) return true; if (p.length === 2) { if (op.x) { delete S[p[1]]; return true; } if ('v' in op) { poserSur(S, p[1], op.v); return true; } } o = S; reste = p.slice(1); }
@@ -203,11 +221,12 @@
     else if (r === 'cycle') { if (typeof op.v === 'number' && isFinite(op.v)) S.cycle = op.v; return true; }
     else return true;   // t, v, auto, play : lus après la trame (suivre)
     if (!o || typeof o !== 'object' || !reste.length) return false;
-    for (var i = 0; i < reste.length - 1; i++) { if (o === null || typeof o !== 'object' || !(reste[i] in o)) return false; o = o[reste[i]]; }
+    for (var i = 0; i < reste.length - 1; i++) { if (!propre_(o, reste[i])) return false; o = o[reste[i]]; }
     var k = reste[reste.length - 1]; if (o === null || typeof o !== 'object') return false;
     if (op.x) { delete o[k]; return true; }
     if ('v' in op) { o[k] = op.v; return true; }
     var L = o[k]; if (!Array.isArray(L) || L.length !== op.o) return false;
+    if (op.k) return true;   // longueur vérifiée : les opérations par indice qui suivent tombent juste
     if (Array.isArray(op.ap)) { L.splice(0, op.sh | 0); for (var j = 0; j < op.ap.length; j++) L.push(op.ap[j]); return true; }
     if (Array.isArray(op.un)) { L.unshift.apply(L, op.un); L.length = op.n; return true; }
     return false;

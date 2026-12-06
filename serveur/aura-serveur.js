@@ -96,8 +96,16 @@ function relaisOrdres(dep) {
   const reponses = new Map();    // [GO SYNCHRONISATION · 06/12/2026] id → texte de la réponse : un ordre arrivé par le lien PUIS par aura-pont (lien coupé en route) reçoit la même réponse, sans 2e passage
   const refus = (id, err) => JSON.stringify({ id, cmd: null, ok: false, err, t: dep.now(), relais: V });
   // traiter(id, brut, age) → texte de la réponse, ou null (page pas prête : revenir) — le chemin commun d'aura-pont et du lien direct
-  async function traiter(id, brut, age) {
-    if (reponses.has(id)) return reponses.get(id);
+  // [relecture adverse 06/12, constat 4] un même id arrivé par les deux chemins PENDANT que la page travaille reçoit la MÊME promesse (une seule lecture par la page)
+  const enCours = new Map();
+  function traiter(id, brut, age) {
+    if (reponses.has(id)) return Promise.resolve(reponses.get(id));
+    if (enCours.has(id)) return enCours.get(id);
+    const p = traiterUneFois(id, brut, age);
+    enCours.set(id, p); p.then(() => enCours.delete(id), () => enCours.delete(id));
+    return p;
+  }
+  async function traiterUneFois(id, brut, age) {
     if (dep.faits.has(id)) return refus(id, 'ordre déjà reçu par le serveur (sa réponse est perdue : relance du lanceur) — relis l\'état avant de refaire le geste');
     let texte;
     if (!(typeof brut === 'string' && brut.length <= ORDRE_MAX)) texte = refus(id, 'ordre trop long : refusé par le serveur');
@@ -140,8 +148,7 @@ function relaisOrdres(dep) {
       for (const e of (Array.isArray(L) ? L : [])) {
         const m = e && e.type === 'file' && RE_ORDRE.exec(String(e.name)); if (!m) continue;
         const id = m[1], age = t - dateOrdre(id);
-        if (dep.faits.has(id) && !enAttente.has(id) && !reponses.has(id)) { await retirer('ordres/' + e.name, e.sha); continue; }   // déjà relayé (réponse perdue : relance) : seulement retiré
-        let texte = enAttente.get(id);
+        let texte = enAttente.get(id);   // [relecture adverse 06/12, constat 5] déjà relayé, réponse perdue (relance du lanceur) : traiter écrit le refus EXPLICITE (« relis l'état ») au lieu de se taire ; une réponse déjà écrite n'est jamais remplacée (422)
         if (texte === undefined) {
           if (reponses.has(id)) texte = reponses.get(id);   // [GO SYNCHRONISATION] déjà servi par le lien : la même réponse, sans la page
           else if (!(Number(e.size) <= ORDRE_MAX) || !(age <= ORDRE_VIE_MS)) texte = await traiter(id, Number(e.size) <= ORDRE_MAX ? '' : 'x'.repeat(ORDRE_MAX + 1), age);   // trop gros ou trop vieux : refusé sans passer par la page
@@ -353,7 +360,8 @@ async function principal() {
   if (lienVoulu()) {   // [GO SYNCHRONISATION · 06/12/2026] le lien direct (serveur/lien.js) ; « lien » ≠ « oui » dans serveur/cerveau.json = pas de lien (repli GitHub seul)
     try {
       const { creerLien } = require('./lien.js');
-      const lirePage = (fn, ms, quoi) => page ? borne(page.evaluate(fn), ms, quoi).catch(() => null) : Promise.resolve(null);
+      const enVol = {};   // [relecture N8] une lecture de la page encore en cours (page gelée) : on n'en empile pas une autre
+      const lirePage = (fn, ms, quoi) => { if (!page || enVol[quoi]) return Promise.resolve(null); enVol[quoi] = true; const p = page.evaluate(fn); p.then(() => { enVol[quoi] = false; }, () => { enVol[quoi] = false; }); return borne(p, ms, quoi).catch(() => null); };
       lien = creerLien({ CODE, ETAT, PORT_LIEN, ESSAI, pont, signaler, journal, now: () => Date.now(),
         ordre: (id, texte) => relever.traiter(id, texte, Date.now() - dateOrdre(id)),
         vue: () => lirePage(() => (window._auraLien && typeof window._auraLien.vue === 'function') ? window._auraLien.vue() : null, 15000, 'vue'),
@@ -371,7 +379,7 @@ async function principal() {
         majAt = Date.now();
         let quoi = await majCode();
         if (quoi === 'app' && (!!lien) !== lienVoulu()) quoi = 'lanceur';   // [GO SYNCHRONISATION · 06/12/2026] « lien » changé dans cerveau.json : le lanceur redémarre pour l'ouvrir ou le fermer
-        if (quoi === 'lanceur') { await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }
+        if (quoi === 'lanceur') { if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
         if (quoi === 'app') { await recharger('nouvelle version de l\'app'); await signaler('info', 'nouvelle version de l\'app chargée'); }
       }
       if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }

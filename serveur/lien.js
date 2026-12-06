@@ -12,7 +12,9 @@
 //     « bonjour » = { défi, sa clé ECDH éphémère, date } SIGNÉ avec SA clé d'ordres (ECDSA P-256, 19b, privée non extractible), clé ÉPINGLÉE dans
 //     serveur/cerveau.json du DÉPÔT DU CODE (relu à chaque poignée de main). Clé de session = HKDF-SHA256(ECDH(clé statique du serveur, clé éphémère
 //     de l'écran), sel = défi, « aura8-lien-1 ») → AES-256-GCM, un compteur par sens (rejouer, réordonner ou couper une trame = lien fermé).
-//     Seul le vrai serveur (sa clé privée ne quitte pas sa mémoire) peut dériver la clé ; seul un écran appairé peut signer le bonjour.
+//     Seul le détenteur de la clé du serveur (ETAT/lien-cle.json, 0600) peut dériver la clé de session ; seul un écran appairé peut signer le bonjour.
+//     La clé publique du serveur vient d'aura-pont (lien.json) TANT QU'elle n'est pas épinglée dans serveur/cerveau.json (« lien_cle ») ; épinglée, l'écran
+//     refuse toute autre clé (un voleur du PAT d'aura-pont ne peut plus se faire passer pour le serveur — relecture adverse du 06/12, constat 8).
 //   • CE QUI PASSE : ordres signés (MÊME texte, MÊME vérification par la page que par GitHub : 19b recevoir — le lien n'ajoute aucun droit), état
 //     complet (snapshot gzip, pour la synchro complète, sans GitHub), et la VUE : walletStore des 3 modes + quelques clés de S, envoyée une fois
 //     entière puis en DIFFÉRENCES chaque seconde → l'écran est vivant sans rechargement.
@@ -25,10 +27,10 @@ const PROTO = 'aura8-lien-1';
 // cloudflared épinglé : version, adresse, SHA-256 (fichier téléchargé et haché dans la session de Claude le 06/12/2026 ; = l'empreinte publiée par GitHub)
 const CF = { v: '2026.10.7', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872',
   url: 'https://github.com/cloudflare/cloudflared/releases/download/2026.10.7/cloudflared-linux-amd64' };
-const RE_TUNNEL = /https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com/;
+const RE_TUNNEL = /https:\/\/(?!api\.)([a-z0-9]+-){2,}[a-z0-9]+\.trycloudflare\.com/;   // [relecture N6] l'adresse du tunnel (mots-reliés-par-tirets), jamais api.trycloudflare.com d'un message d'erreur
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/;
-const MAX_ECRANS = 4, ENTREE_MAX = 16384, BONJOUR_MAX = 1500, ORDRE_MAX = 4096, AUTH_MS = 20000, DERIVE_MS = 120000;
-const VUE_MS = 1000, BASE_MS = 300000, TEMOIN_MS = 5000, SNAP_MS = 20000, PING_MS = 25000, TAMPON_MAX = 2000000, ZIP_DES = 2048, CONNEXIONS_MIN = 30;
+const MAX_ECRANS = 4, MAX_ATTENTE = 16, ATTENTE_IP = 2, ESSAIS_IP_MIN = 20, ENTREE_MAX = 16384, BONJOUR_MAX = 1500, ORDRE_MAX = 4096, AUTH_MS = 8000, DERIVE_MS = 120000;   // [relecture adverse 06/12, constat 3] écrans branchés et connexions en attente du bonjour comptés À PART
+const VUE_MS = 1000, BASE_MS = 300000, TEMOIN_MS = 5000, SNAP_MS = 20000, PING_MS = 25000, TAMPON_MAX = 2000000, ZIP_DES = 2048, CONNEXIONS_MIN = 120;
 const DIR = { serveur: 0x53, ecran: 0x45 };   // 'S' : serveur → écran ; 'E' : écran → serveur (1er octet du vecteur d'initialisation)
 
 // ── outils ──
@@ -64,7 +66,7 @@ function ouvrir(K, dir, n, trame) {   // → objet, ou lève (sens, compteur, é
   if (b.readBigUInt64BE(4) !== BigInt(n)) throw new Error('trame : compteur ' + b.readBigUInt64BE(4) + ' ≠ ' + n + ' (rejouée, perdue ou réordonnée)');
   const d = crypto.createDecipheriv('aes-256-gcm', K, b.subarray(0, 12)); d.setAuthTag(b.subarray(b.length - 16));
   const c = Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]);
-  const corps = c[0] === 1 ? zlib.inflateRawSync(c.subarray(1), { maxOutputLength: 64 * 1048576 }) : (c[0] === 0 ? c.subarray(1) : null);
+  const corps = c[0] === 1 ? zlib.inflateRawSync(c.subarray(1), { maxOutputLength: 1048576 }) : (c[0] === 0 ? c.subarray(1) : null);   // [relecture N5] borne
   if (!corps) throw new Error('trame : drapeau inconnu');
   return JSON.parse(corps.toString('utf8'));
 }
@@ -87,8 +89,10 @@ function egal(a, b) {
   return true;
 }
 function memes(a, i, b, j, n) { for (let k = 0; k < n; k++) if (!egal(a[i + k], b[j + k])) return false; return true; }
+const INTERDITS = ['__proto__', 'constructor', 'prototype'];   // [relecture adverse 06/12] jamais émis (diff) ni appliqués (appliquer, 19c)
 function diff(a, b, p, ops, prof) {
   p = p || []; ops = ops || []; prof = prof || 0;
+  if (p.length && INTERDITS.includes(String(p[p.length - 1]))) return ops;
   if (a === b) return ops;
   if (prof === 2 && p[0] === 's' && Array.isArray(a) && Array.isArray(b)) { if (!egal(a, b)) ops.push({ p, v: b }); return ops; }   // [s, clé] : liste ENTIÈRE (la copie de l'écran y écrit aussi : chainLog de setBotMode…)
   if (plat(a) && plat(b) && prof < PROF_MAX) {
@@ -102,7 +106,7 @@ function diff(a, b, p, ops, prof) {
       const sous = []; let chg = 0;
       for (let i = 0; i < n; i++) if (!egal(a[i], b[i])) { chg++; diff(a[i], b[i], p.concat(i), sous, prof + 1); }
       if (!chg) return ops;
-      if (chg <= Math.max(2, n >> 3)) { ops.push(...sous); return ops; }
+      if (chg <= Math.max(2, n >> 3)) { ops.push({ p, o: n, k: 1 }, ...sous); return ops; }   // [relecture N9] k : la liste de l'écran doit avoir la longueur o (sinon vue entière)
     }
     for (let s = 0; s <= Math.min(n, DECALE_MAX); s++) {   // push + shift : b = a[s..] + ajout
       const garde = n - s; if (garde < 1 || garde > m || (s === 0 && garde === m)) continue;   // rien de gardé : ce n'est pas un décalage (liste posée entière plus bas)
@@ -123,12 +127,13 @@ function diff(a, b, p, ops, prof) {
 }
 // appliquer : la MÊME règle que 19c (côté écran) — ici pour les bancs (aller-retour vérifié sur des états réels)
 function appliquer(racine, op) {
-  const p = op.p; if (!Array.isArray(p) || !p.length) return false;
-  let o = racine; for (let i = 0; i < p.length - 1; i++) { if (o === null || typeof o !== 'object' || !(p[i] in o)) return false; o = o[p[i]]; }
+  const p = op.p; if (!Array.isArray(p) || !p.length || p.some(k => INTERDITS.includes(String(k)))) return false;
+  let o = racine; for (let i = 0; i < p.length - 1; i++) { if (o === null || typeof o !== 'object' || !Object.prototype.hasOwnProperty.call(o, p[i])) return false; o = o[p[i]]; }
   const k = p[p.length - 1]; if (o === null || typeof o !== 'object') return false;
   if (op.x) { delete o[k]; return true; }
   if ('v' in op) { o[k] = op.v; return true; }
   const L = o[k]; if (!Array.isArray(L) || L.length !== op.o) return false;
+  if (op.k) return true;
   if (Array.isArray(op.ap)) { L.splice(0, op.sh | 0); for (const e of op.ap) L.push(e); return true; }
   if (Array.isArray(op.un)) { L.unshift(...op.un); L.length = op.n; return true; }
   return false;
@@ -139,10 +144,23 @@ function appliquer(racine, op) {
 //         ordre(id, texte) → texte de la réponse | null (page pas prête), vue() → texte JSON | null, snap() → texte JSON de l'enveloppe | null }
 function creerLien(dep) {
   const now = dep.now || (() => Date.now());
-  const paire = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });   // clé STATIQUE du serveur, en mémoire seulement (neuve à chaque relance)
+  // clé STATIQUE du serveur (ECDH P-256) — [relecture adverse 06/12, constat 8] PERSISTANTE (ETAT/lien-cle.json, 0600, jamais envoyée) pour que sa partie publique
+  // puisse être ÉPINGLÉE dans serveur/cerveau.json (« lien_cle ») : l'écran n'accepte alors que CETTE clé, même si aura-pont était écrit par un voleur de PAT
+  const paire = (() => {
+    const f = path.join(dep.ETAT, 'lien-cle.json');
+    if (!dep.ESSAI) { try { const j = JSON.parse(fs.readFileSync(f, 'utf8')); const pr = crypto.createPrivateKey({ key: j, format: 'jwk' }); return { privateKey: pr, publicKey: crypto.createPublicKey(pr), neuve: false }; } catch (e) {} }
+    const kp = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+    if (!dep.ESSAI) { try { fs.mkdirSync(dep.ETAT, { recursive: true }); fs.writeFileSync(f + '.tmp', JSON.stringify(kp.privateKey.export({ format: 'jwk' })), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); } catch (e) { dep.journal('lien : clé non gardée —', e.message); } }
+    return { privateKey: kp.privateKey, publicKey: kp.publicKey, neuve: true };
+  })();
   const pubSrv = pubOk(paire.publicKey.export({ format: 'jwk' }));
   const st = { v: V, url: null, publie: null, publieAt: 0, tunnel: 'arrêté', err: null, relances: 0, ecrans: 0, ordres: 0, snaps: 0, refus: 0, vues: 0, octets: 0 };
-  const ecrans = new Set();
+  // [relecture adverse 06/12, constat 3] chemin SECRET, neuf à chaque relance, publié dans lien.json : seuls Cloudflare et les détenteurs du PAT d'aura-pont le
+  // connaissent (il voyage DANS le TLS ; le nom d'hôte, lui, se voit dans le DNS) — on ne peut plus remplir les places d'attente sans lui
+  const chemin = '/lien/' + b64u(crypto.randomBytes(18));
+  const ecrans = new Set();   // toutes les connexions ; branchées = c.K posée
+  const branches = () => { let n = 0; for (const c of ecrans) if (c.K) n++; return n; };
+  let refusMin = 0, refusMinAt = 0;   // journal des refus agrégé (une ligne par minute au plus)
   let wss = null, srv = null, proc = null, arret = false, attenteRelance = 15000, essais = [], vueOccupee = false, seq = 0;
 
   // ── le serveur local (127.0.0.1 seulement : seul le tunnel y mène) ──
@@ -154,18 +172,20 @@ function creerLien(dep) {
       r.writeHead(404); r.end();
     });
     srv.on('upgrade', (q, sock, tete) => {
-      const t = now(); essais = essais.filter(x => t - x < 60000);
-      if (q.url !== '/lien' || ecrans.size >= MAX_ECRANS || essais.length >= CONNEXIONS_MIN) { st.refus++; sock.destroy(); return; }
-      essais.push(t);
-      wss.handleUpgrade(q, sock, tete, ws => accueillir(ws));
+      // [relecture adverse 06/12, constat 3] l'adresse d'origine : par le tunnel, Cloudflare la donne (CF-Connecting-IP) ; seul le tunnel mène ici (127.0.0.1)
+      const t = now(), ip = String(q.headers['cf-connecting-ip'] || 'local').slice(0, 64); essais = essais.filter(x => t - x[0] < 60000);
+      const enAttente = [...ecrans].filter(c => !c.K), ipAttente = enAttente.filter(c => c.ip === ip).length, ipEssais = essais.filter(x => x[1] === ip).length;
+      if (q.url !== chemin || enAttente.length >= MAX_ATTENTE || ipAttente >= ATTENTE_IP || ipEssais >= ESSAIS_IP_MIN || branches() >= MAX_ECRANS || essais.length >= CONNEXIONS_MIN) { st.refus++; sock.destroy(); return; }
+      essais.push([t, ip]);
+      wss.handleUpgrade(q, sock, tete, ws => accueillir(ws, ip));
     });
     return new Promise((ok, non) => { srv.once('error', non); srv.listen(dep.PORT_LIEN, '127.0.0.1', () => ok(srv.address().port)); });
   }
 
-  function accueillir(ws) {
-    const c = { ws, defi: b64u(crypto.randomBytes(32)), K: null, cIn: 0, cOut: 0, cle: null, nom: null, vue: false, base: null, baseAt: 0, temoinAt: 0, snapAt: 0, occupe: 0 };
+  function accueillir(ws, ip) {
+    const c = { ws, ip, defi: b64u(crypto.randomBytes(32)), K: null, dit: false, mort: false, cIn: 0, cOut: 0, cle: null, nom: null, vue: false, base: null, baseAt: 0, temoinAt: 0, snapAt: 0, occupe: 0 };
     ecrans.add(c); st.ecrans = ecrans.size;
-    const fermer = (code, pourquoi) => { try { ws.close(code, String(pourquoi || '').slice(0, 120)); } catch (e) {} setTimeout(() => { try { ws.terminate(); } catch (e) {} }, 2000); };
+    const fermer = (code, pourquoi) => { c.mort = true; try { ws.close(code, String(pourquoi || '').slice(0, 120)); } catch (e) {} setTimeout(() => { try { ws.terminate(); } catch (e) {} }, 1000); };   // [constat 2] mort : plus rien n'est lu
     const auth = setTimeout(() => { if (!c.K) fermer(4001, 'pas de bonjour à temps'); }, AUTH_MS);
     const ping = setInterval(() => { try { ws.ping(); } catch (e) {} }, PING_MS);   // Cloudflare ferme un WebSocket muet après ≈ 100 s
     ws.on('close', () => { clearTimeout(auth); clearInterval(ping); ecrans.delete(c); st.ecrans = ecrans.size; });
@@ -173,10 +193,17 @@ function creerLien(dep) {
     c.envoyer = objet => { if (!c.K || ws.readyState !== 1) return false; const b = sceller(c.K, DIR.serveur, ++c.cOut, objet); st.octets += b.length; ws.send(b); return true; };
     ws.send(JSON.stringify({ t: 'defi', n: c.defi, proto: PROTO, v: V }));
     ws.on('message', (data, binaire) => {
+      if (c.mort) return;
       if (!c.K) {
+        if (c.dit) return;   // [relecture adverse 06/12, constat 2] UN bonjour par connexion : une rafale ne coûte qu'une vérification
+        c.dit = true;
         let r = null;
         try { r = bonjour(c, binaire ? null : String(data)); } catch (e) { r = 'bonjour illisible'; }
-        if (typeof r === 'string') { st.refus++; try { ws.send(JSON.stringify({ t: 'refus', err: r })); } catch (e) {} dep.journal('lien : écran refusé —', r); return fermer(4003, r); }
+        if (typeof r === 'string') {
+          st.refus++; try { ws.send(JSON.stringify({ t: 'refus', err: r })); } catch (e) {}
+          const t = now(); if (t - refusMinAt > 60000) { refusMinAt = t; dep.journal('lien : écran refusé —', r, refusMin ? '(+ ' + refusMin + ' refus la minute d\'avant)' : ''); refusMin = 0; } else refusMin++;
+          return fermer(4003, r);
+        }
         clearTimeout(auth);
         c.envoyer({ t: 'ok', cle: c.cle, nom: c.nom, v: V, tt: now(), vueMs: VUE_MS });
         dep.journal('lien : écran ' + c.cle + ' (' + c.nom + ') branché');
@@ -216,6 +243,7 @@ function creerLien(dep) {
       return c.envoyer(texte === null ? { t: 'rep', id, attendre: true } : { t: 'rep', id, texte });
     }
     if (m.t === 'snap') {
+      revoquer(); if (c.mort) return;
       if (now() - c.snapAt < SNAP_MS) return c.envoyer({ t: 'snap', err: 'une synchro complète toutes les ' + SNAP_MS / 1000 + ' s au plus' });
       c.snapAt = now();
       let txt = null; try { txt = await dep.snap(); } catch (e) { txt = null; }
@@ -261,14 +289,14 @@ function creerLien(dep) {
   }
   async function publier() {   // lien.json dans aura-pont : { lien, proto, url, cle (publique, ECDH P-256), t, v } — relu par l'écran (17b _pont.ecran)
     if (dep.ESSAI || st.publie === st.url) return;
-    const voulu = st.url, corps = JSON.stringify({ lien: 1, proto: PROTO, url: voulu, cle: pubSrv, t: now(), v: V });
+    const voulu = st.url, corps = JSON.stringify({ lien: 1, proto: PROTO, url: voulu, chemin: voulu ? chemin : null, cle: pubSrv, t: now(), v: V });
     try {
       const g = await dep.pont('GET', '/contents/lien.json');
       const sha = g.ok ? (await g.json()).sha : null;
       const r = await dep.pont('PUT', '/contents/lien.json', { message: 'lien ' + (voulu ? 'ouvert' : 'fermé') + ' (serveur)', content: Buffer.from(corps, 'utf8').toString('base64'), ...(sha ? { sha } : {}) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       st.publie = voulu; st.publieAt = now();
-      if (voulu) await dep.signaler('info', 'lien direct ouvert (adresse publiée dans aura-pont)');
+      if (voulu) await dep.signaler('info', 'lien direct ouvert (adresse publiée dans aura-pont) · clé du lien ' + kid(pubSrv) + (paire.neuve ? ' (NEUVE : à épingler dans serveur/cerveau.json « lien_cle »)' : ''));
     } catch (e) { st.err = 'lien.json non publié : ' + e.message; dep.journal('lien :', st.err); }
   }
   async function tunnel() {
@@ -281,10 +309,11 @@ function creerLien(dep) {
     proc = cp.spawn(bin, ['tunnel', '--no-autoupdate', '--url', 'http://127.0.0.1:' + dep.PORT_LIEN], { env: { HOME: maison, PATH: process.env.PATH || '/usr/bin:/bin' }, stdio: ['ignore', 'pipe', 'pipe'] });
     const lire = d => {
       const m = RE_TUNNEL.exec(String(d));
-      if (m && st.url !== m[0]) { st.url = m[0]; st.tunnel = 'ouvert'; attenteRelance = 15000; dep.journal('lien : tunnel ouvert'); publier(); }
+      if (m && !st.url) { st.url = m[0]; st.tunnel = 'ouvert'; attenteRelance = 15000; dep.journal('lien : tunnel ouvert'); publier(); }   // la PREMIÈRE adresse de ce processus seulement
     };
     proc.stdout.on('data', lire); proc.stderr.on('data', lire);
-    proc.on('exit', (code, sig) => {
+    proc.on('error', e => { st.err = 'cloudflared : ' + e.message; dep.journal('lien :', st.err); });   // [relecture adverse 06/12, constat 6] un échec de lancement ne tue JAMAIS le lanceur ; 'close' (émis aussi après un lancement raté) relance avec attente
+    proc.on('close', (code, sig) => {
       proc = null; st.url = null; st.tunnel = 'arrêté'; if (arret) return;
       st.relances++; dep.journal('lien : tunnel arrêté (' + (sig || code) + '), relance dans', attenteRelance / 1000, 's');
       publier();
@@ -292,11 +321,16 @@ function creerLien(dep) {
     });
   }
 
+  // [relecture adverse 06/12, constat 7] une clé retirée de serveur/cerveau.json (appareil perdu) débranche l'écran déjà branché : chaque minute et avant chaque état complet
+  function revoquer() {
+    let E; try { E = epinglees(dep.CODE); } catch (e) { return; }
+    for (const c of ecrans) if (c.K && !E.some(x => x.id === c.cle)) { dep.journal('lien : clé ' + c.cle + ' retirée de cerveau.json — écran débranché'); c.mort = true; try { c.ws.close(4005, 'clé retirée'); } catch (e) {} setTimeout(() => { try { c.ws.terminate(); } catch (e) {} }, 1000); }
+  }
   async function demarrer() {
     const port = await ecouter();
     if (!dep.PORT_LIEN) dep.PORT_LIEN = port;
     (async () => { while (!arret) { await new Promise(r => setTimeout(r, VUE_MS)); try { await vueTic(); } catch (e) { dep.journal('lien : vue —', e.message); } } })();
-    setInterval(() => { if (!arret && st.publie !== st.url) publier(); }, 60000).unref();   // publication ratée : reprise chaque minute
+    setInterval(() => { if (!arret && st.publie !== st.url) publier(); revoquer(); }, 60000).unref();   // publication ratée : reprise chaque minute ; clés retirées : écrans débranchés
     tunnel();
     return port;
   }
@@ -307,7 +341,7 @@ function creerLien(dep) {
     st.url = null; try { await Promise.race([publier(), new Promise(r => setTimeout(r, 10000))]); } catch (e) {}
     try { srv && srv.close(); } catch (e) {}
   }
-  return { demarrer, arreter, etat: () => Object.assign({}, st, { cle: pubSrv }), _pub: pubSrv };
+  return { demarrer, arreter, revoquer, etat: () => Object.assign({}, st, { cle: pubSrv, cleId: kid(pubSrv) }), _pub: pubSrv, _chemin: chemin };
 }
 
 module.exports = { V, PROTO, CF, creerLien, diff, appliquer, egal, sceller, ouvrir, cleSession, kid, pubOk, epinglees, verifier, DIR };

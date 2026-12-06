@@ -95,6 +95,17 @@ T('poignée de main : clé épinglée → branché, vue entière puis différenc
     // clé hors liste : une vue qui voudrait écrire S.agents ou une clé non permise n'écrit rien
     E.S.botAutoMode = 'x'; assert.strictEqual(E.lien.appliquerOp({ p: ['s', 'agents'], v: [] }, {}), true); assert.ok(Array.isArray(E.S.agents) && E.S.agents.length === 12, 'S.agents jamais remplacé');
     assert.strictEqual(E.lien.appliquerOp({ p: ['s', 'portfolio'], v: 1 }, {}), true); assert.notStrictEqual(E.S.portfolio, 1, 'accesseur de portefeuille jamais écrit par « s »');
+    // prototypes (relecture adverse du 06/12) : aucun chemin ne touche __proto__ / constructor / prototype, ni sur l'écran ni dans appliquer ; témoin : le même chemin sans « __proto__ » est écrit
+    [['ws', 'sim', '__proto__', 'pollue'], ['s', 'paperRealConfig', '__proto__', 'pollue'], ['ag', 'a1', 'fitnessHistory', '__proto__', 'pollue'], ['ws', 'sim', 'constructor', 'prototype', 'pollue']].forEach(p => E.lien.appliquerOp({ p, v: 'OUI' }, {}));
+    assert.strictEqual(vm.runInContext('({}).pollue === undefined && [].pollue === undefined', E.ctx), true, 'page de l\'écran : prototypes intacts');
+    assert.strictEqual(L.appliquer({ ws: { sim: {} } }, { p: ['ws', 'sim', '__proto__', 'pollue'], v: 1 }), false); assert.strictEqual(({}).pollue, undefined);
+    assert.deepStrictEqual(L.diff(JSON.parse('{"x":{"__proto__":{"k":1}}}'), JSON.parse('{"x":{"__proto__":{"k":2}}}')), [], 'diff : jamais de chemin __proto__');
+    E.S.walletStore.sim.temoin = {}; E.lien.appliquerOp({ p: ['ws', 'sim', 'temoin', 'pollue'], v: 'OUI' }, {}); assert.strictEqual(E.S.walletStore.sim.temoin.pollue, 'OUI', 'témoin : le même chemin, sans __proto__, est écrit'); delete E.S.walletStore.sim.temoin;
+    // 1b. clé du serveur épinglée (cerveau.json « lien_cle ») ≠ celle de lien.json (aura-pont écrit par un voleur) : lien REFUSÉ ; témoin : la bonne clé épinglée → branché (cas 1)
+    Z.lienCle = { kty: 'EC', crv: 'P-256', x: Z.cleAutre.pub.x, y: Z.cleAutre.pub.y };
+    const F = await Z.ecran(Z.cleOk);
+    assert.ok(await attendre(() => /≠ clé épinglée/.test(F.st().err || ''), 5000), 'clé du serveur non épinglée : refusée (' + JSON.stringify(F.st()) + ')'); assert.notStrictEqual(F.st().etat, 'vivant'); F.fin();
+    Z.lienCle = null;   // pas encore épinglée : la clé de lien.json est prise (confiance d'aura-pont, comme avant)
     // 2. écran NON appairé : refusé (témoin : même écran, même serveur, seule la clé change)
     const N = await Z.ecran(Z.cleAutre);
     assert.ok(await attendre(() => /refusé par le serveur : clé .* inconnue/.test(N.st().err || ''), 5000), 'clé non épinglée : refusée (' + JSON.stringify(N.st()) + ')');
@@ -106,7 +117,15 @@ T('poignée de main : clé épinglée → branché, vue entière puis différenc
     // 4. bonjour rejoué sur une nouvelle connexion (le défi a changé) : refusé
     const r4 = await Z.rejouerBonjour();
     assert.ok(/refus/.test(r4) && /hors forme|défi/.test(r4), 'bonjour rejoué : refusé (' + r4 + ')');
-    E.fin(); N.fin();
+    // 5. clé retirée de cerveau.json (appareil perdu) : l'écran branché est débranché (témoin : avant le retrait, il vit)
+    const G = await Z.ecran(Z.cleOk); assert.ok(await attendre(() => G.st().etat === 'vivant', 5000), 'témoin : branché');
+    fs.writeFileSync(path.join(Z.code, 'serveur', 'cerveau.json'), JSON.stringify({ cerveau: 'serveur', lien: 'oui', cles: [] })); Z.lien.revoquer();
+    assert.ok(await attendre(() => G.st().etat !== 'vivant', 5000), 'clé retirée : débranché (' + JSON.stringify(G.st()) + ')');
+    // 6. l'adresse du tunnel : jamais api.trycloudflare.com d'un message d'erreur de cloudflared
+    const RE = new RegExp(rd('serveur/lien.js').match(/const RE_TUNNEL = \/(.+)\/;/)[1]);
+    assert.strictEqual(RE.exec('failed to request quick Tunnel: Post "https://api.trycloudflare.com/tunnel"'), null);
+    assert.strictEqual(RE.exec('|  https://sole-hand-weekly-twin.trycloudflare.com  |')[0], 'https://sole-hand-weekly-twin.trycloudflare.com');
+    E.fin(); N.fin(); G.fin();
   } finally { await Z.fin(); }
 });
 
@@ -130,6 +149,41 @@ T('ordres par le lien : le MÊME relais que GitHub (page qui vérifie, faits, ca
     Z.pagePrete = true;
     assert.strictEqual(await E.lien.ordre('pas-un-id', fichier), null, 'id hors forme : rien ne part');
     E.fin();
+  } finally { await Z.fin(); }
+});
+
+T('relecture adverse (06/12) : rafale de bonjour = UNE vérification ; 2 connexions muettes par adresse au plus (une 3e de la même adresse refusée, une autre adresse passe) ; même ordre par les deux chemins PENDANT que la page travaille = une seule lecture, même réponse ; relance du lanceur : réponse EXPLICITE, jamais le silence', async () => {
+  const Z = await monde();
+  try {
+    // 1. rafale : 2 000 bonjour sur une connexion → un seul refus compté
+    const r0 = Z.lien.etat().refus, w = new WebSocket('ws://127.0.0.1:' + Z.port + Z.lien._chemin); const m = [];
+    w.onmessage = ev => m.push(ev.data); await new Promise(ok => { w.onopen = ok; });
+    const faux = JSON.stringify({ t: 'bonjour', corps: '{}', cle: '0123456789abcdef', sig: 'A'.repeat(86) });
+    for (let i = 0; i < 2000; i++) w.send(faux);
+    await attendre(() => m.some(x => /refus/.test(String(x))), 3000); await dort(300);
+    assert.strictEqual(Z.lien.etat().refus - r0, 1, 'une rafale = un refus (' + (Z.lien.etat().refus - r0) + ')');
+    // 2. connexions muettes : 2 par adresse (CF-Connecting-IP) ; témoin : une autre adresse passe
+    const WS = require('./serveur/node_modules/ws');
+    const ouvre = (ip, ch) => new Promise(ok => { const x = new WS('ws://127.0.0.1:' + Z.port + (ch || Z.lien._chemin), { headers: { 'CF-Connecting-IP': ip } }); x.on('open', () => ok({ x, ok: true })); x.on('error', () => ok({ x, ok: false })); x.on('unexpected-response', () => ok({ x, ok: false })); });
+    const a1 = await ouvre('203.0.113.7'), a2 = await ouvre('203.0.113.7'), a3 = await ouvre('203.0.113.7'), b1 = await ouvre('198.51.100.9'), sansChemin = await ouvre('198.51.100.10', '/lien');
+    assert.deepStrictEqual([a1.ok, a2.ok, a3.ok, b1.ok, sansChemin.ok], [true, true, false, true, false], 'muettes : 2 par adresse, l\'autre adresse passe ; sans le chemin secret : refusé');
+    [a1, a2, a3, b1, sansChemin].forEach(c => { try { c.x.terminate(); } catch (e) {} }); try { w.close(); } catch (e) {}
+    // 3. même ordre par le lien et par aura-pont pendant que la page travaille : une seule lecture, la même réponse (jamais « déjà exécuté » à la place)
+    const { relaisOrdres } = require('./serveur/aura-serveur.js');
+    let appels = 0, faits = new Map(), libere;
+    const R = relaisOrdres({ pont: async () => ({ ok: false, status: 404 }), faits, now: () => Date.UTC(2026, 11, 6, 18, 0, 5), sauverFaits: () => {}, journal: () => {}, signaler: async () => {},
+      evaluer: async id => { appels++; if (appels === 1) await new Promise(ok => { libere = ok; }); return appels === 1 ? { id, cmd: 'ouvrir', ok: true, r: { id: 'p1' } } : { id, cmd: 'ouvrir', ok: false, err: 'ordre déjà exécuté : jamais deux fois' }; } });
+    const id = '20261206-180000-cccccc', p1 = R.traiter(id, '{}', 5000), p2 = R.traiter(id, '{}', 6000);
+    await dort(50); libere();
+    const [t1, t2] = await Promise.all([p1, p2]);
+    assert.strictEqual(appels, 1, 'la page n\'est lue qu\'une fois'); assert.strictEqual(t1, t2); assert.strictEqual(JSON.parse(t2).ok, true, 'la réponse gardée est la bonne');
+    assert.strictEqual(await R.traiter(id, '{}', 9000), t1, 'ensuite : la réponse en cache');
+    // 4. relance du lanceur (faits relus, réponses perdues) : l'ordre redéposé sur GitHub reçoit un refus EXPLICITE (témoin : le code d'avant le retirait sans répondre)
+    const F = new Map([['ordres/' + id + '.json', '{}']]), rep = (st, j) => ({ status: st, ok: st < 300, json: async () => j, text: async () => (typeof j === 'string' ? j : JSON.stringify(j)), headers: { get: () => null } });
+    const R2 = relaisOrdres({ pont: async (m, c, corps) => { c = c.replace(/^\/contents\/?/, ''); if (m === 'GET') return c === 'ordres' ? rep(200, [...F.keys()].filter(k => k.startsWith('ordres/')).map(k => ({ type: 'file', name: k.slice(7), sha: 's', size: 2 }))) : (F.has(c) ? rep(200, F.get(c)) : rep(404, {})); if (m === 'PUT') { F.set(c, Buffer.from(corps.content, 'base64').toString('utf8')); return rep(201, {}); } F.delete(c); return rep(200, {}); },
+      faits: new Map([[id, Date.now()]]), now: () => Date.UTC(2026, 11, 6, 18, 0, 9), sauverFaits: () => {}, journal: () => {}, signaler: async () => {}, evaluer: async () => { throw new Error('jamais'); } });
+    await R2();
+    assert.ok(/déjà reçu par le serveur .*relis l'état/.test(JSON.parse(F.get('ordres-faits/' + id + '.json')).err), 'réponse explicite écrite'); assert.ok(!F.has('ordres/' + id + '.json'));
   } finally { await Z.fin(); }
 });
 
@@ -164,7 +218,7 @@ async function monde() {
   fs.mkdirSync(path.join(code, 'serveur'), { recursive: true });
   fs.writeFileSync(path.join(code, 'serveur', 'cerveau.json'), JSON.stringify({ cerveau: 'serveur', lien: 'oui', cles: [{ id: cleOk.id, jwk: cleOk.pub, nom: 'écran du banc' }] }));
   const { relaisOrdres } = require('./serveur/aura-serveur.js');
-  const r = hasard(11), Z = { r, srv: etatType(r), cleOk, cleAutre, casser: 0, vus: [], faits: new Map(), F: new Map(), pagePrete: true, maintenant: null, ecrans: [] };
+  const r = hasard(11), Z = { code, r, srv: etatType(r), cleOk, cleAutre, casser: 0, vus: [], faits: new Map(), F: new Map(), pagePrete: true, maintenant: null, ecrans: [] };
   const rep = (st, j) => ({ status: st, ok: st >= 200 && st < 300, json: async () => j, text: async () => (typeof j === 'string' ? j : JSON.stringify(j)), headers: { get: () => null } });
   const pont = async (m, chemin, corps, brut) => {
     const c = chemin.replace(/^\/contents\/?/, '');
@@ -179,12 +233,12 @@ async function monde() {
   const lien = L.creerLien({ CODE: code, ETAT: code, PORT_LIEN: 0, ESSAI: true, pont, signaler: async () => {}, journal: (...a) => journal.push(a.join(' ')), now: () => Date.now(),
     ordre: (id, texte) => Z.relever.traiter(id, texte, now() - Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15))),
     vue: async () => JSON.stringify(Z.srv), snap: async () => JSON.stringify({ _type: 'aura_guardian_full', aura: { cycle: Z.srv.cycle, walletStore: Z.srv.ws } }) });
-  const port = await lien.demarrer(), pub = lien._pub;
+  const port = await lien.demarrer(), pub = lien._pub; Z.port = port; Z.lien = lien;
   // le « tunnel » : WebSocket du navigateur vers https://<hasard>.trycloudflare.com → ws://127.0.0.1:port/lien ; Z.casser change un octet d'une trame du serveur
   class TunnelWS {
     constructor(u) {
-      assert.strictEqual(u, 'wss://banc-lien.trycloudflare.com/lien', 'adresse du lien : ' + u);
-      const w = new WebSocket('ws://127.0.0.1:' + port + '/lien'); w.binaryType = 'arraybuffer'; this.w = w; this.readyState = 0; this.binaryType = 'arraybuffer';
+      assert.strictEqual(u, 'wss://banc-lien.trycloudflare.com' + lien._chemin, 'adresse du lien : ' + u);
+      const w = new WebSocket('ws://127.0.0.1:' + port + lien._chemin); w.binaryType = 'arraybuffer'; this.w = w; this.readyState = 0; this.binaryType = 'arraybuffer';
       w.onopen = () => { this.readyState = 1; };
       w.onmessage = ev => { let d = ev.data; if (typeof d !== 'string' && Z.casser) { const u8 = new Uint8Array(d.slice(0)); u8[u8.length - 20] ^= 1; d = u8.buffer; Z.casser = 0; } if (this.onmessage) this.onmessage({ data: d }); };
       w.onclose = ev => { this.readyState = 3; if (this.onclose) this.onclose({ code: ev.code, reason: ev.reason }); };
@@ -198,21 +252,22 @@ async function monde() {
     const S = { cycle: 1, botAutoMode: false, currentPage: 0, walletStore: { sim: {}, paperReal: {}, real: {} }, chainLog: [], eventLog: [], agents: Array.from({ length: 12 }, (_, i) => ({ id: 'a' + i, fitness: 0, strategie() {} })) };
     Object.defineProperty(S, 'portfolio', { get() { return 42; }, set() { throw new Error('accesseur écrit'); }, configurable: true });
     const cs = { serveur: null }, autoVus = [], minuteries = [];
-    const ctx = { console, TextEncoder, TextDecoder, Blob, Response, DecompressionStream, btoa, atob, crypto: WC, WebSocket: TunnelWS, Promise, JSON, Math, Date, Object, Array, String, Number, Uint8Array, isFinite,
+    const ctx = { fetch: async u => { assert.ok(/^serveur\/cerveau\.json\?l=\d+$/.test(u), 'cerveau.json de la même origine : ' + u); return { ok: true, status: 200, json: async () => ({ cerveau: 'serveur', lien_cle: Z.lienCle === undefined ? pub : Z.lienCle }) }; },
+      console, TextEncoder, TextDecoder, Blob, Response, DecompressionStream, btoa, atob, crypto: WC, WebSocket: TunnelWS, Promise, JSON, Math, Date, Object, Array, String, Number, Uint8Array, isFinite,
       setTimeout, clearTimeout, setInterval: (f, ms) => { const h = setInterval(f, ms); minuteries.push(h); return h; },
       __AURA_ROLE: undefined, _stateReady: true, S, _WALLET_ACCESSOR_FIELDS: ['portfolio', 'cashAccount', 'tradingAccount', 'openPositions', 'pairStates', 'cashLog'],
       _auraCerveauSt: cs, _auraCerveau: { ecran: () => true, peindre() {} },
-      _pont: { ecran: async (m, c) => { assert.strictEqual(m + ' ' + c, 'GET /contents/lien.json'); return { st: 200, j: { content: Buffer.from(JSON.stringify({ lien: 1, proto: L.PROTO, url: 'https://banc-lien.trycloudflare.com', cle: pub, t: Date.now(), v: L.V })).toString('base64') } }; },
+      _pont: { ecran: async (m, c) => { assert.strictEqual(m + ' ' + c, 'GET /contents/lien.json'); return { st: 200, j: { content: Buffer.from(JSON.stringify({ lien: 1, proto: L.PROTO, url: 'https://banc-lien.trycloudflare.com', chemin: lien._chemin, cle: pub, t: Date.now(), v: L.V })).toString('base64') } }; },
         texteB64: b => Buffer.from(b, 'base64').toString('utf8') },
       _auraOrdres: { bonjour: async corps => { const s = new Uint8Array(await WC.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cle.prive, new TextEncoder().encode(corps))); return { cle: cle.id, sig: Buffer.from(s).toString('base64url') }; },
         suivreAuto: on => { autoVus.push(on); S.botAutoMode = on; }, bouton() {} },
       document: { hidden: false, visibilityState: 'visible', addEventListener() {}, getElementById: () => null, querySelector: () => null } };
     ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC19C, ctx);
-    const E = { S, cs, autoVus, lien: ctx._auraLien, st: () => ctx._auraLienSt, chainLog0: S.chainLog, fin: () => { minuteries.forEach(clearInterval); try { ctx._auraLien.couper(); } catch (e) {} } };
+    const E = { S, cs, autoVus, ctx, lien: ctx._auraLien, st: () => ctx._auraLienSt, chainLog0: S.chainLog, fin: () => { minuteries.forEach(clearInterval); try { ctx._auraLien.couper(); } catch (e) {} } };
     await ctx._auraLien.brancher(); Z.ecrans.push(E); return E;
   };
   Z.rejouerBonjour = async () => {   // une vraie poignée de main signée, puis son bonjour renvoyé sur une NOUVELLE connexion
-    const ouvrir = () => new Promise(ok => { const w = new WebSocket('ws://127.0.0.1:' + port + '/lien'); const m = []; w.onmessage = ev => m.push(ev.data); w.onopen = () => ok({ w, m }); });
+    const ouvrir = () => new Promise(ok => { const w = new WebSocket('ws://127.0.0.1:' + port + lien._chemin); const m = []; w.onmessage = ev => m.push(ev.data); w.onopen = () => ok({ w, m }); });
     const a = await ouvrir(); await attendre(() => a.m.length > 0); const n = JSON.parse(a.m[0]).n;
     const kp = await WC.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']), e = await WC.subtle.exportKey('jwk', kp.publicKey);
     const corps = JSON.stringify({ v: 1, lien: 1, n, e: { kty: 'EC', crv: 'P-256', x: e.x, y: e.y }, t: Date.now() });

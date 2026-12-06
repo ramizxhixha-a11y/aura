@@ -32,7 +32,7 @@ const dit = (m, ok) => { R.etapes.push({ m, ok: ok !== false }); if (ok === fals
 async function attendre(f, ms) { const fin = Date.now() + (ms || 30000); while (Date.now() < fin) { try { if (await f()) return true; } catch (e) {} await dort(200); } return false; }
 const capture = async (P, nom) => { if (CAPT) { fs.mkdirSync(CAPT, { recursive: true }); await P.screenshot({ path: path.join(CAPT, nom + '.png') }); } };
 const URL_LIEN = 'https://sonde-lien.trycloudflare.com';
-let portLien = 0, coupe = false;
+let portLien = 0, coupe = false, LIEN_CLE = null;   // clé du lien épinglée (« lien_cle ») : posée dès que le serveur du lien existe
 
 async function page(role) {
   const b = await chromium.launch({ headless: true });
@@ -41,7 +41,7 @@ async function page(role) {
   await ctx.route('**/*', async rt => {
     const u = rt.request().url();
     if (u.startsWith('http://127.0.0.1:' + PORT)) {
-      if (/\/serveur\/cerveau\.json/.test(u)) return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cerveau: 'serveur', lien: 'oui', note: 'sonde', cles: CLES }) });
+      if (/\/serveur\/cerveau\.json/.test(u)) return rt.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ cerveau: 'serveur', lien: 'oui', note: 'sonde', cles: CLES, lien_cle: LIEN_CLE }) });
       return rt.continue();
     }
     if (/\/api\/v3\/ping/.test(u)) return rt.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
@@ -52,9 +52,9 @@ async function page(role) {
     }
     return rt.abort();
   });
-  if (role === 'tablette') await ctx.routeWebSocket(URL_LIEN.replace('https:', 'wss:') + '/lien', ws => {   // le « tunnel » : octets transmis tels quels vers le vrai serveur du lien
+  if (role === 'tablette') await ctx.routeWebSocket(u => u.href.startsWith(URL_LIEN.replace('https:', 'wss:') + '/lien/'), ws => {   // le « tunnel » : octets transmis tels quels vers le vrai serveur du lien
     if (coupe) { ws.close({ code: 1011, reason: 'tunnel coupé (sonde)' }); return; }
-    const n = new WSNode('ws://127.0.0.1:' + portLien + '/lien'), file = [];
+    const n = new WSNode('ws://127.0.0.1:' + portLien + new URL(ws.url()).pathname), file = [];
     n.on('open', () => { file.splice(0).forEach(m => n.send(m)); });
     n.on('message', (d, bin) => { try { ws.send(bin ? d : d.toString('utf8')); } catch (e) {} });
     n.on('close', (c, r) => { try { ws.close({ code: c === 1005 ? 1000 : c, reason: String(r || '') }); } catch (e) {} });
@@ -92,8 +92,8 @@ const argent = P => P.evaluate(() => ['sim', 'paperReal', 'real'].map(m => { con
   const lien = L.creerLien({ CODE, ETAT: CODE, PORT_LIEN: 0, ESSAI: true, pont: async () => null, signaler: async () => {}, journal: (...a) => (R.journal = R.journal || []).push(a.join(' ')), now: () => Date.now(),
     ordre: (id, texte) => relais.traiter(id, texte, Date.now() - Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15))),
     vue: () => sP.evaluate(() => window._auraLien.vue()).catch(() => null), snap: () => sP.evaluate(() => window._auraLien.snap()).catch(() => null) });
-  portLien = await lien.demarrer();
-  gh.poser('lien.json', JSON.stringify({ lien: 1, proto: L.PROTO, url: URL_LIEN, cle: lien._pub, t: Date.now(), v: L.V }));
+  portLien = await lien.demarrer(); LIEN_CLE = lien._pub;
+  gh.poser('lien.json', JSON.stringify({ lien: 1, proto: L.PROTO, url: URL_LIEN, chemin: lien._chemin, cle: lien._pub, t: Date.now(), v: L.V }));
   dit('serveur : rôle ' + await sP.evaluate(() => window._auraCerveau.role()) + ' · cycle ' + await sP.evaluate(() => S.cycle) + ' · lien local :' + portLien, true);
   const T = await page('tablette'), tP = T.p;
   await attendre(() => tP.evaluate(() => window._auraCerveau.ecran() === true), 30000);
