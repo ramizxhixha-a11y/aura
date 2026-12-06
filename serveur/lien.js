@@ -1,3 +1,4 @@
+// [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + message « gdn » : l'écran demande l'analyse Guardian faite sur la page du serveur (dep.gdn → 19c guardian) ; ce qui passe : un texte JSON en lecture seule.
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · serveur/lien.js — LE LIEN DIRECT entre le serveur et les écrans (tablette, téléphone)
 // Rams (06/12 18:37) : « Go synchronisation mais je veux encore plus vite — de nos jours cette vitesse n'attire personne ».
 // AVANT (*app*, aura-pont du 06/12) : l'écran ne voyait le serveur que par GitHub — synchro = backup complet (0,93 Mo gz) déposé en 5 à 7 s puis
@@ -22,7 +23,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto'), cp = require('child_process'), zlib = require('zlib');
 
-const V = '20261206h';
+const V = '20261206k';
 const PROTO = 'aura8-lien-1';
 // cloudflared épinglé : version, adresse, SHA-256 (fichier téléchargé et haché dans la session de Claude le 06/12/2026 ; = l'empreinte publiée par GitHub)
 const CF = { v: '2026.10.7', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872',
@@ -30,6 +31,7 @@ const CF = { v: '2026.10.7', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e61962
 const RE_TUNNEL = /https:\/\/(?!api\.)([a-z0-9]+-){2,}[a-z0-9]+\.trycloudflare\.com/;   // [relecture N6] l'adresse du tunnel (mots-reliés-par-tirets), jamais api.trycloudflare.com d'un message d'erreur
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/;
 const MAX_ECRANS = 4, MAX_ATTENTE = 16, ATTENTE_IP = 2, ESSAIS_IP_MIN = 20, ENTREE_MAX = 16384, BONJOUR_MAX = 1500, ORDRE_MAX = 4096, AUTH_MS = 8000, DERIVE_MS = 120000;   // [relecture adverse 06/12, constat 3] écrans branchés et connexions en attente du bonjour comptés À PART
+const GDN_MS = 15000;   // [GO GUARDIAN · 06/12/2026] une analyse Guardian du serveur toutes les 15 s au plus par écran
 const VUE_MS = 1000, BASE_MS = 300000, TEMOIN_MS = 5000, SNAP_MS = 20000, PING_MS = 25000, TAMPON_MAX = 2000000, ZIP_DES = 2048, CONNEXIONS_MIN = 120;
 const DIR = { serveur: 0x53, ecran: 0x45 };   // 'S' : serveur → écran ; 'E' : écran → serveur (1er octet du vecteur d'initialisation)
 
@@ -141,7 +143,8 @@ function appliquer(racine, op) {
 
 // ── le lien ──
 // dep : { CODE, ETAT, PORT_LIEN, ESSAI, pont(m, chemin, corps, brut), signaler(niv, msg), journal(...), now(),
-//         ordre(id, texte) → texte de la réponse | null (page pas prête), vue() → texte JSON | null, snap() → texte JSON de l'enveloppe | null }
+//         ordre(id, texte) → texte de la réponse | null (page pas prête), vue() → texte JSON | null, snap() → texte JSON de l'enveloppe | null,
+//         gdn() → texte JSON de l'analyse Guardian du serveur | null  [GO GUARDIAN · 06/12/2026] }
 function creerLien(dep) {
   const now = dep.now || (() => Date.now());
   // clé STATIQUE du serveur (ECDH P-256) — [relecture adverse 06/12, constat 8] PERSISTANTE (ETAT/lien-cle.json, 0600, jamais envoyée) pour que sa partie publique
@@ -241,6 +244,15 @@ function creerLien(dep) {
       st.ordres++;
       let texte = null; try { texte = await dep.ordre(id, m.texte); } catch (e) { texte = null; }
       return c.envoyer(texte === null ? { t: 'rep', id, attendre: true } : { t: 'rep', id, texte });
+    }
+    if (m.t === 'gdn') {   // [GO GUARDIAN · 06/12/2026] l'analyse Guardian faite sur la page du serveur (19c guardian) — lecture seule, une toutes les 15 s par écran
+      revoquer(); if (c.mort) return;
+      if (now() - (c.gdnAt || 0) < GDN_MS) return c.envoyer({ t: 'gdn', err: 'une analyse Guardian toutes les ' + GDN_MS / 1000 + ' s au plus' });
+      c.gdnAt = now();
+      let txt = null; try { txt = dep.gdn ? await dep.gdn() : null; } catch (e) { txt = null; }
+      if (typeof txt !== 'string') return c.envoyer({ t: 'gdn', err: 'analyse Guardian du serveur pas prête' });
+      st.gdns = (st.gdns || 0) + 1;
+      return c.envoyer({ t: 'gdn', r: txt, tt: now() });
     }
     if (m.t === 'snap') {
       revoquer(); if (c.mort) return;

@@ -976,6 +976,48 @@ function abOpen(){
     setTimeout(()=>resolve(null), 4000);
   });
 }
+/* ════════════════════════════════════════════════════════════════════
+   [GO GUARDIAN · 06/12/2026] LE SERVEUR — AURA tourne 24 h/24 sur un serveur loué (go serveur, 05/12) ; une tablette ou un téléphone dont
+   serveur/cerveau.json dit « serveur » est un ÉCRAN (js/19-cerveau.js) : sa page ne montre qu'une COPIE (moteur arrêté, vue reçue chaque
+   seconde par le lien direct, js/19c-lien.js). Avant : sur un écran, le bouclier analysait cette copie, Guardian complet lisait son IDB, et le
+   backup (bouton, toutes les 3 h → Download/AURA → Drive) écrivait la COPIE sous le nom aura_guardian_full_* (pris pour un vrai backup).
+   Ici, ce que Guardian lit du serveur — rien n'est écrit sur le serveur :
+     • ecran()   : cette page, ou la page d'AURA qui contient Guardian complet (iframe même origine), est un écran ;
+     • lien()    : le lien direct s'il est branché (19c vivant), sinon null ;
+     • etat()    : l'état COMPLET du serveur (enveloppe aura_guardian_full, 19c etatComplet), gardé 60 s pour toute la page ;
+     • rapport() : l'analyse Guardian faite SUR le serveur (19c guardianServeur → Core.rapportCompact de la page du serveur) ;
+     • resume()  : { t, crit, warn, ok } de la dernière analyse du serveur, porté par la vue du lien.
+   Sur le serveur et sur une tablette cerveau : ecran() = false — Guardian y fait exactement ce qu'il faisait.
+   ════════════════════════════════════════════════════════════════════ */
+function _srvPage(){   // la page d'AURA : celle-ci, ou le parent de Guardian complet
+  try { if(window._auraCerveau) return window; } catch(e){}
+  try { const p = window.parent; if(p && p !== window && p._auraCerveau) return p; } catch(e){}
+  return null;
+}
+const SRV_ETAT_MS = 60000;
+const Srv = {
+  ecran(){ const w = _srvPage(); try { return !!(w && w._auraCerveau && typeof w._auraCerveau.ecran === 'function' && w._auraCerveau.ecran() === true); } catch(e){ return false; } },
+  lien(){ const w = _srvPage(); try { const L = w && w._auraLien; return (L && typeof L.vivant === 'function' && L.vivant()) ? L : null; } catch(e){ return null; } },
+  vivant(){ return Srv.ecran() && !!Srv.lien(); },
+  async etat(){
+    const w = _srvPage(); if(!w || !Srv.ecran()) return null;
+    const c = w.__gdnSrvEtat;   // une seule copie pour le bouclier, Guardian complet et les backups (même page)
+    if(c && c.env && Date.now() - c.at >= 0 && Date.now() - c.at < SRV_ETAT_MS) return c.env;
+    const L = Srv.lien(); if(!L || typeof L.etatComplet !== 'function') return null;
+    let env = null; try { env = await L.etatComplet(); } catch(e){ env = null; }
+    if(!env || env._type !== 'aura_guardian_full' || !env.aura || typeof env.aura !== 'object' || typeof env.aura.cycle !== 'number') return null;
+    try { w.__gdnSrvEtat = { at: Date.now(), env: env }; } catch(e){}
+    return env;
+  },
+  async rapport(){
+    const L = Srv.ecran() ? Srv.lien() : null; if(!L || typeof L.guardianServeur !== 'function') return null;
+    let r = null; try { r = await L.guardianServeur(); } catch(e){ r = null; }
+    return (r && typeof r === 'object' && Array.isArray(r.results)) ? r : null;
+  },
+  resume(){ const L = Srv.ecran() ? Srv.lien() : null; try { return (L && typeof L.guardianResume === 'function') ? L.guardianResume() : null; } catch(e){ return null; } }
+};
+const SRV_SANS_LIEN = 'écran : l\'app vivante est sur le SERVEUR et le lien direct est coupé — rien n\'est écrit (la copie de cet écran n\'est pas un backup)';
+
 // récupère un snapshot complet d'AURA (buildSnapshot si dispo, sinon copie de S)
 function abGrabState(){
   try { if(typeof window.buildSnapshot === 'function'){ const s = window.buildSnapshot(); if(s) return s; } } catch(e){}
@@ -995,7 +1037,13 @@ async function abRun(force){
   // [CHRONO · 08/08/2026] annonce l'op (sonde longtask de 08) + mesure abGrabState
   try { if (typeof window !== 'undefined' && window._perfOp) window._perfOp('guardianAutoBackup'); } catch(e){}
   const _abT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-  const snap = abGrabState();
+  // [GO GUARDIAN · 06/12/2026] sur un ÉCRAN : l'état du SERVEUR (lien direct), jamais la copie de l'écran ; lien coupé = pas de backup cette fois
+  let snap = null, _abSrc = 'live';
+  if(Srv.ecran()){
+    const env = await Srv.etat();
+    if(!env) return { ok:false, reason: SRV_SANS_LIEN };
+    snap = env.aura; _abSrc = 'serveur (lien direct)';
+  } else snap = abGrabState();
   const _abMs = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _abT0);
   try {
     if (_abMs > 800) {
@@ -1010,7 +1058,7 @@ async function abRun(force){
   const db = await abOpen();
   if(!db){ return { ok:false, reason:'IDB inaccessible' }; }
   const rec = { ts: now, date: new Date().toISOString(), cycle: snap.cycle,
-                portfolio: snap.portfolio, snapshot: snap };
+                portfolio: snap.portfolio, snapshot: snap, source: _abSrc };
   // écrire + rotation
   return await new Promise(resolve=>{
     try {
@@ -1120,6 +1168,23 @@ Core.getLiveS = getLiveS;
 Core.codeCached = function(){ return !!_codeReport; };   // [GEL BOOT 11/09] l'embed rend l'état d'abord si le code n'est pas encore en cache
 Core.detectMode = detectMode;
 Core.describeCapabilities = describeCapabilities;
+Core.serveur = Srv;   // [GO GUARDIAN · 06/12/2026] ce que Guardian d'un écran lit du serveur (bouclier, Guardian complet, backups)
+// [GO GUARDIAN · 06/12/2026] l'analyse en forme courte, BORNÉE — faite par la page qui l'appelle : sur le serveur, c'est elle que le lien direct
+// (19c guardianServeur) et le pont (17b « guardian », connecteur aura_guardian) rapportent. Lecture seule, comme runAll (sondes de code : cache de session).
+function _gdnCompte(res){ const n = l => res.filter(r => r && r.level === l).length; return { crit:n('crit'), warn:n('warn'), ok:n('ok'), info:n('info') }; }
+Core.rapportCompact = async function(){
+  const rep = await Core.runAll({ code: true });
+  const res = (rep && Array.isArray(rep.results)) ? rep.results : [];
+  const ordre = { crit:0, warn:1, info:2, ok:3 }, cut = (s, n) => String(s === undefined || s === null ? '' : s).slice(0, n);
+  const tri = res.slice().sort((a, b) => (ordre[a && a.level] === undefined ? 4 : ordre[a.level]) - (ordre[b && b.level] === undefined ? 4 : ordre[b.level]));
+  let doc = null; try { doc = (typeof DOC_V !== 'undefined') ? String(DOC_V) : null; } catch(e){}
+  return Object.assign({ v:1, t:(rep && rep.ts) || Date.now(), mode:(rep && rep.mode) || null, doc: doc, n: res.length }, _gdnCompte(res),
+    { results: tri.slice(0, 200).map(r => ({ level:cut(r && r.level, 8), group:cut(r && r.group, 80), title:cut(r && r.title, 240), detail:cut(r && r.detail, 900), fix:cut(r && r.fix, 600) })) });
+};
+Core.resumeCompact = function(){   // { t, crit, warn, ok } de la dernière analyse de CETTE page (porté par la vue du lien direct : quelques octets)
+  if(!Core.lastRun || !Array.isArray(Core.results)) return null;
+  return Object.assign({ t: Core.lastRun }, _gdnCompte(Core.results));
+};
 
 /* ════════════════════════════════════════════════════════════════════
    TÉLÉCHARGEMENT AUTO DES DONNÉES PROPRES DE GUARDIAN
@@ -1172,6 +1237,13 @@ Core.describeCapabilities = describeCapabilities;
   }
 
   async function grabFull(){
+    // [GO GUARDIAN · 06/12/2026] sur un ÉCRAN : l'état COMPLET du serveur (lien direct) ; lien coupé → aucun état (download refuse, sans boîte)
+    if(Srv.ecran()){
+      const env = await Srv.etat();
+      if(!env) return { _type:'aura_guardian_full', version:GUARDIAN_VERSION, savedAt:new Date().toISOString(), auraCycle:null, auraSource:'écran sans lien', auraSavedAt:null, aura:null, guardian:grabGuardianData(), _ecranSansLien:true };
+      return { _type:'aura_guardian_full', version:GUARDIAN_VERSION, savedAt:new Date().toISOString(), auraCycle:env.aura.cycle,
+        auraSource:'serveur (lien direct)', auraSavedAt:env.aura.savedAt || env.auraSavedAt || null, aura:env.aura, guardian:grabGuardianData() };
+    }
     let auraSnap = null;
     let _srcTag = 'aucune';
     // 1. État live (si Guardian est embarqué dans la page AURA)
@@ -1206,6 +1278,8 @@ Core.describeCapabilities = describeCapabilities;
   async function download(fixedName, preData){
     try {
       const data = preData || await grabFull();
+      if(data && data._ecranSansLien){ Core.dataDownload.refus = SRV_SANS_LIEN; return false; }   // [GO GUARDIAN · 06/12/2026] écran sans lien : rien d'écrit, sans boîte modale (le backup auto ne fige pas l'écran)
+      if(Core.dataDownload) Core.dataDownload.refus = null;
       // ⛔ GARDE ANTI-PÉRIMÉ DURE [04/08/2026] — source unique, couvre TOUS les exports
       // (backup auto, bouton ⬇ Backup, Export pour Claude). Un Guardian ouvert dans le
       // MAUVAIS navigateur (ex. Chrome avec l'instance figée du 28/07, cycle 65153) a

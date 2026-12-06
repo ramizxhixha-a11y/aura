@@ -1,3 +1,5 @@
+// [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + GUARDIAN DU SERVEUR : guardian() (côté serveur) = l'analyse Guardian faite sur la page du serveur (guardian-core rapportCompact) ; la vue porte
+// son résumé « gdn » { t, crit, warn, ok } ; côté écran guardianServeur() (message « gdn » du lien) et guardianResume() — lus par guardian-core Core.serveur (bouclier, Guardian complet, backups).
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · js/19c-lien.js — LE LIEN DIRECT serveur ↔ écrans, côté page (go synchronisation)
 // Rams (06/12 18:37) : « Go synchronisation mais je veux encore plus vite — de nos jours cette vitesse n'attire personne ».
 // Avant (*app*, aura-pont du 06/12) : l'écran (tablette, téléphone) ne voyait le serveur que par GitHub — synchro = backup complet de 0,93 Mo puis
@@ -19,7 +21,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraLien) return;
 
-  var V = '20261206h', PROTO = 'aura8-lien-1';
+  var V = '20261206k', PROTO = 'aura8-lien-1';
   var MODES = ['sim', 'paperReal', 'real'];
   // ce que la vue porte en plus de walletStore — LISTE FERMÉE, la même des deux côtés (l'écran n'écrit jamais une clé hors liste)
   var CLES_S = ['chainLog', 'pendingActions', 'proposals', 'paperRealConfig', 'paperRealStats', 'realStatsByPair', 'paperRealActivePairs', 'realActivePairs',
@@ -30,6 +32,7 @@
   var RE_JETON = /\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, RE_TG = /\bbot\d{5,}:[A-Za-z0-9_-]+/g;   // = 17b propre
   var DIR_SRV = 0x53, DIR_ECR = 0x45;
   var POIGNEE_MS = 15000, ORDRE_MS = 30000, SNAP_ATTENTE_MS = 60000, LIEN_LU_MS = 20000, VERIF_MS = 5000, MUET_MS = 15000, DELAI_MIN = 3000, DELAI_MAX = 60000;
+  var GDN_CACHE_MS = 10000, GDN_ATTENTE_MS = 90000;   // [GO GUARDIAN · 06/12/2026] analyse du serveur : gardée 10 s là-bas ; attendue 90 s au plus ici (1re analyse de la session : le code est relu)
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';
 
   function now() { return Date.now(); }
@@ -66,18 +69,32 @@
       ag[String(a.id)] = o;
     });
     MODES.forEach(function (m) { play[m] = joueIci(m); });
-    return propre(JSON.stringify({ v: 1, t: now(), cycle: S.cycle, auto: S.botAutoMode === true, play: play, ws: S.walletStore, s: s, ag: ag }));
+    return propre(JSON.stringify({ v: 1, t: now(), cycle: S.cycle, auto: S.botAutoMode === true, play: play, gdn: resumeIci(), ws: S.walletStore, s: s, ag: ag }));   // [GO GUARDIAN] gdn : { t, crit, warn, ok } de la dernière analyse du serveur (pastille du bouclier des écrans)
   }
   function snap() {   // la MÊME enveloppe que le backup du pont (17b backup) : la tablette la relit par le même chemin (09b2 _chosenStateRefus / _writeChosenState)
     if (role !== 'serveur' || window._stateReady !== true || typeof window.buildSnapshot !== 'function') return null;
     var sn = window.buildSnapshot(); if (!sn) return null;
     return propre(JSON.stringify({ _type: 'aura_guardian_full', version: 'aura-embed-1', savedAt: new Date().toISOString(), auraCycle: typeof sn.cycle === 'number' ? sn.cycle : null, auraSource: 'lien-direct', auraSavedAt: sn.savedAt || null, aura: sn, guardian: null }));
   }
+  // [GO GUARDIAN · 06/12/2026] l'analyse Guardian FAITE SUR LE SERVEUR (guardian-core rapportCompact : les mêmes sondes que le bouclier, sur la page qui
+  // décide), pour le bouclier et Guardian complet des écrans ; gardée 10 s (deux écrans, un seul passage), une seule à la fois. Lecture seule.
+  var gdnCache = null, gdnVol = null;
+  function guardian() {
+    var G = window.GuardianCore;
+    if (role !== 'serveur' || window._stateReady !== true || !G || typeof G.rapportCompact !== 'function') return Promise.resolve(null);
+    if (gdnCache && now() - gdnCache.at >= 0 && now() - gdnCache.at < GDN_CACHE_MS) return Promise.resolve(gdnCache.txt);
+    if (gdnVol) return gdnVol;
+    gdnVol = Promise.resolve().then(function () { return G.rapportCompact(); })
+      .then(function (r) { if (!r || !Array.isArray(r.results)) return null; var t = propre(JSON.stringify(r)); gdnCache = { at: now(), txt: t }; return t; }, function () { return null; })
+      .then(function (t) { gdnVol = null; return t; });
+    return gdnVol;
+  }
+  function resumeIci() { try { var G = window.GuardianCore; return (G && typeof G.resumeCompact === 'function') ? G.resumeCompact() : null; } catch (e) { return null; } }
 
   // ══════════ CÔTÉ ÉCRAN : le client ══════════
   var st = { v: V, etat: 'éteint', url: null, err: null, depuis: 0, vueAt: 0, tt: 0, trames: 0, ops: 0, bases: 0, desync: 0, rendus: 0, ordres: 0, snaps: 0, essais: 0, octets: 0 };
   window._auraLienSt = st;
-  var ws = null, K = null, cIn = 0, cOut = 0, file = Promise.resolve(), attente = {}, snapAttente = null, info = null, infoAt = 0, prochain = 0, delai = DELAI_MIN, veutVue = false, f = 0, refuse = false;
+  var ws = null, K = null, cIn = 0, cOut = 0, file = Promise.resolve(), attente = {}, snapAttente = null, gdnAttente = null, info = null, infoAt = 0, prochain = 0, delai = DELAI_MIN, veutVue = false, f = 0, refuse = false;
 
   function ecran() { try { var c = window._auraCerveau; return role === 'tablette' && !!c && typeof c.ecran === 'function' && c.ecran() === true; } catch (e) { return false; } }
   function vivant() { return !!(ws && K && st.etat === 'vivant' && ws.readyState === 1); }
@@ -135,6 +152,7 @@
     if (w) { try { w.onmessage = w.onclose = w.onerror = null; w.close(); } catch (e) {} }
     Object.keys(attente).forEach(function (id) { try { attente[id](null); } catch (e) {} }); attente = {};
     if (snapAttente) { try { snapAttente(null); } catch (e) {} snapAttente = null; }
+    if (gdnAttente) { try { gdnAttente(null); } catch (e) {} gdnAttente = null; }
     if (pourquoi) st.err = txt(pourquoi, 160);
     st.etat = 'coupé'; prochain = now() + delai; delai = Math.min(DELAI_MAX, delai * 2); peindre();
   }
@@ -184,6 +202,7 @@
     if (o.t === 'vue') return appliquerVue(o);
     if (o.t === 'rep') { var cb = attente[o.id]; if (cb) { delete attente[o.id]; cb(o.attendre ? null : (typeof o.texte === 'string' ? o.texte : null)); } return; }
     if (o.t === 'snap') { if (snapAttente) { var s = snapAttente; snapAttente = null; s(o); } return; }
+    if (o.t === 'gdn') { if (gdnAttente) { var g = gdnAttente; gdnAttente = null; g(o); } return; }
   }
   function vueVoulue() {   // la vue seulement quand l'écran est regardé (données mobiles) ; au retour : une vue ENTIÈRE
     var veut = vivant() && !document.hidden;
@@ -231,10 +250,16 @@
     if (Array.isArray(op.un)) { L.unshift.apply(L, op.un); L.length = op.n; return true; }
     return false;
   }
-  var dernier = { auto: null, play: {} };   // ce que la dernière trame disait (les différences ne portent que ce qui change)
+  var dernier = { auto: null, play: {}, gdn: null, gdnAt: 0 };   // ce que la dernière trame disait (les différences ne portent que ce qui change)
+  function resumeOk(g) { return (g && typeof g === 'object' && !Array.isArray(g)) ? { t: Number(g.t) || 0, crit: Number(g.crit) || 0, warn: Number(g.warn) || 0, ok: Number(g.ok) || 0 } : null; }
+  function opGdn(op) {   // [GO GUARDIAN · 06/12/2026] le résumé Guardian du serveur : { t, crit, warn, ok } — jamais écrit dans S
+    var p = op.p;
+    if (p.length === 1) { dernier.gdn = op.x ? null : ('v' in op ? resumeOk(op.v) : dernier.gdn); return; }
+    if (p.length === 2 && 'v' in op && ['t', 'crit', 'warn', 'ok'].indexOf(String(p[1])) >= 0) { var g = dernier.gdn || { t: 0, crit: 0, warn: 0, ok: 0 }; g[p[1]] = Number(op.v) || 0; dernier.gdn = g; }
+  }
   function appliquerVue(o) {
     if (!ecran() || window._stateReady !== true || typeof S === 'undefined' || !S) return;
-    if (o.base) { poserBase(o.d); st.bases++; dernier.auto = o.d.auto; dernier.play = Object.assign({}, o.d.play || {}); }
+    if (o.base) { poserBase(o.d); st.bases++; dernier.auto = o.d.auto; dernier.play = Object.assign({}, o.d.play || {}); dernier.gdn = resumeOk(o.d.gdn); }
     else {
       if (!st.bases) return redemander();
       var A = agents(), ops = Array.isArray(o.p) ? o.p : [];
@@ -242,6 +267,7 @@
         var op = ops[i];
         if (op && Array.isArray(op.p) && op.p[0] === 'auto' && 'v' in op) dernier.auto = op.v;
         if (op && Array.isArray(op.p) && op.p[0] === 'play' && op.p.length === 2 && 'v' in op) dernier.play[op.p[1]] = op.v;
+        if (op && Array.isArray(op.p) && op.p[0] === 'gdn') opGdn(op);
         if (!appliquerOp(op, A)) { st.desync++; st.dernierDesync = txt(JSON.stringify(op.p), 120) + (op.o !== undefined ? ' o=' + op.o : ''); (st.desyncs = st.desyncs || []).push(st.dernierDesync); if (st.desyncs.length > 8) st.desyncs.shift(); return redemander(); }
         if (st.poids) { var cle = op.p.slice(0, 5).map(function (x) { return /\//.test(String(x)) ? '*' : (typeof x === 'number' ? '#' : x); }).join('.'); st.poids[cle] = (st.poids[cle] || 0) + JSON.stringify(op).length; }
       }
@@ -304,12 +330,29 @@
       envoyer({ t: 'snap' }).then(function (b) { if (!b && snapAttente) { clearTimeout(to); snapAttente = null; ok(null); } });
     });
   }
+  // [GO GUARDIAN · 06/12/2026] ce que Guardian d'un écran lit du serveur (guardian-core Core.serveur) : l'analyse faite LÀ-BAS, et son résumé porté par la vue
+  function guardianServeur() {   // → { v, t, mode, doc, crit, warn, ok, info, n, results: [...] } ou null (lien absent, coupé, serveur pas prêt)
+    if (!vivant() || gdnAttente) return Promise.resolve(null);
+    return new Promise(function (ok) {
+      var to = setTimeout(function () { if (gdnAttente) { gdnAttente = null; ok(null); } }, GDN_ATTENTE_MS);
+      gdnAttente = function (o) {
+        clearTimeout(to);
+        if (!o || typeof o.r !== 'string') { if (o && o.err) st.err = txt(o.err, 140); return ok(null); }
+        var r = null; try { r = JSON.parse(o.r); } catch (e) { r = null; }
+        st.gdns = (st.gdns || 0) + 1;
+        ok(r && typeof r === 'object' && Array.isArray(r.results) ? r : null);
+      };
+      envoyer({ t: 'gdn' }).then(function (b) { if (!b && gdnAttente) { clearTimeout(to); gdnAttente = null; ok(null); } });
+    });
+  }
+  function guardianResume() { return (vivant() && dernier.gdn) ? Object.assign({}, dernier.gdn) : null; }
   function texteEtat() {   // pour le bandeau (19)
     if (st.etat === 'vivant') { var a = st.vueAt ? Math.round((now() - st.vueAt) / 1000) : null; return '⚡ en direct' + (a !== null ? (a > MUET_MS / 1000 ? ' · ⚠ muet depuis ' + a + ' s' : '') : ' · branché'); }
     return 'lien direct : ' + st.etat + (st.err ? ' (' + st.err + ')' : '') + ' · repli GitHub';
   }
 
   window._auraLien = Object.freeze({ V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
+    guardian: guardian, guardianServeur: guardianServeur, guardianResume: guardianResume,
     appliquerOp: appliquerOp, poserBase: poserBase, couper: function () { couper('coupé à la main'); }, brancher: brancher, relancer: function () { if (ws) couper(null); prochain = 0; delai = DELAI_MIN; return brancher(); } });
   if (role === 'tablette') {
     setInterval(function () { try { if (ecran()) { if (!ws) brancher(); else vueVoulue(); if (vivant() && st.vueAt && now() - st.vueAt > 3 * MUET_MS && veutVue) couper('serveur muet'); } else if (ws) couper('cet appareil n\'est plus un écran'); } catch (e) {} }, VERIF_MS);
