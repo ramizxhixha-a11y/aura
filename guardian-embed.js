@@ -11,6 +11,8 @@
 (function(){
 'use strict';
 if(window.__guardianEmbed) return; window.__guardianEmbed = true;
+// [GO GUARDIAN · 06/12/2026] la version chargée = le ?v= de CE script (DOC_V du HTML vit dans une fonction : invisible d'ici) — pour ouvrir Guardian complet à la même version
+const _gdnV = (function(){ try { const cs = document.currentScript, m = cs && /[?&]v=([0-9]{8}[a-z])\b/.exec(cs.src || ''); return m ? m[1] : null; } catch(e){ return null; } })();
 
 function ready(fn){ if(document.readyState!=='loading') fn(); else document.addEventListener('DOMContentLoaded', fn); }
 
@@ -182,7 +184,7 @@ ready(function(){
           fo.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0a1020;border-bottom:1px solid #1c2740;flex:0 0 auto;">'
             +'<span style="color:#38d4f5;font-weight:700;font-family:monospace;font-size:13px;display:flex;align-items:center;gap:6px;">'+_gdnLogo+(surEcran()?' AURA Guardian · complet · état du SERVEUR':' AURA Guardian · complet · état LIVE de l\'app')+'</span>'
             +'<button id="gFullClose" style="background:#2a1020;color:#ff5b7f;border:1px solid #ff5b7f;border-radius:8px;padding:6px 14px;font-weight:700;">Fermer ✕</button></div>'
-            +'<iframe src="aura-guardian.html'+(typeof DOC_V!=='undefined'?'?v='+encodeURIComponent(DOC_V):'')+'" style="flex:1 1 auto;border:0;width:100%;background:#05080f;"></iframe>';   // [GO GUARDIAN · 06/12/2026] ?v= : la page et ses scripts de la version chargée (jamais une copie en cache d'avant)
+            +'<iframe src="aura-guardian.html'+(_gdnV?'?v='+_gdnV:'')+'" style="flex:1 1 auto;border:0;width:100%;background:#05080f;"></iframe>';   // [GO GUARDIAN · 06/12/2026] ?v= : la page et ses scripts de la version chargée (jamais une copie en cache d'avant)
           document.body.appendChild(fo);
           document.getElementById('gFullClose').onclick=function(){ fo.remove(); };
         }

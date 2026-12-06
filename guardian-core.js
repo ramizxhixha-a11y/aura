@@ -24,6 +24,7 @@ try {
 if(!CFG){ console.error('[Guardian] config manquante'); return; }
 
 const Core = { results: [], lastRun: null, history: [] };
+const _GDN_V = (function(){ try { const cs = document.currentScript, m = cs && /[?&]v=([0-9]{8}[a-z])\b/.exec(cs.src || ''); return m ? m[1] : null; } catch(e){ return null; } })();   // [GO GUARDIAN · 06/12/2026] version chargée (?v= de ce script)
 
 /* ---------- utilitaires ---------- */
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
@@ -1179,7 +1180,7 @@ Core.rapportCompact = async function(){
   const res = (rep && Array.isArray(rep.results)) ? rep.results : [];
   const ordre = { crit:0, warn:1, info:2, ok:3 }, cut = (s, n) => String(s === undefined || s === null ? '' : s).slice(0, n);
   const tri = res.slice().sort((a, b) => (ordre[a && a.level] === undefined ? 4 : ordre[a.level]) - (ordre[b && b.level] === undefined ? 4 : ordre[b.level]));
-  let doc = null; try { doc = (typeof DOC_V !== 'undefined') ? String(DOC_V) : null; } catch(e){}
+  const doc = _GDN_V;
   return Object.assign({ v:1, t:(rep && rep.ts) || Date.now(), mode:(rep && rep.mode) || null, doc: doc, n: res.length }, _gdnCompte(res),
     { results: tri.slice(0, 200).map(r => ({ level:cut(r && r.level, 8), group:cut(r && r.group, 80), title:cut(r && r.title, 240), detail:cut(r && r.detail, 900), fix:cut(r && r.fix, 600) })) });
 };

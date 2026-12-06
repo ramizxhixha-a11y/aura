@@ -104,7 +104,7 @@ function pageGuardian(o) {   // guardian-config + guardian-core (réels ou d'ava
     addEventListener() {}, removeEventListener() {}, alert: m => { alertes.push(String(m)); }, indexedDB: fauxIDB(recs),
     _fsWriteBackup: async (json, nom) => { files.push({ nom, env: JSON.parse(json) }); return true; },
     buildSnapshot: () => ({ cycle: 5, savedAt: new Date().toISOString(), walletStore: { sim: {} }, agents: [{ id: 1 }], marque: 'copie de l\'écran' }),
-    _auraCerveau: { ecran: () => o.ecran !== false } };
+    _auraCerveau: { ecran: () => o.ecran !== false }, document: { currentScript: { src: 'https://ramizxhixha-a11y.github.io/aura/guardian-core.js?v=' + TOK } } };
   if (o.lien !== undefined) ctx._auraLien = { vivant: () => o.lien === true,
     etatComplet: async () => { vus.etats++; return { _type: 'aura_guardian_full', auraSavedAt: null, aura: { cycle: 999, savedAt: new Date().toISOString(), walletStore: { sim: {} }, agents: [{ id: 1 }], marque: 'SERVEUR' } }; },
     guardianServeur: async () => { vus.rapports++; return rapport(2); }, guardianResume: () => ({ t: 1, crit: 2, warn: 1, ok: 1 }) };
@@ -148,7 +148,6 @@ T('G3 guardian-core : Core.serveur (écran ? lien ? rapport ? résumé ?) et rap
   // rapportCompact sur la page qui l'appelle (runAll bouchonné : les sondes réelles sont tenues par banc-gel-guardian)
   const L = ['ok', 'warn', 'info', 'crit'];
   P.G.runAll = async () => ({ mode: 'embedded', ts: 1234, results: Array.from({ length: 250 }, (_, i) => ({ level: L[i % 4], group: 'g' + i, title: 't' + i, detail: 'x'.repeat(2000), fix: 'y'.repeat(1000) })) });
-  vm.runInContext('var DOC_V = "' + TOK + '";', P.ctx);
   const c = await P.G.rapportCompact();
   assert.strictEqual(c.n, 250); assert.strictEqual(c.crit, 62); assert.strictEqual(c.warn, 63); assert.strictEqual(c.info, 62); assert.strictEqual(c.ok, 63); assert.strictEqual(c.t, 1234); assert.strictEqual(c.doc, TOK);
   assert.strictEqual(c.results.length, 200); assert.ok(c.results.slice(0, 62).every(x => x.level === 'crit') && c.results[62].level === 'warn', 'critiques d\'abord');
@@ -162,9 +161,9 @@ function bouclier(o) {
   const mkEl = tag => { const el = { tagName: tag, style: {}, innerHTML: '', textContent: '', children: [], attrs: {}, classList: { add() {}, remove() {}, contains() { return false; } },
     appendChild(c) { this.children.push(c); c.parentNode = this; return c; }, remove() {}, setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; }, querySelectorAll() { return buttons; }, addEventListener() {} }; return el; };
   const buttons = ['json', 'text', 'backup', 'reload', 'full'].map(a => { const b = mkEl('button'); b.attrs['data-a'] = a; return b; });
-  const document = { readyState: 'complete', visibilityState: 'visible', hidden: false, head: mkEl('head'), body: { appendChild(c) { body.push(c); c.parentNode = { children: body }; return c; }, get children() { return body; } },
+  const document = { currentScript: o.sansVersion ? null : { src: 'https://ramizxhixha-a11y.github.io/aura/guardian-embed.js?v=' + TOK }, readyState: 'complete', visibilityState: 'visible', hidden: false, head: mkEl('head'), body: { appendChild(c) { body.push(c); c.parentNode = { children: body }; return c; }, get children() { return body; } },
     createElement: mkEl, getElementById(id) { if (id === 'gFullOverlay') return body.find(e => e.id === id) || null; return ids[id] || (ids[id] = mkEl('div')); }, addEventListener() {}, querySelector() { return null; } };
-  const ctx = { console, document, performance, URL, DOC_V: TOK, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, setInterval: (fn, ms) => { timers.push({ fn, ms, interval: true }); return 0; }, clearInterval() {},
+  const ctx = { console, document, performance, URL, setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length; }, setInterval: (fn, ms) => { timers.push({ fn, ms, interval: true }); return 0; }, clearInterval() {},
     alert: () => { throw new Error('alert() appelé'); },
     GuardianCore: { runAll: async function () { calls.push(arguments.length ? arguments[0] : undefined); return { mode: 'embedded', results: [{ level: 'warn', group: 'Moteur', title: 'moteur arrêté (copie)' }], ts: Date.now() }; },
       serveur: { ecran: () => o.ecran !== false, vivant: () => o.lien === true, rapport: async () => { vus.rapports++; return rapport(2); }, resume: () => (o.lien === true ? { t: 1, crit: 3, warn: 1, ok: 9 } : null) },
@@ -187,6 +186,8 @@ T('G4 bouclier d\'un ÉCRAN : ouvert → l\'analyse du SERVEUR (aucune analyse l
   assert.ok(B.body.some(e => /lien coupé — rien n'est écrit/.test(e.textContent)), 'Backup refusé : la raison en toast');
   B.buttons.find(b => b.attrs['data-a'] === 'full').onclick();
   const fo = B.body.find(e => e.id === 'gFullOverlay'); assert.ok(fo && fo.innerHTML.includes('aura-guardian.html?v=' + TOK) && /état du SERVEUR/.test(fo.innerHTML), 'Guardian complet : ?v= de la version, titre « état du SERVEUR »');
+  B = bouclier({ lien: true, sansVersion: true }); B.buttons.find(b => b.attrs['data-a'] === 'full').onclick();
+  assert.ok(B.body.find(e => e.id === 'gFullOverlay').innerHTML.includes('src="aura-guardian.html"'), 'sans version connue : l\'adresse nue (jamais « ?v=undefined »)');
   B = bouclier({ lien: false });
   await B.fab.onclick(); await new Promise(r => setImmediate(r));
   assert.strictEqual(B.vus.rapports, 0); assert.deepStrictEqual(J(B.calls), [{ code: true }]); assert.ok(/lien direct coupé/.test(B.out()));
