@@ -378,8 +378,10 @@ window._auraGetGlobalS = _auraGetGlobalS;
     try {
       var _cv = window._auraCerveau;
       if (_cv && !_cv.peutAgir()) {
-        if (_cv.ecran()) _toast('🖥 AURA tourne sur le serveur — cette tablette est un écran', 'info');
-        try { _updateBtn(false); } catch(e) {}
+        // [GO SYNCHRONISATION · 06/12/2026 21:00, Rams « le bouton play ou pause est instable quand il y a une synchronisation »] sur un ÉCRAN, le bouton
+        // montre le mode SUR LE SERVEUR (19b bouton) : avant, ▶ forcé ici et un toast à CHAQUE relance automatique (_resume toutes les 500 ms pendant 20 s
+        // après le rechargement d'une synchro, changement de mode affiché) pendant que 19b remettait ⏸ chaque seconde — 28 bascules et 16 toasts en 8 s (sonde_lien)
+        try { var _o = window._auraOrdres; if (_cv.ecran() && _o && typeof _o.bouton === 'function') _o.bouton(); else _updateBtn(false); } catch(e) {}
         return;
       }
     } catch(e) {}
@@ -707,6 +709,7 @@ window._auraGetGlobalS = _auraGetGlobalS;
   }
   function _resume() {
     if (!window._stateReady) return;          // attendre que l'état soit restauré
+    try { var _cv = window._auraCerveau; if (_cv && _cv.ecran()) return; } catch (e) {}   // [GO SYNCHRONISATION · 06/12/2026 21:00] un ÉCRAN ne relance jamais le moteur (le serveur décide)
     if (!_wantsRun() || _isRunning()) return;
     if (typeof window.startSim !== 'function' || !_hasSimTick()) return;
     window.startSim();

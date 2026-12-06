@@ -169,6 +169,27 @@ const argent = P => P.evaluate(() => ['sim', 'paperReal', 'real'].map(m => { con
   dit('synchro complète par le lien en ' + R.mesures.synchroCompleteMs + ' ms (rechargement compris) · cycle écran ' + cycT + ' ≥ serveur ' + cycS + ' · demandes dans aura-pont : ' + (gh.chemins().filter(x => /^demandes\//.test(x)).length - dem0), recharge && cycT >= cycS && gh.chemins().filter(x => /^demandes\//.test(x)).length === dem0);
   const revivant = await attendre(() => tP.evaluate(() => window._auraLienSt.etat === 'vivant' && window._auraLienSt.bases >= 1), 30000);
   dit('après rechargement : lien de nouveau « en direct »', revivant);
+  // 9b. [Rams 06/12 21:00 « le bouton play ou pause est instable quand il y a une synchronisation »] le bouton ▶ / ⏸ après la synchro (rechargement)
+  //     et à chaque changement de mode affiché : il montre le mode SUR LE SERVEUR et ne clignote pas
+  await capture(tP, '3-apres-synchro');
+  const etatsBouton = async (ms, faire) => {
+    await tP.evaluate(() => { window.__bt = []; const b = document.getElementById('simToggleBtn'); window.__btObs = new MutationObserver(() => window.__bt.push(b.textContent)); window.__btObs.observe(b, { childList: true, characterData: true, subtree: true }); window.__toasts = 0; const t0 = window.showToast; window.showToast = function (m) { if (/cette tablette est un écran/.test(String(m))) window.__toasts++; return t0.apply(this, arguments); }; });
+    if (faire) await faire();
+    await dort(ms);
+    return tP.evaluate(() => { window.__btObs.disconnect(); return { changements: window.__bt.slice(), texte: document.getElementById('simToggleBtn').textContent, toasts: window.__toasts }; });
+  };
+  const modeA = await tP.evaluate(() => _walletKey(S.tradingMode)), serveurJoue = await sP.evaluate(m => _isModeRunning(m), modeA);
+  if (process.env.SONDE_PILES) await tP.evaluate(() => { window.__piles = {}; ['startSim', 'stopSim', '_auraUpdateBtn'].forEach(n => { const f = window[n]; window[n] = function () { const k = n + ' ← ' + String(new Error().stack).split('\n').slice(2, 5).map(l => l.trim().replace(/https?:\/\/[^/]+\//, '')).join(' ← '); window.__piles[k] = (window.__piles[k] || 0) + 1; return f.apply(this, arguments); }; }); });
+  let b9 = await etatsBouton(8000, null);
+  if (process.env.SONDE_PILES) console.log('PILES ' + JSON.stringify(await tP.evaluate(() => window.__piles), null, 1));
+  dit('bouton après la synchro (' + modeA + ', serveur ' + (serveurJoue ? '▶ en marche' : '⏸ en pause') + ') : « ' + b9.texte + ' » · changements en 8 s ' + JSON.stringify(b9.changements) + ' · toasts « écran » ' + b9.toasts,
+    b9.texte === (serveurJoue ? '⏸' : '▶') && b9.changements.length === 0 && b9.toasts === 0);
+  for (const m of ['sim', 'real', 'paperReal']) {
+    const sj = await sP.evaluate(x => _isModeRunning(x), m);
+    b9 = await etatsBouton(3000, () => tP.evaluate(x => { for (let i = 0; i < 3 && _walletKey(S.tradingMode) !== x; i++) document.getElementById('tradeModeBtn').click(); }, m));
+    dit('changement de mode → ' + m + ' (serveur ' + (sj ? '▶' : '⏸') + ') : « ' + b9.texte + ' » · changements ' + JSON.stringify(b9.changements) + ' · toasts « écran » ' + b9.toasts,
+      b9.texte === (sj ? '⏸' : '▶') && b9.changements.length <= 1 && b9.toasts === 0);
+  }
   // 10. repli : tunnel coupé → l'ordre part par GitHub (même ordre), le relais le sert
   coupe = true; await tP.evaluate(() => window._auraLien.couper());
   await attendre(() => tP.evaluate(() => window._auraLienSt.etat !== 'vivant'), 10000);

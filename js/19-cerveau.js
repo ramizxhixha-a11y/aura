@@ -64,7 +64,8 @@
       if (s && s.interval) { clearInterval(s.interval); s.interval = null; }
       if (s) s.running = false;
       try { (new Function('try{_simRunning=false;_simInterval=null}catch(e){}'))(); } catch (e) {}
-      if (typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(false);
+      var O = window._auraOrdres;   // [GO SYNCHRONISATION · 06/12 21:00] le bouton montre le mode sur le SERVEUR (19b), plus ▶ forcé
+      if (O && typeof O.bouton === 'function' && ecran()) O.bouton(); else if (typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(false);
     } catch (e) {}
   }
   function relancerMoteur() {
