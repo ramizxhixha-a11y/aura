@@ -6881,7 +6881,8 @@ function _thNote(pair, signal, capPct, capPctC) {
     const T = _thState();
     if (T.pend.some(q => q.p === pair && q.k === k && q.tf === tf)) return false;   // [HORLOGE PAR MODE · 01/10/2026] + le pas de temps : EV et RE notent chacun leur bougie
     if (T.pend.length >= TH_PEND_MAX) return false;   // garde mémoire : on refuse les nouveaux, jamais ceux qui arrivent à terme
-    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3, Math.max(1.5, Number(capPct) || 2));   // sans stop connu : 2 %, comme _lossCapSweep
+    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant) — comme 10f _lossCapSweep
+    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPct) || 2 * kq));   // sans stop connu : 2 %, comme _lossCapSweep
     // l'entrée tombe dans la bougie en cours : ses extrêmes d'AVANT l'entrée sont gardés, seuls les nouveaux compteront pour la perte max
     const cur = (last.ts === s0) ? last : null;
     T.pend.push({ p: pair, k: k, t: tn, px: px, d: s > 0 ? 1 : -1, c: Math.round(Math.abs(s) * 1000) / 1000, f: f, tf: tf,
@@ -6889,7 +6890,7 @@ function _thNote(pair, signal, capPct, capPctC) {
       s: s0 - f, s0: s0, el: cur ? Number(cur.l) : px, eh: cur ? Number(cur.h) : px, hit: 0 });
     // [SENS CONTRAIRE · 27/09/2026] le même trade dans l'autre sens, avec SA perte max (10f : bonus des signaux techniques de son sens ; sinon la même)
     if (T.pendC.length < TH_PEND_MAX) {
-      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3, Math.max(1.5, Number(capPctC) || cap));
+      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPctC) || cap));
       T.pendC.push(Object.assign({}, q0, { d: -q0.d, cap: Math.round(capC * 1000) / 1000, x: q0.x.slice(), n: q0.n.map(() => null), hit: 0 }));
       if (!(T.ctSince > 0)) T.ctSince = tn;   // début de la mesure : décisions nouvelles seulement
     }
@@ -7113,7 +7114,8 @@ function _vjNote(pair, capL, capS) {
     const ids = T.vIds, v = [];
     sn.v.forEach(e => { const x = Math.round(Number(e[1]) * 1000); if (!x || typeof e[0] !== 'string') return; let i = ids.indexOf(e[0]); if (i < 0) { ids.push(e[0]); i = ids.length - 1; } v.push([i, x]); });
     if (!v.length) return false;
-    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3, Math.max(1.5, Number(c) || 2)) * 1000) / 1000;
+    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant)
+    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3 * kq, Math.max(1.5 * kq, Number(c) || 2 * kq)) * 1000) / 1000;
     const trade = (d, cap) => ({ p: pair, k: k, t: tn, px: px, d: d, c: 0, f: f, tf: tf, cap: cp(cap), x: TH_HZ.map(h => Math.floor((tn + h * f) / f) * f), n: TH_HZ.map(() => null),
       s: s0 - f, s0: s0, el: cur ? Number(cur.l) : px, eh: cur ? Number(cur.h) : px, hit: 0 });
     // [FITNESS AUX HORIZONS · 28/09/2026] le siège que chaque définition de la fitness retirerait maintenant (le plus faible) : bougie (wB) / horizons (wH) —

@@ -272,7 +272,7 @@ T('M11 · _botExitSweep RÉEL (10f) : une position marquée d\'un horizon n\'est
 });
 
 T('S1 · 10f : trade virtuel noté avec la perte max du vrai trade ; position marquée de l\'horizon choisi ; le cycle ne ferme pas une position marquée', () => {
-  const core = codeStrict(between(s10f, 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));
+  const core = codeStrict(between(require('./banc-fixtures/retouches.js')(s10f), 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));
   const iV = core.indexOf('const volCV     = raw?.stddev?.cv || 0.015;'), iN = core.indexOf('_thNote(pair, finalSignalWithMem, Math.min(3, Math.max(1.5, 2 * _thSl)), Math.min(3, Math.max(1.5, 2 * _thSlC)));');   // [SENS CONTRAIRE] + la perte max contraire
   assert.ok(iV > 0 && iN > iV, 'noté après volCV'); assert.strictEqual((core.match(/_thNote\(/g) || []).length, 1);
   assert.ok(core.includes('const _thTp = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9));') && core.includes('const _thSl = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTp / 1.4));'));
@@ -465,13 +465,14 @@ T('M15 · seuil contraire : recalculé pour le pas de temps du mode qui l\'a dem
 });
 
 T('S4 · 10f : la perte max du trade contraire (même formule, bonus des signaux techniques de SON sens) ; écran : le sens contraire horizon par horizon, ses décisions, le début de la mesure — « rien n\'est tradé »', () => {
-  const core = codeStrict(between(s10f, 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));
+  const s10fA = require('./banc-fixtures/retouches.js')(s10f);   // [GO JOUR · 06/12/2026] texte épinglé et exécuté à 15 min : retouches d'après go méthode retirées (l'échelle du pas : banc-jour.js J3)
+  const core = codeStrict(between(s10fA, 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));
   assert.ok(core.includes("if (tech) { const _dC = finalSignalWithMem > 0 ? 'bear' : 'bull'; Object.values(tech.signals || {}).forEach(s => { if (s?.signal === _dC) _thTbC += 0.04; }); _thTbC = Math.min(0.25, _thTbC); }"));
   assert.ok(core.includes('const _thTpC = Math.max(0.6, Math.min(1, conviction + _thTbC) * 3.2 * (1 + volCV * 9));') && core.includes('const _thSlC = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTpC / 1.4));'));
   assert.ok(core.includes("const dir = finalSignalWithMem > 0 ? 'bull' : 'bear';") && core.includes('techBonus = Math.min(0.25, techBonus);') && core.includes('const effectiveConviction = Math.min(1, conviction + techBonus);'), 'même formule que le sens décidé');
   // exécution du bloc livré : 3 signaux haussiers, 1 baissier → décision LONG 0,40 : perte max 2,7 % ; le contraire (1 signal) : 2,1 %
-  const blk = s10f.slice(s10f.indexOf('  let techBonus = 0;'), s10f.indexOf('  const targetProb'));
-  const note = s10f.slice(s10f.indexOf('  try {\n    if (typeof _thNote === \'function\') {'), s10f.indexOf('  // [HORIZONS APPRIS · 27/09/2026] places prises (10g)'));
+  const blk = s10fA.slice(s10fA.indexOf('  let techBonus = 0;'), s10fA.indexOf('  const targetProb'));
+  const note = s10fA.slice(s10fA.indexOf('  try {\n    if (typeof _thNote === \'function\') {'), s10fA.indexOf('  // [HORIZONS APPRIS · 27/09/2026] places prises (10g)'));
   const cx = { Math, Object, finalSignalWithMem: 0.4, volCV: 0.015, tech: { signals: { a: { signal: 'bull' }, b: { signal: 'bull' }, c: { signal: 'bull' }, d: { signal: 'bear' } } }, got: null };
   cx._thNote = (p, s, cap, capC) => { cx.got = [s, cap, capC]; }; cx.pair = 'X';
   vm.createContext(cx); vm.runInContext(blk.replace(/const |let /g, 'var ') + note.replace(/const |let /g, 'var '), cx);

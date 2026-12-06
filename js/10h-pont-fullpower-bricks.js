@@ -163,10 +163,12 @@ function _manPlan(pair, light) {
   let tech = null; try { tech = (typeof getTechSignals === 'function') ? getTechSignals(pair) : null; } catch(e) {}
   const volCV = (tech && tech.raw && tech.raw.stddev && tech.raw.stddev.cv) || 0.015;
   const tb = (d) => { let b = 0; if (tech) Object.values(tech.signals || {}).forEach(s => { if (s && s.signal === d) b += 0.04; }); return Math.min(0.25, b); };
+  // [GO JOUR · 06/12/2026] à l'échelle du pas du mode, comme 10f (18d : k mesuré ; 15 min : 1, comme avant) — la fiche propose la règle des bots du mode
+  const _k = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;
   const lv = (side) => {
     const ec = Math.min(1, conv + tb(side === 'long' ? 'bull' : 'bear'));
-    const tp = Math.max(0.6, ec * 3.2 * (1 + volCV * 9));
-    const sl = Math.max(0.45, Math.min((volCV * 100) * 1.4, tp / 1.4));
+    const tp = Math.max(0.6 * _k, ec * 3.2 * (_k + volCV * 9));
+    const sl = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, tp / 1.4));
     return { ec, tp, sl };
   };
   plan.volCV = volCV;

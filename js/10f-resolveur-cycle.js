@@ -187,28 +187,34 @@ function _resolvePairCycleCore(pair, ps) {
   const volCV     = raw?.stddev?.cv || 0.015;
   // [HORIZONS APPRIS · 27/09/2026] la décision de ce cycle devient un trade virtuel au dernier prix réel, jugé à 15 min, 30 min, 1 h, 2 h et 4 h
   // (tradé ou non), avec la perte max qu'aurait le vrai trade : 2 × stop prévu (même formule que slPctE plus bas), bornée 1,5-3 % (_lossCapSweep)
+  // [GO JOUR · 06/12/2026] k = échelle du pas du mode (18d, mesurée ; 15 min = 1) : volCV ramené à 15 min (÷ k), résultat remis à l'échelle (× k) —
+  // max(a·k, c·(k + volCV·9)) = k·max(a, c·(1 + (volCV/k)·9)) ; le bruit volCV·140 est déjà à l'échelle du pas. À 15 min : les formules d'avant.
+  const _k = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;
   try {
     if (typeof _thNote === 'function') {
-      const _thTp = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9));
-      const _thSl = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTp / 1.4));
+      const _thTp = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9));
+      const _thSl = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, _thTp / 1.4));
       // [SENS CONTRAIRE · 27/09/2026] la perte max qu'aurait le trade CONTRAIRE (jugé à part, jamais tradé) : même formule, avec le bonus des signaux
       // techniques de SON sens (techBonus ci-dessus compte ceux du sens décidé)
       let _thTbC = 0;
       if (tech) { const _dC = finalSignalWithMem > 0 ? 'bear' : 'bull'; Object.values(tech.signals || {}).forEach(s => { if (s?.signal === _dC) _thTbC += 0.04; }); _thTbC = Math.min(0.25, _thTbC); }
-      const _thTpC = Math.max(0.6, Math.min(1, conviction + _thTbC) * 3.2 * (1 + volCV * 9));
-      const _thSlC = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTpC / 1.4));
-      _thNote(pair, finalSignalWithMem, Math.min(3, Math.max(1.5, 2 * _thSl)), Math.min(3, Math.max(1.5, 2 * _thSlC)));
+      const _thTpC = Math.max(0.6 * _k, Math.min(1, conviction + _thTbC) * 3.2 * (_k + volCV * 9));
+      const _thSlC = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, _thTpC / 1.4));
+      _thNote(pair, finalSignalWithMem, Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSl)), Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSlC)));
       // [BILAN AUX HORIZONS · 27/09/2026] les deux trades de la paire — long et short, chacun sa perte max — jugent chaque voix dans SON sens,
       // que la décision soit nulle ou non (03 _vjNote : votes posés par _dcConsensus à ce cycle)
-      const _thCapD = Math.min(3, Math.max(1.5, 2 * _thSl)), _thCapC = Math.min(3, Math.max(1.5, 2 * _thSlC));
+      const _thCapD = Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSl)), _thCapC = Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSlC));   // [GO JOUR · 06/12/2026] × k
       if (typeof _vjNote === 'function') _vjNote(pair, finalSignalWithMem > 0 ? _thCapD : _thCapC, finalSignalWithMem > 0 ? _thCapC : _thCapD);
     }
   } catch(e) {}
   // [HORIZONS APPRIS · 27/09/2026] places prises (10g) : le cycle a tourné pour noter la décision (et juger les voix sur l'avenir) — rien ne s'ouvre ni ne se ferme
   // ici ; la décision commune de la paire (ps._dc) est donc à jour : la bascule (07) peut fermer une position non marquée même quand les places sont prises
-  if (typeof window !== 'undefined' && window.__thNoteOnly) return;
+  // [GO JOUR · 06/12/2026] … sauf la paire qui TIENT une position : elle se gère (bloc botPos plus bas : « Signal inversé », Timeout, hardTime —
+  // puis retour, jamais d'ouverture). Avant, places prises = aucune de ces sorties pour personne : à la bougie du jour, trois positions qui stagnent
+  // gardaient les trois places des semaines (seuls TP / SL / perte max, sur le prix). EV seulement (10g pose __thNoteOnly).
+  if (typeof window !== 'undefined' && window.__thNoteOnly && !(S.openPositions || []).some(p => p && p.pair === pair)) return;
   const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;
-  const volFilter = volCV>0.05?0.85:volCV<0.008?1.10:1.0;
+  const volFilter = (volCV/_k)>0.05?0.85:(volCV/_k)<0.008?1.10:1.0;   // [GO JOUR · 06/12/2026] volatilité ramenée à 15 min (÷ k) : au jour, volCV > 0,05 presque toujours (mise × 0,85 sinon)
   const minConv   = 0.48;
 
   if(!ps.userCycleSet) {
@@ -329,8 +335,8 @@ function _resolvePairCycleCore(pair, ps) {
       :((botPos.entryPrice-ps.price)/botPos.entryPrice*100);
     _posMark(botPos, ps.price);   // [GO LEVIER · 18/10/2026] (ETAT n° 29) P&L latent = ce que closePosition réaliserait (02 : exposition, perte bornée à la mise) — avant sur la mise
 
-    const tpPct=Math.max(1.2,effectiveConviction*4.5*(1+volCV*8));
-    const slPct=Math.max(0.6,tpPct*0.35);
+    const tpPct=Math.max(1.2*_k,effectiveConviction*4.5*(_k+volCV*8));   // [GO JOUR · 06/12/2026] à l'échelle du pas (k, plus haut)
+    const slPct=Math.max(0.6*_k,tpPct*0.35);
     // [1b-a · 14/09/2026] les cibles TP/SL (conviction + volatilité DU MOMENT) sont calculées ici et ÉCRITES sur la
     // position ; la vérification prix (TP, SL, breakeven) tourne dans le battement, à chaque tick, dans
     // _botExitSweep ci-dessous — plus seulement à la résolution (en EV/RE : seulement quand une bougie Binance se
@@ -404,7 +410,7 @@ function _resolvePairCycleCore(pair, ps) {
   let _fiscalSeuilFactor = 1.0;
   try {
     if (typeof fiscalBotAdvicePerPair === 'function') {
-      const _tpGuess = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9)); // même formule que tpPctE
+      const _tpGuess = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9)); // même formule que tpPctE
       const _adv = fiscalBotAdvicePerPair(pair, _tpGuess);
       _fiscalSeuilFactor = _adv.seuilFactor || 1.0;
       if (_adv.advice === 'défavorable' && (S.cycle % 8 === 0)) {
@@ -414,7 +420,7 @@ function _resolvePairCycleCore(pair, ps) {
     }
   } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
   // Gain visé (même formule que le TP réel tpPctE plus bas), en fraction.
-  const _tpFrac     = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9)) / 100;
+  const _tpFrac     = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9)) / 100;
   // Gain net espéré = gain - frais aller-retour - impôt sur le gain net de frais.
   const _gainAfterFees = _tpFrac - _feePct;
   const _gainNet       = _gainAfterFees - Math.max(0, _gainAfterFees) * _taxPct;
@@ -595,13 +601,13 @@ function _resolvePairCycleCore(pair, ps) {
     finalStake = _checkPaperRealStakeLimit(stakeUsdt, pair, side);
   }
 
-  const tpPctE=Math.max(0.6,effectiveConviction*3.2*(1+volCV*9));   // ★ 05/07 : TP plancher 0.7->0.6% (plus atteignable, reste >4x le gain net minimum)
+  const tpPctE=Math.max(0.6*_k,effectiveConviction*3.2*(_k+volCV*9));   // ★ 05/07 : TP plancher 0.7->0.6% (plus atteignable, reste >4x le gain net minimum) · [GO JOUR · 06/12/2026] × k (pas du mode)
   // SL adapté à la volatilité : placé HORS du bruit du marché (1.2× le bruit), mais
   // borné à TP/1.5 pour garder un ratio gain/perte favorable (>= 1.5). L'ancien
   // SL = TP×0.42 (0.35-1.1%) tombait DANS le bruit crypto (±0.5-1%/min) : touché par
   // le bruit, le trade sortait en perte puis le prix repartait dans le bon sens.
   const _slNoise = (volCV * 100) * 1.4;   // ★ 05/07 : 1.2x -> 1.4x le bruit (le journal montrait encore des sorties-bruit a -0.5/-0.9%)
-  const slPctE   = Math.max(0.45, Math.min(_slNoise, tpPctE / 1.4));   // plancher 0.35->0.45, ratio min 1.4 (gain/perte reste favorable)
+  const slPctE   = Math.max(0.45*_k, Math.min(_slNoise, tpPctE / 1.4));   // plancher 0.35->0.45, ratio min 1.4 (gain/perte reste favorable)
   const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);
   const slE   =ps.price*(1-(side==='long'?1:-1)*slPctE/100);
 
@@ -613,6 +619,7 @@ function _resolvePairCycleCore(pair, ps) {
   // fantomes annoncant un trade qui n'existe pas.
   if(!np) return;
   np.tp=tpE; np.sl=slE; np._holdCycles=0;
+  try { const _ntf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)
   try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}
   // [HORIZONS APPRIS · 27/09/2026] la position est MARQUÉE de l'horizon prouvé que cette conviction atteint (03 _thPick) : tenue jusqu'à la clôture
   // de sa bougie de sortie (_botExitSweep), comme le trade virtuel qui l'a prouvée — seulement si elle a été ouverte dans le sens décidé (l'entonnoir
@@ -724,7 +731,7 @@ window._botExitSweep = function _botExitSweep() {
         var _staleTicks = pos._pathStale; pos._pathStale = 0;
         // [HORIZONS APPRIS · 27/09/2026] position marquée d'un horizon : son stop est la perte max (même formule que _lossCapSweep), pas le SL
         var _stopLv = Number(pos.sl);
-        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _capPc = Math.min(3, Math.max(1.5, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }
+        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas de la position, 18d)
         if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {
           pos._forcedExitPx = _stopLv;
           var _slPnl = (isLong ? (_stopLv - entry) / entry : (entry - _stopLv) / entry) * 100;
@@ -802,8 +809,9 @@ window._botExitSweep = function _botExitSweep() {
       } else {
         // Repli (AA, ou position EV avant que 09d1 n'ait posé ses niveaux — le tick suivant l'ouverture) : le % de conviction
         // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.
-        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);
-        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6, tpPct * 0.35);
+        var _kf = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas de la position (18d)
+        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : _kf * Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);
+        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6 * _kf, tpPct * 0.35);
         if (pnlPct > tpPct * 0.45) {
           var be = entry * (1 + (isLong ? 0.001 : -0.001));
           if (isLong  && (!pos.sl || pos.sl < be)) pos.sl = be;
@@ -854,7 +862,8 @@ window._lossCapSweep = function _lossCapSweep() {
           var pnlPct = isLong ? (px - entry) / entry * 100 : (entry - px) / entry * 100;
           var slPct = 1.0;
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
-          var cap = Math.min(3, Math.max(1.5, 2 * slPct));
+          var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
+          var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
           if (pnlPct <= -cap) {
             try {
               if (S.chainLog) {

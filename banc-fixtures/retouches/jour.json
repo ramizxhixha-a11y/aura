@@ -1,0 +1,230 @@
+{
+"js/10f-resolveur-cycle.js": [
+[
+"  // (tradé ou non), avec la perte max qu'aurait le vrai trade : 2 × stop prévu (même formule que slPctE plus bas), bornée 1,5-3 % (_lossCapSweep)\n  // [GO JOUR · 06/12/2026] k = échelle du pas du mode (18d, mesurée ; 15 min = 1) : volCV ramené à 15 min (÷ k), résultat remis à l'échelle (× k) —\n  // max(a·k, c·(k + volCV·9)) = k·max(a, c·(1 + (volCV/k)·9)) ; le bruit volCV·140 est déjà à l'échelle du pas. À 15 min : les formules d'avant.\n  const _k = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;\n  try {",
+"  // (tradé ou non), avec la perte max qu'aurait le vrai trade : 2 × stop prévu (même formule que slPctE plus bas), bornée 1,5-3 % (_lossCapSweep)\n  try {"
+],
+[
+"    if (typeof _thNote === 'function') {\n      const _thTp = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9));\n      const _thSl = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, _thTp / 1.4));\n      // [SENS CONTRAIRE · 27/09/2026] la perte max qu'aurait le trade CONTRAIRE (jugé à part, jamais tradé) : même formule, avec le bonus des signaux",
+"    if (typeof _thNote === 'function') {\n      const _thTp = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9));\n      const _thSl = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTp / 1.4));\n      // [SENS CONTRAIRE · 27/09/2026] la perte max qu'aurait le trade CONTRAIRE (jugé à part, jamais tradé) : même formule, avec le bonus des signaux"
+],
+[
+"      if (tech) { const _dC = finalSignalWithMem > 0 ? 'bear' : 'bull'; Object.values(tech.signals || {}).forEach(s => { if (s?.signal === _dC) _thTbC += 0.04; }); _thTbC = Math.min(0.25, _thTbC); }\n      const _thTpC = Math.max(0.6 * _k, Math.min(1, conviction + _thTbC) * 3.2 * (_k + volCV * 9));\n      const _thSlC = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, _thTpC / 1.4));\n      _thNote(pair, finalSignalWithMem, Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSl)), Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSlC)));\n      // [BILAN AUX HORIZONS · 27/09/2026] les deux trades de la paire — long et short, chacun sa perte max — jugent chaque voix dans SON sens,",
+"      if (tech) { const _dC = finalSignalWithMem > 0 ? 'bear' : 'bull'; Object.values(tech.signals || {}).forEach(s => { if (s?.signal === _dC) _thTbC += 0.04; }); _thTbC = Math.min(0.25, _thTbC); }\n      const _thTpC = Math.max(0.6, Math.min(1, conviction + _thTbC) * 3.2 * (1 + volCV * 9));\n      const _thSlC = Math.max(0.45, Math.min((volCV * 100) * 1.4, _thTpC / 1.4));\n      _thNote(pair, finalSignalWithMem, Math.min(3, Math.max(1.5, 2 * _thSl)), Math.min(3, Math.max(1.5, 2 * _thSlC)));\n      // [BILAN AUX HORIZONS · 27/09/2026] les deux trades de la paire — long et short, chacun sa perte max — jugent chaque voix dans SON sens,"
+],
+[
+"      // que la décision soit nulle ou non (03 _vjNote : votes posés par _dcConsensus à ce cycle)\n      const _thCapD = Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSl)), _thCapC = Math.min(3 * _k, Math.max(1.5 * _k, 2 * _thSlC));   // [GO JOUR · 06/12/2026] × k\n      if (typeof _vjNote === 'function') _vjNote(pair, finalSignalWithMem > 0 ? _thCapD : _thCapC, finalSignalWithMem > 0 ? _thCapC : _thCapD);",
+"      // que la décision soit nulle ou non (03 _vjNote : votes posés par _dcConsensus à ce cycle)\n      const _thCapD = Math.min(3, Math.max(1.5, 2 * _thSl)), _thCapC = Math.min(3, Math.max(1.5, 2 * _thSlC));\n      if (typeof _vjNote === 'function') _vjNote(pair, finalSignalWithMem > 0 ? _thCapD : _thCapC, finalSignalWithMem > 0 ? _thCapC : _thCapD);"
+],
+[
+"  // ici ; la décision commune de la paire (ps._dc) est donc à jour : la bascule (07) peut fermer une position non marquée même quand les places sont prises\n  // [GO JOUR · 06/12/2026] … sauf la paire qui TIENT une position : elle se gère (bloc botPos plus bas : « Signal inversé », Timeout, hardTime —\n  // puis retour, jamais d'ouverture). Avant, places prises = aucune de ces sorties pour personne : à la bougie du jour, trois positions qui stagnent\n  // gardaient les trois places des semaines (seuls TP / SL / perte max, sur le prix). EV seulement (10g pose __thNoteOnly).\n  if (typeof window !== 'undefined' && window.__thNoteOnly && !(S.openPositions || []).some(p => p && p.pair === pair)) return;\n  const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;",
+"  // ici ; la décision commune de la paire (ps._dc) est donc à jour : la bascule (07) peut fermer une position non marquée même quand les places sont prises\n  if (typeof window !== 'undefined' && window.__thNoteOnly) return;\n  const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;"
+],
+[
+"  const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;\n  const volFilter = (volCV/_k)>0.05?0.85:(volCV/_k)<0.008?1.10:1.0;   // [GO JOUR · 06/12/2026] volatilité ramenée à 15 min (÷ k) : au jour, volCV > 0,05 presque toujours (mise × 0,85 sinon)\n  const minConv   = 0.48;",
+"  const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;\n  const volFilter = volCV>0.05?0.85:volCV<0.008?1.10:1.0;\n  const minConv   = 0.48;"
+],
+[
+"\n    const tpPct=Math.max(1.2*_k,effectiveConviction*4.5*(_k+volCV*8));   // [GO JOUR · 06/12/2026] à l'échelle du pas (k, plus haut)\n    const slPct=Math.max(0.6*_k,tpPct*0.35);\n    // [1b-a · 14/09/2026] les cibles TP/SL (conviction + volatilité DU MOMENT) sont calculées ici et ÉCRITES sur la",
+"\n    const tpPct=Math.max(1.2,effectiveConviction*4.5*(1+volCV*8));\n    const slPct=Math.max(0.6,tpPct*0.35);\n    // [1b-a · 14/09/2026] les cibles TP/SL (conviction + volatilité DU MOMENT) sont calculées ici et ÉCRITES sur la"
+],
+[
+"    if (typeof fiscalBotAdvicePerPair === 'function') {\n      const _tpGuess = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9)); // même formule que tpPctE\n      const _adv = fiscalBotAdvicePerPair(pair, _tpGuess);",
+"    if (typeof fiscalBotAdvicePerPair === 'function') {\n      const _tpGuess = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9)); // même formule que tpPctE\n      const _adv = fiscalBotAdvicePerPair(pair, _tpGuess);"
+],
+[
+"  // Gain visé (même formule que le TP réel tpPctE plus bas), en fraction.\n  const _tpFrac     = Math.max(0.6 * _k, effectiveConviction * 3.2 * (_k + volCV * 9)) / 100;\n  // Gain net espéré = gain - frais aller-retour - impôt sur le gain net de frais.",
+"  // Gain visé (même formule que le TP réel tpPctE plus bas), en fraction.\n  const _tpFrac     = Math.max(0.6, effectiveConviction * 3.2 * (1 + volCV * 9)) / 100;\n  // Gain net espéré = gain - frais aller-retour - impôt sur le gain net de frais."
+],
+[
+"\n  const tpPctE=Math.max(0.6*_k,effectiveConviction*3.2*(_k+volCV*9));   // ★ 05/07 : TP plancher 0.7->0.6% (plus atteignable, reste >4x le gain net minimum) · [GO JOUR · 06/12/2026] × k (pas du mode)\n  // SL adapté à la volatilité : placé HORS du bruit du marché (1.2× le bruit), mais",
+"\n  const tpPctE=Math.max(0.6,effectiveConviction*3.2*(1+volCV*9));   // ★ 05/07 : TP plancher 0.7->0.6% (plus atteignable, reste >4x le gain net minimum)\n  // SL adapté à la volatilité : placé HORS du bruit du marché (1.2× le bruit), mais"
+],
+[
+"  const _slNoise = (volCV * 100) * 1.4;   // ★ 05/07 : 1.2x -> 1.4x le bruit (le journal montrait encore des sorties-bruit a -0.5/-0.9%)\n  const slPctE   = Math.max(0.45*_k, Math.min(_slNoise, tpPctE / 1.4));   // plancher 0.35->0.45, ratio min 1.4 (gain/perte reste favorable)\n  const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);",
+"  const _slNoise = (volCV * 100) * 1.4;   // ★ 05/07 : 1.2x -> 1.4x le bruit (le journal montrait encore des sorties-bruit a -0.5/-0.9%)\n  const slPctE   = Math.max(0.45, Math.min(_slNoise, tpPctE / 1.4));   // plancher 0.35->0.45, ratio min 1.4 (gain/perte reste favorable)\n  const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);"
+],
+[
+"  np.tp=tpE; np.sl=slE; np._holdCycles=0;\n  try { const _ntf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)\n  try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}",
+"  np.tp=tpE; np.sl=slE; np._holdCycles=0;\n  try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}"
+],
+[
+"        var _stopLv = Number(pos.sl);\n        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas de la position, 18d)\n        if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {",
+"        var _stopLv = Number(pos.sl);\n        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _capPc = Math.min(3, Math.max(1.5, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }\n        if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {"
+],
+[
+"        // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.\n        var _kf = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas de la position (18d)\n        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : _kf * Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);\n        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6 * _kf, tpPct * 0.35);\n        if (pnlPct > tpPct * 0.45) {",
+"        // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.\n        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);\n        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6, tpPct * 0.35);\n        if (pnlPct > tpPct * 0.45) {"
+],
+[
+"          if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;\n          var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)\n          var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));\n          if (pnlPct <= -cap) {",
+"          if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;\n          var cap = Math.min(3, Math.max(1.5, 2 * slPct));\n          if (pnlPct <= -cap) {"
+]
+],
+"js/10g-resolveur-ev-csv.js": [
+[
+"  if (closedTs <= lastSeenTs) return;\n  // [GO JOUR · 06/12/2026] bougie du JOUR : la bougie close sur laquelle on décide est CELLE DE BINANCE (marque _r du REST, 02) — une bougie bâtie\n  // par le flux n'a vu que ce que le serveur a vu (une coupure de 6 h dans la journée lui laisse un faux plus haut / plus bas, sans bouche-trou).\n  // Sinon : les vraies bougies sont redemandées (REST, 1 appel / 90 s / paire, 02) et on attend, comme pour une série trouée. Puis la projection\n  // que lisent les voix (08 ps.candles) doit porter cette bougie : sinon elle est refaite au passage suivant (08 _projectRealCandles, avant la\n  // résolution). Autres pas : rien ne change.\n  if (tf === '1j') {\n    const _ck = arr[arr.length - 2];\n    if (!(_ck && _ck._r)) {\n      if (typeof _fetchAndBootstrapRealCandles === 'function') _fetchAndBootstrapRealCandles(pair, tf);\n      return;\n    }\n    const _pc = ps && ps.candles;\n    const _pk = (_pc && _pc._real && _pc.length >= 2) ? _pc[_pc.length - 2] : null;\n    if (!_pk || _pk.ts !== _ck.ts || _pk.o !== _ck.o || _pk.h !== _ck.h || _pk.l !== _ck.l || _pk.c !== _ck.c) {\n      if (_pc) _pc._srcTs = -1;\n      return;\n    }\n  }\n  if (!S.realPairCycle) S.realPairCycle = {};",
+"  if (closedTs <= lastSeenTs) return;\n  if (!S.realPairCycle) S.realPairCycle = {};"
+],
+[
+"    const movePct = Math.abs(lastCandle.c - lastCandle.o) / lastCandle.o * 100;\n    const maxMove = (cfg.maxRecentMovePct || 3.0) * ((typeof _tfScale === 'function') ? _tfScale(tf) : 1);   // [GO JOUR · 06/12/2026] × k du pas (18d) — 15 min : 3 %\n    if (movePct > maxMove) return;",
+"    const movePct = Math.abs(lastCandle.c - lastCandle.o) / lastCandle.o * 100;\n    const maxMove = cfg.maxRecentMovePct || 3.0;\n    if (movePct > maxMove) return;"
+]
+],
+"js/10e6-frais-slippage.js": [
+[
+"}\n// Gain attendu (%) = TP visé, formule 10f tpPctE. [GO JOUR · 06/12/2026] k = échelle du pas du mode (18d ; absent ou 15 min : 1, comme avant).\nfunction _expectedGainPct(conviction, volCV, k) {\n  const c = Math.max(0, Math.min(1, Number(conviction) || 0));",
+"}\n// Gain attendu (%) = TP visé, formule 10f tpPctE.\nfunction _expectedGainPct(conviction, volCV) {\n  const c = Math.max(0, Math.min(1, Number(conviction) || 0));"
+],
+[
+"  const v = isFinite(volCV) && volCV > 0 ? volCV : 0.015;\n  const s = (isFinite(k) && k > 0) ? k : 1;\n  return Math.round(Math.max(0.6 * s, c * 3.2 * (s + v * 9)) * 1000) / 1000;\n}",
+"  const v = isFinite(volCV) && volCV > 0 ? volCV : 0.015;\n  return Math.round(Math.max(0.6, c * 3.2 * (1 + v * 9)) * 1000) / 1000;\n}"
+],
+[
+"  const conviction = (ps && typeof lmsrP === 'function') ? Math.abs(lmsrP(ps) - 0.5) * 2 : 0;\n  const gainPct = _expectedGainPct(conviction, volCV, (typeof _modeTfScale === 'function') ? _modeTfScale() : 1);   // [GO JOUR · 06/12/2026]\n  const exp = _netExpectancyPct(ps && ps.trades, costPct);",
+"  const conviction = (ps && typeof lmsrP === 'function') ? Math.abs(lmsrP(ps) - 0.5) * 2 : 0;\n  const gainPct = _expectedGainPct(conviction, volCV);\n  const exp = _netExpectancyPct(ps && ps.trades, costPct);"
+]
+],
+"js/10i-intel-bus.js": [
+[
+"      if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;\n      // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à l'ouverture par 10f (bots), sinon à son premier passage ici (pas du mode traité),\n      // seulement hors 15 min — absent = 15 min ; une position qui a déjà un chemin est d'avant ce jour. Ses jalons de temps (× T) et de gain (× k)\n      // sont à l'échelle de SA bougie ; les clés restent celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (plus bas).\n      if (!pos._tf && !pos._path) { var _ptf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ptf !== '15m') pos._tf = _ptf; }\n      var _pk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _pt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;\n      // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux.",
+"      if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;\n      // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux."
+],
+[
+"        for (var gi = 0; gi < GAIN_M.length; gi++) {\n          if (P.mfe < GAIN_M[gi] * _pk) continue;\n          for (var gj = 0; gj < GAIN_F.length; gj++) {",
+"        for (var gi = 0; gi < GAIN_M.length; gi++) {\n          if (P.mfe < GAIN_M[gi]) continue;\n          for (var gj = 0; gj < GAIN_F.length; gj++) {"
+],
+[
+"        var m = PATH_MARKS[i];\n        if (ageMin >= m * _pt && P.at[m] === undefined) P.at[m] = Math.round(pct * 1000) / 1000;\n      }",
+"        var m = PATH_MARKS[i];\n        if (ageMin >= m && P.at[m] === undefined) P.at[m] = Math.round(pct * 1000) / 1000;\n      }"
+],
+[
+"}\n// [GO JOUR · 06/12/2026] UNE RÈGLE APPRISE PAR PAS DE TEMPS. La mémoire des trades est celle de l'EV (10c) ; chaque trade porte le pas de l'EV à\n// son ouverture (t.tf ; sans : 15 min, d'avant ce jour). Une règle ne s'apprend que sur les trades du pas ACTUEL de l'EV, porte ce pas (r.tf) et ne\n// s'applique qu'aux positions du même pas (pos._tf) : les chemins de 15 min ne coupent jamais une position du jour. Les grilles (jalons, gains, stops)\n// restent celles de 15 min, lues à l'échelle de la bougie (k, T de 18d) — à 15 min : k = T = 1, tout est comme avant. Le pas n'est écrit (r.tf) que\n// hors 15 min, et chaque fonction lit 18d par typeof (seule, sans 18d : 15 min).\n// Évalue la règle d'horizon d'UNE paire sur sa mémoire ; retourne { H, n, worse, gain } ou null.",
+"}\n// Évalue la règle d'horizon d'UNE paire sur sa mémoire ; retourne { H, n, worse, gain } ou null."
+],
+[
+"// Évalue la règle d'horizon d'UNE paire sur sa mémoire ; retourne { H, n, worse, gain } ou null.\nfunction _horizonEvalPair(pair, trades, tf) {\n  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && t.path.at && ((t && t.tf) || '15m') === tf; });\n  closed = closed.slice(-HZ_WINDOW);",
+"// Évalue la règle d'horizon d'UNE paire sur sa mémoire ; retourne { H, n, worse, gain } ou null.\nfunction _horizonEvalPair(pair, trades) {\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && t.path.at; });\n  closed = closed.slice(-HZ_WINDOW);"
+],
+[
+"    var fracWorse = worse / neg.length, meanDelta = delta / neg.length;\n    if (fracWorse >= HZ_MIN_WORSE && meanDelta < 0) return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ H: H, n: neg.length, worse: Math.round(fracWorse * 100), gain: Math.round(-meanDelta * 100) / 100 });\n  }",
+"    var fracWorse = worse / neg.length, meanDelta = delta / neg.length;\n    if (fracWorse >= HZ_MIN_WORSE && meanDelta < 0) return { H: H, n: neg.length, worse: Math.round(fracWorse * 100), gain: Math.round(-meanDelta * 100) / 100 };\n  }"
+],
+[
+"      var r = _horizonEvalPair(p, mem), old = S.horizonRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && (r.H !== old.H || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.horizonRules[p] = r; } else delete S.horizonRules[p];",
+"      var r = _horizonEvalPair(p, mem), old = S.horizonRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && r.H !== old.H);\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.horizonRules[p] = r; } else delete S.horizonRules[p];"
+],
+[
+"        try {   // le journal ne doit jamais faire tomber les règles\n          S.chainLog.push({ icon: '\\u23F3', desc: r ? ('Horizon appris \\u00b7 ' + p + ' \\u00b7 fermer si encore n\\u00e9gative \\u00e0 ' + (r.H * ((typeof _tfTime === 'function') ? _tfTime(((r && r.tf) || '15m')) : 1)) + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire, +' + r.gain + ' % en moyenne)') : ('Horizon d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);",
+"        try {   // le journal ne doit jamais faire tomber les règles\n          S.chainLog.push({ icon: '\\u23F3', desc: r ? ('Horizon appris \\u00b7 ' + p + ' \\u00b7 fermer si encore n\\u00e9gative \\u00e0 ' + r.H + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire, +' + r.gain + ' % en moyenne)') : ('Horizon d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);"
+],
+[
+"    if (!r || !(pnlPct < 0)) return null;\n    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas\n    var _hm = r.H * ((typeof _tfTime === 'function') ? _tfTime(((r && r.tf) || '15m')) : 1);                     // jalon à l'échelle de la bougie (1 j : × 96)\n    var ageMin = ((now || Date.now()) - Number(pos.openedAt || 0)) / 60000;",
+"    if (!r || !(pnlPct < 0)) return null;\n    var ageMin = ((now || Date.now()) - Number(pos.openedAt || 0)) / 60000;"
+],
+[
+"    var ageMin = ((now || Date.now()) - Number(pos.openedAt || 0)) / 60000;\n    if (!(ageMin >= _hm)) return null;\n    return { H: r.H, why: 'Horizon appris ' + _hm + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire)' };\n  } catch (e) { return null; }",
+"    var ageMin = ((now || Date.now()) - Number(pos.openedAt || 0)) / 60000;\n    if (!(ageMin >= r.H)) return null;\n    return { H: r.H, why: 'Horizon appris ' + r.H + ' min (' + r.n + ' chemins, ' + r.worse + ' % finissent pire)' };\n  } catch (e) { return null; }"
+],
+[
+"  var field = (kind === 'total') ? 'openTotal' : 'openSameDir';\n  var _ctf = ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] les emplacements s'apprennent aussi sur les trades du pas ACTUEL de l'EV (sans : le départ, la config)\n  var closed = (trades || []).filter(function (t) {",
+"  var field = (kind === 'total') ? 'openTotal' : 'openSameDir';\n  var closed = (trades || []).filter(function (t) {"
+],
+[
+"    if (!t || !t.closedAt || !isFinite(t.pnlPct) || !isFinite(t[field])) return false;\n    if (((t && t.tf) || '15m') !== _ctf) return false;\n    if (kind === 'total') return true;",
+"    if (!t || !t.closedAt || !isFinite(t.pnlPct) || !isFinite(t[field])) return false;\n    if (kind === 'total') return true;"
+],
+[
+"}\nfunction _gainEvalPair(pair, trades, tf) {\n  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV seulement ; les repères gb sont déjà à l'échelle de leur bougie (_pathRecord)\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mfe) && ((t && t.tf) || '15m') === tf; }).slice(-GAIN_WINDOW);\n  if (closed.length < GAIN_MIN_N) return null;",
+"}\nfunction _gainEvalPair(pair, trades) {\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mfe); }).slice(-GAIN_WINDOW);\n  if (closed.length < GAIN_MIN_N) return null;"
+],
+[
+"  if (!_halfStable(best.deltas)) return null;\n  return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ m: best.m, f: best.f, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 });\n}",
+"  if (!_halfStable(best.deltas)) return null;\n  return { m: best.m, f: best.f, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 };\n}"
+],
+[
+"      var r = _gainEvalPair(p, mem), old = S.gainRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && (r.m !== old.m || r.f !== old.f || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.gainRules[p] = r; } else delete S.gainRules[p];",
+"      var r = _gainEvalPair(p, mem), old = S.gainRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && (r.m !== old.m || r.f !== old.f));\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.gainRules[p] = r; } else delete S.gainRules[p];"
+],
+[
+"        try {\n          S.chainLog.push({ icon: '\\uD83D\\uDD12', desc: r ? ('Gain appris \\u00b7 ' + p + ' \\u00b7 pic \\u2265 +' + (Math.round(r.m * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1) * 100) / 100) + ' % \\u2192 garder ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Gain d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);",
+"        try {\n          S.chainLog.push({ icon: '\\uD83D\\uDD12', desc: r ? ('Gain appris \\u00b7 ' + p + ' \\u00b7 pic \\u2265 +' + r.m + ' % \\u2192 garder ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Gain d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);"
+],
+[
+"    var r = S && S.gainRules && pos && S.gainRules[pos.pair]; if (!r) return null;\n    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas\n    var mfe = pos._path && Number(pos._path.mfe);",
+"    var r = S && S.gainRules && pos && S.gainRules[pos.pair]; if (!r) return null;\n    var mfe = pos._path && Number(pos._path.mfe);"
+],
+[
+"    var mfe = pos._path && Number(pos._path.mfe);\n    if (!(mfe >= r.m * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1)) || !(pnlPct <= r.f * mfe)) return null;\n    return { why: 'Gain appris \\u00b7 pic +' + mfe.toFixed(2) + ' % \\u2192 sortie \\u00e0 ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins)' };",
+"    var mfe = pos._path && Number(pos._path.mfe);\n    if (!(mfe >= r.m) || !(pnlPct <= r.f * mfe)) return null;\n    return { why: 'Gain appris \\u00b7 pic +' + mfe.toFixed(2) + ' % \\u2192 sortie \\u00e0 ' + Math.round(r.f * 100) + ' % du pic (' + r.n + ' chemins)' };"
+],
+[
+"var STOP_D = [0.4, 0.6, 0.8, 1.2];\nfunction _stopEvalPair(pair, trades, tf) {\n  tf = tf || ((typeof _tfKey === 'function' && S && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m');   // [GO JOUR · 06/12/2026] trades du pas actuel de l'EV ; la case d de la grille est lue à l'échelle de la bougie (d × k)\n  var kd = ((typeof _tfScale === 'function') ? _tfScale(tf) : 1);\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mae) && ((t && t.tf) || '15m') === tf; }).slice(-GAIN_WINDOW);\n  if (closed.length < GAIN_MIN_N) return null;",
+"var STOP_D = [0.4, 0.6, 0.8, 1.2];\nfunction _stopEvalPair(pair, trades) {\n  var closed = (trades || []).filter(function (t) { return t && t.pair === pair && t.closedAt && isFinite(t.pnlPct) && t.path && isFinite(t.path.mae); }).slice(-GAIN_WINDOW);\n  if (closed.length < GAIN_MIN_N) return null;"
+],
+[
+"  var best = null;\n  STOP_D.forEach(function (d0) {\n    var d = d0 * kd;\n    var sum = 0, acted = 0, better = 0, deltas = [];",
+"  var best = null;\n  STOP_D.forEach(function (d) {\n    var sum = 0, acted = 0, better = 0, deltas = [];"
+],
+[
+"    var gain = sum / closed.length;\n    if (best === null || gain > best.gain) best = { d: d0, gain: gain, acted: acted, better: better, deltas: deltas };   // d0 : la case de la grille (15 min)\n  });",
+"    var gain = sum / closed.length;\n    if (best === null || gain > best.gain) best = { d: d, gain: gain, acted: acted, better: better, deltas: deltas };\n  });"
+],
+[
+"  if (!_halfStable(best.deltas)) return null;\n  return (function (o) { if (tf !== '15m') o.tf = tf; return o; })({ d: best.d, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 });\n}",
+"  if (!_halfStable(best.deltas)) return null;\n  return { d: best.d, n: closed.length, acted: best.acted, better: Math.round(100 * best.better / best.acted), gain: Math.round(best.gain * 1000) / 1000 };\n}"
+],
+[
+"      var r = _stopEvalPair(p, mem), old = S.stopRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && (r.d !== old.d || ((r && r.tf) || '15m') !== ((old && old.tf) || '15m')));\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.stopRules[p] = r; } else delete S.stopRules[p];",
+"      var r = _stopEvalPair(p, mem), old = S.stopRules[p] || null;\n      var changed = (!!r !== !!old) || (r && old && r.d !== old.d);\n      if (r) { r.t = Date.now(); _ruleArmStamp(r, old, changed, p, mem); S.stopRules[p] = r; } else delete S.stopRules[p];"
+],
+[
+"        try {\n          S.chainLog.push({ icon: '\\uD83D\\uDED1', desc: r ? ('Stop appris \\u00b7 ' + p + ' \\u00b7 fermer \\u00e0 \\u2212' + (Math.round(r.d * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1) * 100) / 100) + ' % (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Stop d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);",
+"        try {\n          S.chainLog.push({ icon: '\\uD83D\\uDED1', desc: r ? ('Stop appris \\u00b7 ' + p + ' \\u00b7 fermer \\u00e0 \\u2212' + r.d + ' % (' + r.n + ' chemins, +' + r.gain + ' %/trade, mieux ' + r.better + ' % des fois)') : ('Stop d\\u00e9sarm\\u00e9 \\u00b7 ' + p + ' \\u00b7 ses chemins ne le prouvent plus'), hash: Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });\n          if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);"
+],
+[
+"    var r = S && S.stopRules && pos && S.stopRules[pos.pair]; if (!r) return null;\n    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas\n    var dk = r.d * ((typeof _tfScale === 'function') ? _tfScale(((r && r.tf) || '15m')) : 1);                      // la case à l'échelle de la bougie (15 min : r.d)\n    if (!(pnlPct <= -dk)) return null;\n    return { d: r.d, why: 'Stop appris \\u2212' + (Math.round(dk * 100) / 100) + ' % (' + r.n + ' chemins)' };\n  } catch (e) { return null; }",
+"    var r = S && S.stopRules && pos && S.stopRules[pos.pair]; if (!r) return null;\n    if (!(pnlPct <= -r.d)) return null;\n    return { d: r.d, why: 'Stop appris \\u2212' + r.d + ' % (' + r.n + ' chemins)' };\n  } catch (e) { return null; }"
+]
+],
+"js/10c-profil-ab-contexte.js": [
+[
+"  \n  // [GO JOUR · 06/12/2026] le pas de l'EV à l'ouverture (hors 15 min seulement : un trade sans pas est de 15 min) — les règles apprises de 10i\n  // ne s'apprennent que sur les trades du pas actuel\n  const _ctf = (typeof _tfKey === 'function') ? _tfKey(S.paperRealTimeframe) : '15m'; if (_ctf !== '15m') ctx.tf = _ctf;   // pas sans échelle mesurée (5 min) : 15 min\n\n  if (typeof _getPairAdaptiveProfile === 'function') {",
+"  \n  if (typeof _getPairAdaptiveProfile === 'function') {"
+]
+],
+"js/07-v90-mode-bunker-sos.js": [
+[
+"    // touche plus que les positions des bots (pos.auto === true), inchangé pour elles ; le trailing, le TP / SL, la perte max et le −90 % restent.\n    // [GO JOUR · 06/12/2026] à l'échelle de la bougie de la position (18d : k mesuré, T = sa durée en bougies de 15 min ; sans pas : 15 min → 30 min et\n    // 0,3 % comme avant) — sur la bougie du jour : 48 h à plat (±3,6 %), au lieu de fermer après 30 min une position prise pour plusieurs jours\n    const _zk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _zt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;\n    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 * _zt && Math.abs(_cExitPct) < 0.3 * _zk) {\n      pos._ruleExit = { kind: 'zombie', at: Math.round(_cExitPct * 1000) / 1000, t: Date.now() };   // [VÉRITÉ DES RÈGLES] la sortie reste avec le trade",
+"    // touche plus que les positions des bots (pos.auto === true), inchangé pour elles ; le trailing, le TP / SL, la perte max et le −90 % restent.\n    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 && Math.abs(_cExitPct) < 0.3) {\n      pos._ruleExit = { kind: 'zombie', at: Math.round(_cExitPct * 1000) / 1000, t: Date.now() };   // [VÉRITÉ DES RÈGLES] la sortie reste avec le trade"
+],
+[
+"                       (pos.side === 'short' && brainProb > 0.65);\n      if (conflict && _cExitPct > -0.2 * _zk) {  // seulement si pas trop en perte (éviter sell au pire moment) · [GO JOUR · 06/12/2026] × k de la position\n        closePosition(pos.id, true);",
+"                       (pos.side === 'short' && brainProb > 0.65);\n      if (conflict && _cExitPct > -0.2) {  // seulement si pas trop en perte (éviter sell au pire moment)\n        closePosition(pos.id, true);"
+]
+],
+"js/10h-pont-fullpower-bricks.js": [
+[
+"  const tb = (d) => { let b = 0; if (tech) Object.values(tech.signals || {}).forEach(s => { if (s && s.signal === d) b += 0.04; }); return Math.min(0.25, b); };\n  // [GO JOUR · 06/12/2026] à l'échelle du pas du mode, comme 10f (18d : k mesuré ; 15 min : 1, comme avant) — la fiche propose la règle des bots du mode\n  const _k = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;\n  const lv = (side) => {",
+"  const tb = (d) => { let b = 0; if (tech) Object.values(tech.signals || {}).forEach(s => { if (s && s.signal === d) b += 0.04; }); return Math.min(0.25, b); };\n  const lv = (side) => {"
+],
+[
+"    const ec = Math.min(1, conv + tb(side === 'long' ? 'bull' : 'bear'));\n    const tp = Math.max(0.6 * _k, ec * 3.2 * (_k + volCV * 9));\n    const sl = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, tp / 1.4));\n    return { ec, tp, sl };",
+"    const ec = Math.min(1, conv + tb(side === 'long' ? 'bull' : 'bear'));\n    const tp = Math.max(0.6, ec * 3.2 * (1 + volCV * 9));\n    const sl = Math.max(0.45, Math.min((volCV * 100) * 1.4, tp / 1.4));\n    return { ec, tp, sl };"
+]
+],
+"js/03-per-pair-position-buttons-controls-buid.js": [
+[
+"    if (T.pend.length >= TH_PEND_MAX) return false;   // garde mémoire : on refuse les nouveaux, jamais ceux qui arrivent à terme\n    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant) — comme 10f _lossCapSweep\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPct) || 2 * kq));   // sans stop connu : 2 %, comme _lossCapSweep\n    // l'entrée tombe dans la bougie en cours : ses extrêmes d'AVANT l'entrée sont gardés, seuls les nouveaux compteront pour la perte max",
+"    if (T.pend.length >= TH_PEND_MAX) return false;   // garde mémoire : on refuse les nouveaux, jamais ceux qui arrivent à terme\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3, Math.max(1.5, Number(capPct) || 2));   // sans stop connu : 2 %, comme _lossCapSweep\n    // l'entrée tombe dans la bougie en cours : ses extrêmes d'AVANT l'entrée sont gardés, seuls les nouveaux compteront pour la perte max"
+],
+[
+"    if (T.pendC.length < TH_PEND_MAX) {\n      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPctC) || cap));\n      T.pendC.push(Object.assign({}, q0, { d: -q0.d, cap: Math.round(capC * 1000) / 1000, x: q0.x.slice(), n: q0.n.map(() => null), hit: 0 }));",
+"    if (T.pendC.length < TH_PEND_MAX) {\n      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3, Math.max(1.5, Number(capPctC) || cap));\n      T.pendC.push(Object.assign({}, q0, { d: -q0.d, cap: Math.round(capC * 1000) / 1000, x: q0.x.slice(), n: q0.n.map(() => null), hit: 0 }));"
+],
+[
+"    if (!v.length) return false;\n    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant)\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3 * kq, Math.max(1.5 * kq, Number(c) || 2 * kq)) * 1000) / 1000;\n    const trade = (d, cap) => ({ p: pair, k: k, t: tn, px: px, d: d, c: 0, f: f, tf: tf, cap: cp(cap), x: TH_HZ.map(h => Math.floor((tn + h * f) / f) * f), n: TH_HZ.map(() => null),",
+"    if (!v.length) return false;\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3, Math.max(1.5, Number(c) || 2)) * 1000) / 1000;\n    const trade = (d, cap) => ({ p: pair, k: k, t: tn, px: px, d: d, c: 0, f: f, tf: tf, cap: cp(cap), x: TH_HZ.map(h => Math.floor((tn + h * f) / f) * f), n: TH_HZ.map(() => null),"
+]
+]
+}

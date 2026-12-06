@@ -208,7 +208,7 @@ T('P2 · formules identiques à 10f : TP / SL (tpPctE, _slNoise, slPctE, bonus t
   const lTp = fs.readFileSync(path.join(ROOT, 'js/10f-resolveur-cycle.js'), 'utf8');
   const tpLine = lTp.match(/\n\s*const tpPctE=([^;]+);/), noise = lTp.match(/\n\s*const _slNoise = ([^;]+);/), slLine = lTp.match(/\n\s*const slPctE\s+= ([^;]+);/);
   assert.ok(tpLine && noise && slLine, 'lignes de 10f introuvables : formule changée → resynchroniser 10h _manPlan');
-  const f10 = (effectiveConviction, volCV) => vm.runInNewContext('const tp=' + tpLine[1] + '; const _slNoise=' + noise[1] + '; ({tp, sl:' + slLine[1].replace(/tpPctE/g, 'tp') + '})', { Math, effectiveConviction, volCV });
+  const f10 = (effectiveConviction, volCV, _k) => vm.runInNewContext('const tp=' + tpLine[1] + '; const _slNoise=' + noise[1] + '; ({tp, sl:' + slLine[1].replace(/tpPctE/g, 'tp') + '})', { Math, effectiveConviction, volCV, _k: _k || 1 });   // [GO JOUR · 06/12/2026] _k : échelle du pas (18d) — 1 à 15 min
   // bonus technique de 10f : +0,04 par signal du sens, borné 0,25
   assert.ok(s10f.includes("Object.values(tech.signals||{}).forEach(s => { if(s?.signal === dir) techBonus += 0.04; });") && s10f.includes('techBonus = Math.min(0.25, techBonus);'));
   const eL = f10(Math.min(1, 0.2 + 0.08), 0.004), eS = f10(Math.min(1, 0.2 + 0.04), 0.004);
@@ -216,6 +216,9 @@ T('P2 · formules identiques à 10f : TP / SL (tpPctE, _slNoise, slPctE, bonus t
   assert.ok(Math.abs(pl.lv.short.tp - eS.tp) < 1e-12 && Math.abs(pl.lv.short.sl - eS.sl) < 1e-12, JSON.stringify([pl.lv.short, eS]));
   const big = f10(0.9, 0.02); const c2 = mkCtx({ tech: () => ({ raw: { stddev: { cv: 0.02 } }, signals: {} }) }); c2.S.pairStates['BTC/USDT']._dc.C = 0.9;
   const p2 = run(c2, '_manPlan("BTC/USDT")'); assert.ok(Math.abs(p2.lv.long.tp - big.tp) < 1e-12 && Math.abs(p2.lv.short.sl - big.sl) < 1e-12);
+  // [GO JOUR · 06/12/2026] même règle à l'échelle du pas : avec l'échelle du jour (18d), la fiche = 10f au même k
+  const c4 = mkCtx({ tech: () => ({ raw: { stddev: { cv: 0.02 } }, signals: {} }) }); c4.S.pairStates['BTC/USDT']._dc.C = 0.9; c4._modeTfScale = () => 11.99;
+  const p4 = run(c4, '_manPlan("BTC/USDT")'), bigJ = f10(0.9, 0.02, 11.99); assert.ok(Math.abs(p4.lv.long.tp - bigJ.tp) < 1e-9 && Math.abs(p4.lv.short.sl - bigJ.sl) < 1e-9 && bigJ.tp > big.tp * 5, JSON.stringify([p4.lv.long, bigJ]));
   // mise : bloc _stkBase de 10f exécuté sur le même état
   const blk = s10f.slice(s10f.indexOf('    var _acc   = S.tradingAccount || 0;'), s10f.indexOf('    _stkBase = Math.max(_floor, _share);') + '    _stkBase = Math.max(_floor, _share);'.length);
   assert.ok(blk.length > 100 && blk.length < 1300, 'bloc _stkBase de 10f');   // [PAIRES VIVANTES · 10/10/2026] 900 → 1 300 : deux lignes de commentaire dans le bloc

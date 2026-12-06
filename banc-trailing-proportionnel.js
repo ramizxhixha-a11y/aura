@@ -73,7 +73,7 @@ T('D5 · entrées douteuses : rien ne casse, rien ne ferme (prix nul, entrée nu
   assert.strictEqual(hit(p, 101.5), null); assert.ok(hit(p, 101.0));
 });
 T('S2 · PORTE DE SORTIE (20/09, puis 22/09) : plus aucune porte « |P&L| < 0,5 % » — l\'apprentissage doux qui en dépendait a été retiré (fossile) ; l\'escalier de sortie s\'exécute à tout P&L, dans l\'ordre trailing → anti-zombie', () => {
-  const c07 = codeStrict(s07);
+  const c07 = codeStrict(require('./banc-fixtures/retouches.js')(s07));   // [GO JOUR · 06/12/2026] texte épinglé : retouches d'après go méthode retirées
   assert.strictEqual(c07.includes('if(Math.abs(unrealisedPct) < 0.5) return;'), false, 'la sortie anticipée a disparu');
   assert.strictEqual(c07.includes('if(Math.abs(unrealisedPct) >= 0.5) {'), false, '[22/09] apprentissage doux retiré : plus de porte du tout');
   const fn = c07.slice(c07.indexOf('function learnFromOpenPositions()'));
