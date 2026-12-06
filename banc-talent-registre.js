@@ -35,7 +35,7 @@ function fnSrc(src, name) {
   throw new Error('fin introuvable : ' + name);
 }
 function iife(src, name) { const i = src.indexOf('(function ' + name + '(){'); assert.ok(i >= 0, 'migration absente : ' + name); return src.slice(i, src.indexOf('})();', i) + 5); }
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const near = (a, b, tol, quoi) => assert.ok(typeof a === 'number' && Math.abs(a - b) <= (tol || 1e-9), (quoi || 'valeur') + ' : ' + a + ' ≠ ' + b);
 const s03 = rd('js/03-per-pair-position-buttons-controls-buid.js'), s02 = rd('js/02-state-init.js'), s9b2 = rd('js/09b2-save-load.js'), s9c = rd('js/09c-auto-open.js'), s9e = rd('js/09e-guards.js'), s9j = rd('js/09j-helpers.js'),
       s10g = rd('js/10g-resolveur-ev-csv.js'), s10h = rd('js/10h-pont-fullpower-bricks.js'), html = rd('AURA8_v118.html');

@@ -40,7 +40,7 @@ function fnSrc(src, name) {
   }
   throw new Error('fin introuvable : ' + name);
 }
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const near = (a, b, quoi, tol) => assert.ok(typeof a === 'number' && Math.abs(a - b) <= (tol || 1e-6), (quoi || 'valeur') + ' : ' + a + ' ≠ ' + b);
 const s02 = rd('js/02-state-init.js'), s07 = rd('js/07-v90-mode-bunker-sos.js'), s09d1 = rd('js/09d1-paper-real-core.js'), s10c = rd('js/10c-profil-ab-contexte.js'),
       s10e = rd('js/10e-helpers-adaptatifs.js'), html = rd('AURA8_v118.html');

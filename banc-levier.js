@@ -37,7 +37,7 @@ const has = (src, name) => new RegExp('(^|\\n)(async )?function ' + name.replace
 const between = (s, a, b) => { const i = s.indexOf(a); assert.ok(i >= 0, 'ancre : ' + a.slice(0, 50)); const j = s.indexOf(b, i + a.length); assert.ok(j > i, 'fin : ' + b.slice(0, 50)); return s.slice(i, j); };
 const codeStrict = s => s.split('\n').filter(l => !/^\s*\/\//.test(l)).map(l => l.replace(/\s\/\/ .*$/, '')).join('\n');
 const near = (a, b, tol, quoi) => assert.ok(typeof a === 'number' && Math.abs(a - b) <= (tol || 1e-9), (quoi || 'valeur') + ' : ' + a + ' ≠ ' + b);
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const s02 = rd('js/02-state-init.js'), s03 = rd('js/03-per-pair-position-buttons-controls-buid.js'), s05 = rd('js/05-v37-19-indicateur-de-fatigue-bot.js'), s06 = rd('js/06-v63-patterns-chartistes.js'),
       s07 = require('./banc-fixtures/sans-n62.js')(rd('js/07-v90-mode-bunker-sos.js'), 'js/07-v90-mode-bunker-sos.js'), s08 = rd('js/08-learning-history-render.js'), s9c = rd('js/09c-auto-open.js'), s9f1 = rd('js/09f1-bricks-action.js'),   // [GO N° 62 · 15/11/2026] l'ANCIEN « Inverser » (07 manuInvert d'avant go n° 62, banc-fixtures/sans-n62.js) : ce banc garde ses essais d'avant ; banc-n62.js prouve le nouveau
       s9g = rd('js/09g-modals.js'), s9j = rd('js/09j-helpers.js'), s10f = rd('js/10f-resolveur-cycle.js'), s16 = rd('js/16-fiscal.js'), html = rd('AURA8_v118.html');

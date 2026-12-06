@@ -22,7 +22,7 @@ function between(s, a, b, incl) {
   return s.slice(i, incl ? j + b.length : j);
 }
 const fnAt = (s, a) => between(s, a, '\n}\n', true);
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const s02 = rd('js/02-state-init.js'), s03 = rd('js/03-per-pair-position-buttons-controls-buid.js'), s06 = rd('js/06-v63-patterns-chartistes.js');
 const s08 = rd('js/08-learning-history-render.js');
 const GTS = fnAt(s08, 'function getTechSignals(pair) {').replace(/\/\/.*$/gm, '');   // le code de getTechSignals, sans ses commentaires

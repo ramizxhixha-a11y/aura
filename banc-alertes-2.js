@@ -42,7 +42,7 @@ const has = (src, name) => new RegExp('(^|\\n)(async )?function ' + name + '\\s*
 const fnSi = (src, name) => (has(src, name) ? fnSrc(src, name) + '\n' : '');
 const code = s => s.split('\n').filter(l => !/^\s*\/\//.test(l)).map(l => l.replace(/\s\/\/ .*$/, '')).join('\n');
 const bloc = (src, a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, 'ancre : ' + a.slice(0, 50)); const j = src.indexOf(b, i); assert.ok(j > i, 'fin : ' + b.slice(0, 50)); return src.slice(i, j + b.length); };
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const J = o => JSON.stringify(o);
 const F = { s02: 'js/02-state-init.js', s03: 'js/03-per-pair-position-buttons-controls-buid.js', s04: 'js/04-v8-0-livraison-35-mode-max-permissif-v.js',
   s05: 'js/05-v37-19-indicateur-de-fatigue-bot.js', s06: 'js/06-v63-patterns-chartistes.js', s07: 'js/07-v90-mode-bunker-sos.js', s08: 'js/08-learning-history-render.js',

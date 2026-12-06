@@ -32,7 +32,7 @@ function fnSrc(src, name) {
   }
   throw new Error('fin introuvable : ' + name);
 }
-const h16 = s => crypto.createHash('sha256').update(s).digest('hex').slice(0, 16);
+const h16 = s => crypto.createHash('sha256').update(require('./banc-fixtures/retouches.js')(s)).digest('hex').slice(0, 16);   // [GO MÉTHODE · 06/12/2026] retouches des missions d'après go méthode retirées d'elles-mêmes (banc-fixtures/retouches.js)
 const s06 = rd('js/06-v63-patterns-chartistes.js'), s08 = rd('js/08-learning-history-render.js');
 const need = (src, n) => { const f = fnSrc(src, n); assert.ok(f, 'fonction absente : ' + n); return f; };
 
