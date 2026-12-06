@@ -3552,7 +3552,10 @@ function learnFromOpenPositions() {
     // manuels des 05/10 fermés ici à 30 min (|P&L| < 0,3 %, deux chiffres posés à la main), AVANT sa durée, entre −0,24 et +0,27 %, où les frais
     // mangent tout ; sonde (vraie app, ce backup) : ETH LONG et DOGE SHORT ouverts par la fiche, consigne 60 min, fermés « 31min flat ». Le minuteur ne
     // touche plus que les positions des bots (pos.auto === true), inchangé pour elles ; le trailing, le TP / SL, la perte max et le −90 % restent.
-    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 && Math.abs(_cExitPct) < 0.3) {
+    // [GO JOUR · 06/12/2026] à l'échelle de la bougie de la position (18d : k mesuré, T = sa durée en bougies de 15 min ; sans pas : 15 min → 30 min et
+    // 0,3 % comme avant) — sur la bougie du jour : 48 h à plat (±3,6 %), au lieu de fermer après 30 min une position prise pour plusieurs jours
+    const _zk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _zt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;
+    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 * _zt && Math.abs(_cExitPct) < 0.3 * _zk) {
       pos._ruleExit = { kind: 'zombie', at: Math.round(_cExitPct * 1000) / 1000, t: Date.now() };   // [VÉRITÉ DES RÈGLES] la sortie reste avec le trade
       closePosition(pos.id, pos.auto === true);
       S.chainLog.push({
@@ -3576,7 +3579,7 @@ function learnFromOpenPositions() {
       const brainProb = _dcC !== null ? (0.5 + _dcC / 2) : lmsrP(ps);  // 0 = SHORT, 1 = LONG
       const conflict = (pos.side === 'long' && brainProb < 0.35) ||
                        (pos.side === 'short' && brainProb > 0.65);
-      if (conflict && _cExitPct > -0.2) {  // seulement si pas trop en perte (éviter sell au pire moment)
+      if (conflict && _cExitPct > -0.2 * _zk) {  // seulement si pas trop en perte (éviter sell au pire moment) · [GO JOUR · 06/12/2026] × k de la position
         closePosition(pos.id, true);
         S.chainLog.push({
           icon: '🔄',

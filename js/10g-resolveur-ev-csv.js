@@ -55,12 +55,12 @@ function _resolvePaperRealCycle(pair, ps) {
   const closedTs = arr[arr.length - 2].ts;
   const lastSeenTs = (S.realPairCycle && S.realPairCycle[pair]) || 0;
   if (closedTs <= lastSeenTs) return;
-  // [GO JOUR · 06/12/2026] pas ≥ 1 h : la bougie close sur laquelle on décide est CELLE DE BINANCE (marque _r du REST, 02) — une bougie bâtie
+  // [GO JOUR · 06/12/2026] bougie du JOUR : la bougie close sur laquelle on décide est CELLE DE BINANCE (marque _r du REST, 02) — une bougie bâtie
   // par le flux n'a vu que ce que le serveur a vu (une coupure de 6 h dans la journée lui laisse un faux plus haut / plus bas, sans bouche-trou).
   // Sinon : les vraies bougies sont redemandées (REST, 1 appel / 90 s / paire, 02) et on attend, comme pour une série trouée. Puis la projection
   // que lisent les voix (08 ps.candles) doit porter cette bougie : sinon elle est refaite au passage suivant (08 _projectRealCandles, avant la
-  // résolution). 15 min / 5 min : rien ne change.
-  if (tfMs >= 3600000) {
+  // résolution). Autres pas : rien ne change.
+  if (tf === '1j') {
     const _ck = arr[arr.length - 2];
     if (!(_ck && _ck._r)) {
       if (typeof _fetchAndBootstrapRealCandles === 'function') _fetchAndBootstrapRealCandles(pair, tf);

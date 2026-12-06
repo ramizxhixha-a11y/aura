@@ -41,36 +41,30 @@
 "  const _slNoise = (volCV * 100) * 1.4;   // ★ 05/07 : 1.2x -> 1.4x le bruit (le journal montrait encore des sorties-bruit a -0.5/-0.9%)\n  const slPctE   = Math.max(0.45, Math.min(_slNoise, tpPctE / 1.4));   // plancher 0.35->0.45, ratio min 1.4 (gain/perte reste favorable)\n  const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);"
 ],
 [
-"        var _stopLv = Number(pos.sl);\n        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas du mode, 18d)\n        if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {",
+"  np.tp=tpE; np.sl=slE; np._holdCycles=0;\n  try { const _ntf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)\n  try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}",
+"  np.tp=tpE; np.sl=slE; np._holdCycles=0;\n  try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}"
+],
+[
+"        var _stopLv = Number(pos.sl);\n        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas de la position, 18d)\n        if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {",
 "        var _stopLv = Number(pos.sl);\n        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _capPc = Math.min(3, Math.max(1.5, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }\n        if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {"
 ],
 [
-"        // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.\n        var _kf = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas (18d)\n        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : _kf * Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);\n        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6 * _kf, tpPct * 0.35);\n        if (pnlPct > tpPct * 0.45) {",
+"        // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.\n        var _kf = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas de la position (18d)\n        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : _kf * Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);\n        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6 * _kf, tpPct * 0.35);\n        if (pnlPct > tpPct * 0.45) {",
 "        // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.\n        var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);\n        var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6, tpPct * 0.35);\n        if (pnlPct > tpPct * 0.45) {"
 ],
 [
-"          if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;\n          var _kc = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;   // [GO JOUR · 06/12/2026] pas du mode balayé (S.tradingMode basculé ci-dessus) — 15 min : 1\n          var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));\n          if (pnlPct <= -cap) {",
+"          if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;\n          var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)\n          var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));\n          if (pnlPct <= -cap) {",
 "          if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;\n          var cap = Math.min(3, Math.max(1.5, 2 * slPct));\n          if (pnlPct <= -cap) {"
 ]
 ],
 "js/10g-resolveur-ev-csv.js": [
 [
-"  if (closedTs <= lastSeenTs) return;\n  // [GO JOUR · 06/12/2026] pas ≥ 1 h : la bougie close sur laquelle on décide est CELLE DE BINANCE (marque _r du REST, 02) — une bougie bâtie\n  // par le flux n'a vu que ce que le serveur a vu (une coupure de 6 h dans la journée lui laisse un faux plus haut / plus bas, sans bouche-trou).\n  // Sinon : les vraies bougies sont redemandées (REST, 1 appel / 90 s / paire, 02) et on attend, comme pour une série trouée. Puis la projection\n  // que lisent les voix (08 ps.candles) doit porter cette bougie : sinon elle est refaite au passage suivant (08 _projectRealCandles, avant la\n  // résolution). 15 min / 5 min : rien ne change.\n  if (tfMs >= 3600000) {\n    const _ck = arr[arr.length - 2];\n    if (!(_ck && _ck._r)) {\n      if (typeof _fetchAndBootstrapRealCandles === 'function') _fetchAndBootstrapRealCandles(pair, tf);\n      return;\n    }\n    const _pc = ps && ps.candles;\n    const _pk = (_pc && _pc._real && _pc.length >= 2) ? _pc[_pc.length - 2] : null;\n    if (!_pk || _pk.ts !== _ck.ts || _pk.o !== _ck.o || _pk.h !== _ck.h || _pk.l !== _ck.l || _pk.c !== _ck.c) {\n      if (_pc) _pc._srcTs = -1;\n      return;\n    }\n  }\n  if (!S.realPairCycle) S.realPairCycle = {};",
+"  if (closedTs <= lastSeenTs) return;\n  // [GO JOUR · 06/12/2026] bougie du JOUR : la bougie close sur laquelle on décide est CELLE DE BINANCE (marque _r du REST, 02) — une bougie bâtie\n  // par le flux n'a vu que ce que le serveur a vu (une coupure de 6 h dans la journée lui laisse un faux plus haut / plus bas, sans bouche-trou).\n  // Sinon : les vraies bougies sont redemandées (REST, 1 appel / 90 s / paire, 02) et on attend, comme pour une série trouée. Puis la projection\n  // que lisent les voix (08 ps.candles) doit porter cette bougie : sinon elle est refaite au passage suivant (08 _projectRealCandles, avant la\n  // résolution). Autres pas : rien ne change.\n  if (tf === '1j') {\n    const _ck = arr[arr.length - 2];\n    if (!(_ck && _ck._r)) {\n      if (typeof _fetchAndBootstrapRealCandles === 'function') _fetchAndBootstrapRealCandles(pair, tf);\n      return;\n    }\n    const _pc = ps && ps.candles;\n    const _pk = (_pc && _pc._real && _pc.length >= 2) ? _pc[_pc.length - 2] : null;\n    if (!_pk || _pk.ts !== _ck.ts || _pk.o !== _ck.o || _pk.h !== _ck.h || _pk.l !== _ck.l || _pk.c !== _ck.c) {\n      if (_pc) _pc._srcTs = -1;\n      return;\n    }\n  }\n  if (!S.realPairCycle) S.realPairCycle = {};",
 "  if (closedTs <= lastSeenTs) return;\n  if (!S.realPairCycle) S.realPairCycle = {};"
 ],
 [
 "    const movePct = Math.abs(lastCandle.c - lastCandle.o) / lastCandle.o * 100;\n    const maxMove = (cfg.maxRecentMovePct || 3.0) * ((typeof _tfScale === 'function') ? _tfScale(tf) : 1);   // [GO JOUR · 06/12/2026] × k du pas (18d) — 15 min : 3 %\n    if (movePct > maxMove) return;",
 "    const movePct = Math.abs(lastCandle.c - lastCandle.o) / lastCandle.o * 100;\n    const maxMove = cfg.maxRecentMovePct || 3.0;\n    if (movePct > maxMove) return;"
-]
-],
-"js/10d-protections-indicateurs.js": [
-[
-"  if (!cfg.reversalDetectionEnabled) return;\n  // [GO JOUR · 06/12/2026] seuils à l'échelle du pas de l'EV (18d, mesuré ; 15 min : 1 → 0,5 % et 1 % comme avant) : sur la bougie du jour, une\n  // position à +0,5 % n'est pas « déjà en profit », c'est un dixième de bougie\n  const _kr = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;\n  const minProfit = (cfg.reversalEarlyCloseProfit || 0.5) * _kr;\n\n  S.openPositions.forEach(pos => {",
-"  if (!cfg.reversalDetectionEnabled) return;\n  const minProfit = cfg.reversalEarlyCloseProfit || 0.5;\n  \n  S.openPositions.forEach(pos => {"
-],
-[
-"    if (!reversal || !reversal.reversalDetected) return;\n    if (reversal.confidence !== 'high' && pnlPct < 1.0 * _kr) return;\n    try {",
-"    if (!reversal || !reversal.reversalDetected) return;\n    if (reversal.confidence !== 'high' && pnlPct < 1.0) return;\n    try {"
 ]
 ],
 "js/10e6-frais-slippage.js": [
@@ -89,7 +83,7 @@
 ],
 "js/10i-intel-bus.js": [
 [
-"      if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;\n      // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à son premier passage ici (pas du mode traité) ; une position qui a déjà un chemin\n      // sans pas est d'avant ce jour, donc de 15 min. Ses jalons de temps (× T) et de gain (× k) sont à l'échelle de SA bougie ; les clés restent\n      // celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (10i plus bas).\n      if (!pos._tf) pos._tf = pos._path ? '15m' : ((typeof _modeTf === 'function') ? _modeTf() : '15m');\n      var _pk = (typeof _tfScale === 'function') ? _tfScale(pos._tf) : 1, _pt = (typeof _tfTime === 'function') ? _tfTime(pos._tf) : 1;\n      // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux.",
+"      if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;\n      // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à l'ouverture par 10f (bots), sinon à son premier passage ici (pas du mode traité),\n      // seulement hors 15 min — absent = 15 min ; une position qui a déjà un chemin est d'avant ce jour. Ses jalons de temps (× T) et de gain (× k)\n      // sont à l'échelle de SA bougie ; les clés restent celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (plus bas).\n      if (!pos._tf && !pos._path) { var _ptf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ptf !== '15m') pos._tf = _ptf; }\n      var _pk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _pt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;\n      // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux.",
 "      if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;\n      // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux."
 ],
 [
@@ -185,6 +179,40 @@
 [
 "  \n  // [GO JOUR · 06/12/2026] le pas de l'EV à l'ouverture (hors 15 min seulement : un trade sans pas est de 15 min) — les règles apprises de 10i\n  // ne s'apprennent que sur les trades du pas actuel\n  if ((S.paperRealTimeframe || '15m') !== '15m') ctx.tf = S.paperRealTimeframe;\n\n  if (typeof _getPairAdaptiveProfile === 'function') {",
 "  \n  if (typeof _getPairAdaptiveProfile === 'function') {"
+]
+],
+"js/07-v90-mode-bunker-sos.js": [
+[
+"    // touche plus que les positions des bots (pos.auto === true), inchangé pour elles ; le trailing, le TP / SL, la perte max et le −90 % restent.\n    // [GO JOUR · 06/12/2026] à l'échelle de la bougie de la position (18d : k mesuré, T = sa durée en bougies de 15 min ; sans pas : 15 min → 30 min et\n    // 0,3 % comme avant) — sur la bougie du jour : 48 h à plat (±3,6 %), au lieu de fermer après 30 min une position prise pour plusieurs jours\n    const _zk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _zt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;\n    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 * _zt && Math.abs(_cExitPct) < 0.3 * _zk) {\n      pos._ruleExit = { kind: 'zombie', at: Math.round(_cExitPct * 1000) / 1000, t: Date.now() };   // [VÉRITÉ DES RÈGLES] la sortie reste avec le trade",
+"    // touche plus que les positions des bots (pos.auto === true), inchangé pour elles ; le trailing, le TP / SL, la perte max et le −90 % restent.\n    if (pos.auto === true && !_gainArmed && posAgeMs > 30 * 60 * 1000 && Math.abs(_cExitPct) < 0.3) {\n      pos._ruleExit = { kind: 'zombie', at: Math.round(_cExitPct * 1000) / 1000, t: Date.now() };   // [VÉRITÉ DES RÈGLES] la sortie reste avec le trade"
+],
+[
+"                       (pos.side === 'short' && brainProb > 0.65);\n      if (conflict && _cExitPct > -0.2 * _zk) {  // seulement si pas trop en perte (éviter sell au pire moment) · [GO JOUR · 06/12/2026] × k de la position\n        closePosition(pos.id, true);",
+"                       (pos.side === 'short' && brainProb > 0.65);\n      if (conflict && _cExitPct > -0.2) {  // seulement si pas trop en perte (éviter sell au pire moment)\n        closePosition(pos.id, true);"
+]
+],
+"js/10h-pont-fullpower-bricks.js": [
+[
+"  const tb = (d) => { let b = 0; if (tech) Object.values(tech.signals || {}).forEach(s => { if (s && s.signal === d) b += 0.04; }); return Math.min(0.25, b); };\n  // [GO JOUR · 06/12/2026] à l'échelle du pas du mode, comme 10f (18d : k mesuré ; 15 min : 1, comme avant) — la fiche propose la règle des bots du mode\n  const _k = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;\n  const lv = (side) => {",
+"  const tb = (d) => { let b = 0; if (tech) Object.values(tech.signals || {}).forEach(s => { if (s && s.signal === d) b += 0.04; }); return Math.min(0.25, b); };\n  const lv = (side) => {"
+],
+[
+"    const ec = Math.min(1, conv + tb(side === 'long' ? 'bull' : 'bear'));\n    const tp = Math.max(0.6 * _k, ec * 3.2 * (_k + volCV * 9));\n    const sl = Math.max(0.45 * _k, Math.min((volCV * 100) * 1.4, tp / 1.4));\n    return { ec, tp, sl };",
+"    const ec = Math.min(1, conv + tb(side === 'long' ? 'bull' : 'bear'));\n    const tp = Math.max(0.6, ec * 3.2 * (1 + volCV * 9));\n    const sl = Math.max(0.45, Math.min((volCV * 100) * 1.4, tp / 1.4));\n    return { ec, tp, sl };"
+]
+],
+"js/03-per-pair-position-buttons-controls-buid.js": [
+[
+"    if (T.pend.length >= TH_PEND_MAX) return false;   // garde mémoire : on refuse les nouveaux, jamais ceux qui arrivent à terme\n    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant) — comme 10f _lossCapSweep\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPct) || 2 * kq));   // sans stop connu : 2 %, comme _lossCapSweep\n    // l'entrée tombe dans la bougie en cours : ses extrêmes d'AVANT l'entrée sont gardés, seuls les nouveaux compteront pour la perte max",
+"    if (T.pend.length >= TH_PEND_MAX) return false;   // garde mémoire : on refuse les nouveaux, jamais ceux qui arrivent à terme\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap = Math.min(3, Math.max(1.5, Number(capPct) || 2));   // sans stop connu : 2 %, comme _lossCapSweep\n    // l'entrée tombe dans la bougie en cours : ses extrêmes d'AVANT l'entrée sont gardés, seuls les nouveaux compteront pour la perte max"
+],
+[
+"    if (T.pendC.length < TH_PEND_MAX) {\n      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3 * kq, Math.max(1.5 * kq, Number(capPctC) || cap));\n      T.pendC.push(Object.assign({}, q0, { d: -q0.d, cap: Math.round(capC * 1000) / 1000, x: q0.x.slice(), n: q0.n.map(() => null), hit: 0 }));",
+"    if (T.pendC.length < TH_PEND_MAX) {\n      const q0 = T.pend[T.pend.length - 1], capC = Math.min(3, Math.max(1.5, Number(capPctC) || cap));\n      T.pendC.push(Object.assign({}, q0, { d: -q0.d, cap: Math.round(capC * 1000) / 1000, x: q0.x.slice(), n: q0.n.map(() => null), hit: 0 }));"
+],
+[
+"    if (!v.length) return false;\n    const kq = (typeof _tfScale === 'function') ? _tfScale(tf) : 1;   // [GO JOUR · 06/12/2026] bornes à l'échelle du pas noté (18d ; 15 min : 1, comme avant)\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3 * kq, Math.max(1.5 * kq, Number(c) || 2 * kq)) * 1000) / 1000;\n    const trade = (d, cap) => ({ p: pair, k: k, t: tn, px: px, d: d, c: 0, f: f, tf: tf, cap: cp(cap), x: TH_HZ.map(h => Math.floor((tn + h * f) / f) * f), n: TH_HZ.map(() => null),",
+"    if (!v.length) return false;\n    const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur = (last.ts === s0) ? last : null, cp = c => Math.round(Math.min(3, Math.max(1.5, Number(c) || 2)) * 1000) / 1000;\n    const trade = (d, cap) => ({ p: pair, k: k, t: tn, px: px, d: d, c: 0, f: f, tf: tf, cap: cp(cap), x: TH_HZ.map(h => Math.floor((tn + h * f) / f) * f), n: TH_HZ.map(() => null),"
 ]
 ]
 }

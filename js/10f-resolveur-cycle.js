@@ -619,6 +619,7 @@ function _resolvePairCycleCore(pair, ps) {
   // fantomes annoncant un trade qui n'existe pas.
   if(!np) return;
   np.tp=tpE; np.sl=slE; np._holdCycles=0;
+  try { const _ntf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)
   try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}
   // [HORIZONS APPRIS · 27/09/2026] la position est MARQUÉE de l'horizon prouvé que cette conviction atteint (03 _thPick) : tenue jusqu'à la clôture
   // de sa bougie de sortie (_botExitSweep), comme le trade virtuel qui l'a prouvée — seulement si elle a été ouverte dans le sens décidé (l'entonnoir
@@ -730,7 +731,7 @@ window._botExitSweep = function _botExitSweep() {
         var _staleTicks = pos._pathStale; pos._pathStale = 0;
         // [HORIZONS APPRIS · 27/09/2026] position marquée d'un horizon : son stop est la perte max (même formule que _lossCapSweep), pas le SL
         var _stopLv = Number(pos.sl);
-        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas du mode, 18d)
+        if (pos._thX && isFinite(_stopLv) && _stopLv > 0) { var _kx = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1; var _capPc = Math.min(3 * _kx, Math.max(1.5 * _kx, 2 * Math.abs(entry - _stopLv) / entry * 100)); _stopLv = entry * (1 + (isLong ? -1 : 1) * _capPc / 100); }   // [GO JOUR · 06/12/2026] bornes × k (pas de la position, 18d)
         if (isFinite(_stopLv) && _stopLv > 0 && (isLong ? px <= _stopLv : px >= _stopLv)) {
           pos._forcedExitPx = _stopLv;
           var _slPnl = (isLong ? (_stopLv - entry) / entry : (entry - _stopLv) / entry) * 100;
@@ -808,7 +809,7 @@ window._botExitSweep = function _botExitSweep() {
       } else {
         // Repli (AA, ou position EV avant que 09d1 n'ait posé ses niveaux — le tick suivant l'ouverture) : le % de conviction
         // écrit par la résolution (_tpPct/_slPct) — sémantique 1b-a inchangée : SL immédiat, TP après 5 cycles, breakeven 45 %.
-        var _kf = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas (18d)
+        var _kf = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] repli à l'échelle du pas de la position (18d)
         var tpPct = (isFinite(pos._tpPct) && pos._tpPct > 0) ? pos._tpPct : _kf * Math.max(1.2, (Number(pos.conviction) || 0.4) * 4.5);
         var slPct = (isFinite(pos._slPct) && pos._slPct > 0) ? pos._slPct : Math.max(0.6 * _kf, tpPct * 0.35);
         if (pnlPct > tpPct * 0.45) {
@@ -861,7 +862,7 @@ window._lossCapSweep = function _lossCapSweep() {
           var pnlPct = isLong ? (px - entry) / entry * 100 : (entry - px) / entry * 100;
           var slPct = 1.0;
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
-          var _kc = (typeof _modeTfScale === 'function') ? _modeTfScale() : 1;   // [GO JOUR · 06/12/2026] pas du mode balayé (S.tradingMode basculé ci-dessus) — 15 min : 1
+          var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
           var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
           if (pnlPct <= -cap) {
             try {

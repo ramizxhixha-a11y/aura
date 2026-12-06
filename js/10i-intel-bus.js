@@ -178,11 +178,11 @@ function _pathRecord() {
       // l'âge, 02) : ps.price peut rester figé quand le WS dort alors que le REST vit et rafraîchit la référence.
       if ((S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function') { var _lp = _rcLastPrice(pos.pair); if (_lp > 0) px = _lp; }
       if (!(px > 0) || !(entry > 0) || !(t0 > 0)) return;
-      // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à son premier passage ici (pas du mode traité) ; une position qui a déjà un chemin
-      // sans pas est d'avant ce jour, donc de 15 min. Ses jalons de temps (× T) et de gain (× k) sont à l'échelle de SA bougie ; les clés restent
-      // celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (10i plus bas).
-      if (!pos._tf) pos._tf = pos._path ? '15m' : ((typeof _modeTf === 'function') ? _modeTf() : '15m');
-      var _pk = (typeof _tfScale === 'function') ? _tfScale(pos._tf) : 1, _pt = (typeof _tfTime === 'function') ? _tfTime(pos._tf) : 1;
+      // [GO JOUR · 06/12/2026] le pas de la position (18d) : posé à l'ouverture par 10f (bots), sinon à son premier passage ici (pas du mode traité),
+      // seulement hors 15 min — absent = 15 min ; une position qui a déjà un chemin est d'avant ce jour. Ses jalons de temps (× T) et de gain (× k)
+      // sont à l'échelle de SA bougie ; les clés restent celles de 15 min, si bien qu'une règle se lit toujours dans la même grille (plus bas).
+      if (!pos._tf && !pos._path) { var _ptf = (typeof _modeTf === 'function') ? _modeTf() : '15m'; if (_ptf !== '15m') pos._tf = _ptf; }
+      var _pk = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1, _pt = (typeof _posTfTime === 'function') ? _posTfTime(pos) : 1;
       // [PRIX FIGÉ · 25/09/2026] prix réel plus vieux que 2 min (coupure) : on n'écrit rien — un chemin sur un prix figé est faux.
       if (typeof _rcPriceAge === 'function' && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && _rcPriceAge(pos.pair) > 120000) { pos._pathStale = (pos._pathStale || 0) + 1; return; }
       var pct = (pos.side === 'long' ? (px - entry) / entry : (entry - px) / entry) * 100;

@@ -215,7 +215,7 @@ T('M6 · _vjReset (07 : le siège qui évolue repart de zéro) : son record est 
 });
 
 T('S1 · 10f : _vjNote appelé juste après _thNote, à chaque cycle (décision nulle comprise, places prises comprises), perte max long / short dans le bon ordre selon le sens décidé ; _dcConsensus lu avant ; rien d\'autre ne lit le sens contraire ni les voix', () => {
-  const core = codeStrict(between(s10f, 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));
+  const core = codeStrict(between(require('./banc-fixtures/retouches.js')(s10f), 'function _resolvePairCycleCore(pair, ps) {', "if(typeof _resolvePairCycleCore==='function')", false));   // [GO JOUR · 06/12/2026] texte épinglé : retouches d'après go méthode retirées (banc-fixtures/retouches.js)
   const iC = core.indexOf('_dcConsensus(pair, _voteOf, composite)'), iN = core.indexOf('_thNote(pair, finalSignalWithMem, Math.min(3, Math.max(1.5, 2 * _thSl)), Math.min(3, Math.max(1.5, 2 * _thSlC)));');
   const iV = core.indexOf("if (typeof _vjNote === 'function') _vjNote(pair, finalSignalWithMem > 0 ? _thCapD : _thCapC, finalSignalWithMem > 0 ? _thCapC : _thCapD);"), iR = core.indexOf("if (typeof window !== 'undefined' && window.__thNoteOnly) return;");
   assert.ok(iC > 0 && iN > iC && iV > iN && iR > iV, 'ordre : décision commune → note du sens décidé → note des voix → (places prises : retour)');

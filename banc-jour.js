@@ -1,4 +1,4 @@
-// banc-jour.js — [GO JOUR · 06/12/2026] l'EV décide sur la bougie du jour et tient plusieurs jours. VRAI texte de js/18d-jour.js, 10f, 10g, 10d,
+// banc-jour.js — [GO JOUR · 06/12/2026] l'EV décide sur la bougie du jour et tient plusieurs jours. VRAI texte de js/18d-jour.js, 10f, 10g, 07,
 // 10e6, 10i, 10c et de la page, en vm (le dépôt lu par BANC_ROOT : rejeu/mutations_jour.py y pose ses mutations).
 //   J1  échelle mesurée (18d) : 15 min 1 · 1 h 2,10 · 4 h 4,37 · 1 j 11,99 ; 5 min / inconnu → 1 ; temps 1 j = 96 ; pas du mode traité
 //   J2  migration unique : EV 15m → 1j par setPaperRealTimeframe (horloge EV remise à zéro), RE intact, marque + ancien pas, UNE ligne au journal ;
@@ -9,18 +9,20 @@
 //       RE à 15 min dans le même balayage : plafond 1,5–3 % comme avant
 //   J5  10f _botExitSweep repli (vrai) : position du jour sans niveaux, −8 % tenue (SL 9,44 %) ; témoin 15 min : la même fermée
 //   J6  10g porte EV (vraie) : 1 j — bougie close sans _r → REST redemandé, pas de cycle ; _r mais projection d'avant → refaite, pas de cycle ;
-//       _r et projection à jour → cycle ; mouvement 10 % permis (× k) ; série trouée → REST ; 15 min : ni _r exigé ni projection, 3,5 % refusé
-//   J7  10d fermeture préventive (vraie) : 1 j, +2 % → tenue, +7 % → fermée ; 15 min : +0,6 % fermée (comme avant)
+//       _r et projection à jour → cycle ; mouvement 10 % permis (× k) ; série trouée → REST ; 15 min et 1 h : ni _r exigé ni projection, 3,5 % refusé à 15 min
+//   J7  07 (vrai texte) : anti-zombie 30 min × T et ±0,3 % × k, bascule du consensus −0,2 % × k, du pas de la position ; 15 min comme avant
 //   J8  10e6 _expectedGainPct : sans k = avant ; avec k = k × avant(volCV / k) ; _costGateForOpen lit le pas du mode
 //   J9  10i chemins : jalons × 96 et gains × 11,99 pour une position du jour ; position d'avant (chemin sans pas) → 15 min ; témoin 15 min
 //   J10 10i règles : apprises sur les trades du pas actuel (t.tf), portent leur pas (hors 15 min), ne s'appliquent qu'au même pas, grille × k / × T ;
 //       à 15 min : objet et décision d'avant (pas de champ tf)
 //   J11 10c : le trade porte le pas de l'EV hors 15 min ; à 15 min, rien de nouveau
 //   J12 page : 18d chargé après 18c et avant 19b, au jeton de la page (banc-fixtures/jeton.js)
+//   J13 places prises : la paire qui tient une position se gère (garde réelle de 10f), les autres notent seulement
+//   J14 03 _thNote / _vjNote : perte max du trade virtuel et du bilan des voix bornée × k du pas noté (avant : rebornée à 1,5–3 %)
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const M18D = rd('js/18d-jour.js'), F10 = rd('js/10f-resolveur-cycle.js'), F10G = rd('js/10g-resolveur-ev-csv.js'), F10D = rd('js/10d-protections-indicateurs.js');
+const M18D = rd('js/18d-jour.js'), F10 = rd('js/10f-resolveur-cycle.js'), F10G = rd('js/10g-resolveur-ev-csv.js');
 const F10E6 = rd('js/10e6-frais-slippage.js'), F10I = rd('js/10i-intel-bus.js'), F10C = rd('js/10c-profil-ab-contexte.js'), HTML = rd('AURA8_v118.html');
 let pass = 0, fail = 0;
 function T(n, fn) { try { fn(); pass++; console.log('  ✓ ' + n); } catch (e) { fail++; console.log('  ✗ ' + n + '\n      ' + String(e && e.stack || e).split('\n').slice(0, 3).join('\n      ')); } }
@@ -136,25 +138,27 @@ function sweepCtx(positions, prices, with18d, mode) {
   vm.runInContext(F10, c); c.__closed = closed; return c;
 }
 T('J4 perte max à l\'échelle du jour ; témoin sans 18d ; RE à 15 min comme avant', () => {
-  const pos = (id, px) => ({ id, pair: 'SOL/USDT', side: 'long', auto: true, entryPrice: 100, sl: 93 });
+  const pos = (id) => ({ id, pair: 'SOL/USDT', side: 'long', auto: true, entryPrice: 100, sl: 93, _tf: '1j' });
   let c = sweepCtx([pos(1)], { 'SOL/USDT': 85 }, true); c._lossCapSweep(); assert.deepStrictEqual(c.__closed, [], '−15 % : tenue (plafond 1,5 × 11,99 = 18 %)');
   c = sweepCtx([pos(1)], { 'SOL/USDT': 81 }, true); c._lossCapSweep(); assert.deepStrictEqual(c.__closed, [1], '−19 % : fermée');
   assert.ok(/plafond 18\.0%/.test(c.S.chainLog[0].desc), c.S.chainLog[0].desc);
   c = sweepCtx([pos(1)], { 'SOL/USDT': 90 }, false); c._lossCapSweep(); assert.deepStrictEqual(c.__closed, [1], 'témoin sans 18d : −10 % fermée (plafond 3 %)');
   c = sweepCtx([{ id: 2, pair: 'BTC/USDT', side: 'long', auto: true, entryPrice: 100, sl: 99.5 }], { 'BTC/USDT': 98.4 }, true, 'real'); c._lossCapSweep();
   assert.deepStrictEqual(c.__closed, [2], 'RE 15 min : plafond 1,5 % comme avant');
+  c = sweepCtx([{ id: 4, pair: 'DOGE/USDT', side: 'long', auto: true, entryPrice: 100, sl: 99.5 }], { 'DOGE/USDT': 98.4 }, true); c._lossCapSweep();
+  assert.deepStrictEqual(c.__closed, [4], 'position EV d\'avant (sans pas) dans l\'EV du jour : ses 15 min (1,5 %)');
 });
 
 // ── J5 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 T('J5 repli sans niveaux : jour −8 % tenue (SL 9,44 %) ; témoin 15 min fermée', () => {
-  const mk = () => [{ id: 3, pair: 'ETH/USDT', side: 'long', auto: true, entryPrice: 100, conviction: 0.5, _holdCycles: 0 }];
-  let c = sweepCtx(mk(), { 'ETH/USDT': 92 }, true); c.S.botAutoMode = true; c._botExitSweep(); assert.deepStrictEqual(c.__closed, []);
-  c = sweepCtx(mk(), { 'ETH/USDT': 92 }, true); c.S.paperRealTimeframe = '15m'; c._botExitSweep(); assert.deepStrictEqual(c.__closed, [3], 'à 15 min : SL 0,79 %');
+  const mk = (tf) => { const p = { id: 3, pair: 'ETH/USDT', side: 'long', auto: true, entryPrice: 100, conviction: 0.5, _holdCycles: 0 }; if (tf) p._tf = tf; return [p]; };
+  let c = sweepCtx(mk('1j'), { 'ETH/USDT': 92 }, true); c.S.botAutoMode = true; c._botExitSweep(); assert.deepStrictEqual(c.__closed, []);
+  c = sweepCtx(mk(null), { 'ETH/USDT': 92 }, true); c._botExitSweep(); assert.deepStrictEqual(c.__closed, [3], 'position de 15 min : SL 0,79 %');
 });
 
 // ── J6 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
 function gate(tf, opts) {
-  const now = Date.UTC(2026, 11, 6, 0, 1, 0), D = { '1j': 86400000, '15m': 900000 }[tf];
+  const now = Date.UTC(2026, 11, 6, 0, 1, 0), D = { '1j': 86400000, '1h': 3600000, '15m': 900000 }[tf];
   const arr = []; for (let i = 59; i >= 0; i--) { const ts = Math.floor(now / D) * D - i * D; arr.push({ ts, o: 100, h: 101, l: 99, c: 100, v: 1, n: 1, _r: 1 }); }
   const last = arr[arr.length - 1]; delete last._r; last.o = 100; last.c = 100 + (opts.move || 0);
   if (opts.closedFlux) delete arr[arr.length - 2]._r;
@@ -178,20 +182,33 @@ T('J6 porte EV : 1 j exige la bougie de Binance et une projection à jour ; 15 m
   g = gate('1j', { move: 10 }); assert.strictEqual(g.calls.core, 1, 'jour : 10 % de mouvement permis (35,97 %)');
   g = gate('1j', { gap: true }); assert.deepStrictEqual(g.calls.fetch, ['BTC/USDT 1j'], 'série trouée'); assert.strictEqual(g.calls.core, 0);
   g = gate('15m', { closedFlux: true, proj: 'old' }); assert.strictEqual(g.calls.core, 1, '15 min : bougie du flux et projection non exigées (comme avant)'); assert.deepStrictEqual(g.calls.fetch, []);
+  g = gate('1h', { closedFlux: true, proj: 'old' }); assert.strictEqual(g.calls.core, 1, '1 h : comme avant (seul le jour exige Binance)');
   g = gate('15m', { move: 3.5 }); assert.strictEqual(g.calls.core, 0, '15 min : 3,5 % refusé (comme avant)');
 });
 
 // ── J7 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
-function rev(tf, px) {
-  const S = { tradingMode: 'paperReal', paperRealTimeframe: tf, paperRealConfig: { reversalDetectionEnabled: true }, chainLog: [],
-    openPositions: [{ id: 9, pair: 'ADA/USDT', side: 'long', auto: true, _paperRealMode: true, entryPrice: 100 }], pairStates: { 'ADA/USDT': { price: px } } };
-  const closed = []; const c = base({ S, showToast() {}, closePosition: (id) => closed.push(id) });
-  avec18d(c); vm.runInContext(F10D, c); c._detectReversal = () => ({ reversalDetected: true, confidence: 'high', type: 't' });
-  c._checkReversalsAndClose(); return closed;
+function fnText(src, name) {
+  const i = src.indexOf('function ' + name + '('); assert.ok(i >= 0, name);
+  let d = 0; const j = src.indexOf('{', i);
+  for (let k = j; k < src.length; k++) { if (src[k] === '{') d++; else if (src[k] === '}') { d--; if (d === 0) return src.slice(i, k + 1); } }
+  throw new Error('fin de ' + name);
 }
-T('J7 fermeture préventive à l\'échelle du jour ; 15 min comme avant', () => {
-  assert.deepStrictEqual(rev('1j', 102), [], '+2 % sur un jour : tenue'); assert.deepStrictEqual(rev('1j', 107), [9]);
-  assert.deepStrictEqual(rev('15m', 100.6), [9], '15 min : +0,6 % fermée');
+const F07 = rd('js/07-v90-mode-bunker-sos.js');
+function zombie(pos, px, ageMs, dcC) {
+  const now = 1e12; pos.openedAt = now - ageMs;
+  const S = { tradingMode: 'paperReal', chainLog: [], openPositions: [pos], pairStates: { 'ADA/USDT': { price: px, _dc: dcC === undefined ? undefined : { C: dcC } } } };
+  const closed = []; const c = base({ S, Date: { now: () => now }, showToast() {}, closePosition: (id) => closed.push(id), lmsrP: () => 0.5 });
+  avec18d(c); vm.runInContext(fnText(F07, '_trailStopHit') + '\n' + fnText(F07, 'learnFromOpenPositions'), c);
+  c.learnFromOpenPositions(); return closed;
+}
+T('J7 07 anti-zombie et bascule du consensus à l\'échelle de la bougie de la position ; 15 min comme avant', () => {
+  const p = (tf) => { const o = { id: 9, pair: 'ADA/USDT', side: 'long', auto: true, entryPrice: 100, tp: 120 }; if (tf) o._tf = tf; return o; };
+  assert.deepStrictEqual(zombie(p('1j'), 100.2, 31 * 60000), [], 'jour : 31 min à plat → tenue');
+  assert.deepStrictEqual(zombie(p('1j'), 102, 49 * 3600000), [9], 'jour : 49 h à ±3,6 % → fermée');
+  assert.deepStrictEqual(zombie(p('1j'), 104, 49 * 3600000), [], 'jour : +4 % → pas à plat');
+  assert.deepStrictEqual(zombie(p(null), 100.2, 31 * 60000), [9], '15 min : 31 min à plat → fermée (comme avant)');
+  assert.deepStrictEqual(zombie(p('1j'), 98, 3600000, -0.6), [9], 'jour : bascule à −2 % (au-dessus de −2,4 %) → fermée');
+  assert.deepStrictEqual(zombie(p(null), 99.7, 60000, -0.6), [], '15 min : bascule à −0,3 % → tenue (comme avant)');
 });
 
 // ── J8 ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -224,10 +241,10 @@ T('J9 chemins : jalons × 96 et gains × 11,99 au jour ; position d\'avant → 1
   assert.ok(jour._path.gb['0.2|0.3'] === undefined && jour._path.mfe === 3, 'pas encore retombé');
   const avant = { pair: 'DOT/USDT', side: 'long', entryPrice: 100, openedAt: t0, _path: { mfe: 0, mae: 0, at: {} } };
   c = pathCtx('1j', [avant], t0 + 16 * 60000); c.S.pairStates['DOT/USDT'].price = 100.1; c._pathRecord();
-  assert.strictEqual(avant._tf, '15m', 'chemin sans pas : d\'avant'); assert.deepStrictEqual(Object.keys(avant._path.at), ['15']);
+  assert.strictEqual(avant._tf, undefined, 'chemin sans pas : d\'avant, 15 min (rien d\'écrit)'); assert.deepStrictEqual(Object.keys(avant._path.at), ['15']);
   const q = { pair: 'DOT/USDT', side: 'long', entryPrice: 100, openedAt: t0 };
   c = pathCtx('15m', [q], t0 + 16 * 60000); c.S.pairStates['DOT/USDT'].price = 100.3; c._pathRecord();
-  assert.strictEqual(q._tf, '15m'); assert.deepStrictEqual(Object.keys(q._path.at), ['15'], 'témoin 15 min');
+  assert.strictEqual(q._tf, undefined, '15 min : aucun champ nouveau'); assert.deepStrictEqual(Object.keys(q._path.at), ['15'], 'témoin 15 min');
 });
 
 // ── J10 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -282,6 +299,23 @@ T('J13 places prises : la paire qui tient une position se gère (garde réelle d
   const i = F10.indexOf(g), j = F10.indexOf('const botPos=S.openPositions.find', i), k = F10.indexOf('autoOpenPosition(pair, side, finalStake)', i);
   assert.ok(i > 0 && j > i && k > j, 'la garde précède la gestion de la position, qui précède l\'ouverture');
   assert.ok(/\n    return;\n  }\n\n  if\(action==='hold'/.test(F10.slice(j, k)), 'la gestion se termine par un retour (jamais d\'ouverture)');
+});
+
+// ── J14 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+T('J14 03 : la perte max du trade virtuel et du bilan des voix est bornée à l\'échelle du pas noté (vrai texte) ; 15 min comme avant', () => {
+  const S03 = rd('js/03-per-pair-position-buttons-controls-buid.js');
+  const iN = S03.indexOf('function _thNote('), iV = S03.indexOf('function _vjNote(');
+  const kN = stmt(S03.slice(iN), 'const kq = '), cN = stmt(S03.slice(iN), 'const tn = Date.now(), s0 = Math.floor(tn / f) * f, cap ='), cC = stmt(S03.slice(iN), 'const q0 = T.pend[T.pend.length - 1], capC =');
+  const kV = stmt(S03.slice(iV), 'const kq = '), cV = stmt(S03.slice(iV), 'const tn = Date.now(), s0 = Math.floor(tn / f) * f, cur =');
+  const run = (tf, capPct, capPctC, with18d) => {
+    const c = base({ S: {}, tf, f: 86400000, capPct, capPctC, T: { pend: [{}] }, last: { ts: 0 } }); if (with18d) avec18d(c);
+    [kN, cN, cC].forEach(x => vm.runInContext(x.replace(/^const /, 'var '), c)); const n = [c.cap, c.capC];
+    [kV, cV].forEach(x => vm.runInContext(x.replace(/^const /, 'var '), c)); return n.concat([c.cp(capPct), c.cp(undefined)]);
+  };
+  near(run('1j', 20, 25, true)[0], 20); near(run('1j', 20, 25, true)[1], 25); near(run('1j', 2, 50, true)[0], 1.5 * 11.99); near(run('1j', 2, 50, true)[1], 3 * 11.99);
+  near(run('1j', 20, 25, true)[2], 20); near(run('1j', 20, 25, true)[3], 2 * 11.99, 'sans stop connu : 2 % × k');
+  assert.deepStrictEqual(run('15m', 20, 25, true), [3, 3, 3, 2], '15 min : bornes 1,5–3 % (comme avant)');
+  assert.deepStrictEqual(run('1j', 20, 25, false), [3, 3, 3, 2], 'témoin sans 18d : rebornée à 3 %');
 });
 
 // ── J12 ────────────────────────────────────────────────────────────────────────────────────────────────────────────
