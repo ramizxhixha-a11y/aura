@@ -7,7 +7,7 @@
 // Les retouches d'AVANT go méthode restent dans les chaînes sans-<X>.js des bancs, inchangées. Liste vide = identité (aucun effet).
 'use strict';
 const fs = require('fs'), path = require('path');
-const DIR = path.join(__dirname, 'retouches');
+const DIR = process.env.BANC_RETOUCHES_DIR || path.join(__dirname, 'retouches');   // autre dossier : banc-methode.js seulement
 let LISTE = null;
 function charge() {
   if (LISTE) return LISTE;

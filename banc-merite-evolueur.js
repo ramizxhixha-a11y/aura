@@ -90,7 +90,7 @@ T('D3 · verdicts : ancien plus juste → « dégradation » (−1) ; même just
   assert.strictEqual(c.S.evoMerit.recent[0].verdict, 'amélioration'); assert.strictEqual(c.S.evoMerit.recent[0].why, 'interrompu : nouvelle évolution du siège');
 });
 T('S1 · textes : learnFromOutcome ne juge plus l\'Évolueur et juge l\'ombre juste après le vote ; le roster publie l\'ombre ; triggerEvolution capture l\'ancien génome AVANT la mutation et n\'ouvre un essai que si des gènes ont changé ; écran, bandeau, persistance', () => {
-  const lfoStart = s03.indexOf('function learnFromOutcome('), lfo = codeStrict(s03.slice(lfoStart, s03.indexOf('\n}\n', lfoStart)));
+  const _s03r = require('./banc-fixtures/retouches.js')(s03), lfoStart = _s03r.indexOf('function learnFromOutcome('), lfo = codeStrict(_s03r.slice(lfoStart, _s03r.indexOf('\n}\n', lfoStart)));   // [GO MÉTHODE · 06/12/2026] textes épinglés lus sans les retouches d'après go méthode
   assert.ok(!lfo.includes('metaReward') && /if\(a\.isMeta\) \{\n\s*return;\n\s*\}/.test(lfo), 'méta : sortie sans jugement');
   assert.ok(lfo.includes("    const signalStrength= Math.abs(_vote);\n    try { if (S.evoTrials && S.evoTrials[a.id]) _evoTrialJudge(a, pair, won, mag, decay, _vote); } catch(e) {}"));
   assert.ok(codeStrict(s03).includes("try { const _sh = _evoShadowVotes(pair, scoutResults, verdict, (S.tradingAccount || 100) * 0.1); if (_sh) _ps.roster.shadow = _sh; } catch(e) {}"));

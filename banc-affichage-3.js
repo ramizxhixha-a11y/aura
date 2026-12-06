@@ -246,13 +246,14 @@ const ctxOf = (o) => { const c = Object.assign({ console, Math, Object, JSON, Ar
       'js/15-voix-tendance.js': '9757929e4b295254', 'js/15b-tendance-reelle.js': '08582a20cd8f495a', 'js/10c-profil-ab-contexte.js': 'c6cbe6c8ff325aea', 'js/09d1-paper-real-core.js': '8053d970e74c8db6' };
     Object.keys(H).forEach(f => assert.strictEqual(h16(require('./banc-fixtures/sans-n80.js')(require('./banc-fixtures/sans-n108.js')(require('./banc-fixtures/sans-n109.js')(require('./banc-fixtures/sans-n94.js')(require('./banc-fixtures/sans-serveur.js')(_SO(rd(f), f), f), f), f), f), f)), H[f], f + ' a changé'));   // [GO N° 80 · 15/11/2026] hors go n° 80 (15b : liquidation de la poche au prix de la liquidation, banc-n80.js) · [GO N° 108 · 15/11/2026] hors go n° 108 (15b : liquidation propre de l'EV relue sur les bougies 1 h, banc-fixtures/sans-n108.js)   // [GO N° 109 · 20/11/2026] hors go n° 109 (03 : note prouvée, banc-fixtures/sans-n109.js)
     const AV = { s02: sansA3(C.s02, F.s02), s07: sansA3(C.s07, F.s07), s10f: sansA3(C.s10f, F.s10f) };
+    const _R = require('./banc-fixtures/retouches.js'), CR = { s02: _R(C.s02), s07: _R(C.s07), s10f: _R(C.s10f) };   // [GO MÉTHODE · 06/12/2026] le texte livré sans les retouches d'après go méthode, comme AV
     ['closePosition', 'estimateStakes', 'recordFees', 'applyFundingFees', 'applyLeverageBorrowFees', 'borrowLeverage', 'repayLeverage', '_computePortfolio', '_pnlBasis', 'syncLeverageReserve',
      '_tradingCapitalBase', '_isCloseRow'].forEach(n => assert.strictEqual(need(C.s02, n), need(AV.s02, n), '02 ' + n + ' a changé'));
     const hors = (s, re) => s.split('\n').filter(l => !re.test(l)).join('\n');
-    assert.strictEqual(hors(need(C.s02, 'openPosition'), /const priceTag=/), hors(need(AV.s02, 'openPosition'), /const priceTag=/), '02 openPosition : autre chose que priceTag');
-    assert.strictEqual(hors(need(C.s07, 'learnFromOpenPositions'), /S\.chainLog\.push\(\{ icon:'(🎯|💥|🛑)', desc:`(TP atteint|LIQUIDATION|SL déclenché)/),
+    assert.strictEqual(hors(need(CR.s02, 'openPosition'), /const priceTag=/), hors(need(AV.s02, 'openPosition'), /const priceTag=/), '02 openPosition : autre chose que priceTag');
+    assert.strictEqual(hors(need(CR.s07, 'learnFromOpenPositions'), /S\.chainLog\.push\(\{ icon:'(🎯|💥|🛑)', desc:`(TP atteint|LIQUIDATION|SL déclenché)/),
       hors(need(AV.s07, 'learnFromOpenPositions'), /S\.chainLog\.push\(\{ icon:'(🎯|💥|🛑)', desc:`(TP atteint|LIQUIDATION|SL déclenché)/), '07 learnFromOpenPositions : autre chose que le journal');
-    assert.strictEqual(hors(need(C.s10f, '_resolvePairCycleCore'), /^\s*const (pt|tt|st)=/), hors(need(AV.s10f, '_resolvePairCycleCore'), /^\s*const (pt|tt|st)=/), '10f : autre chose que la ligne de journal');
+    assert.strictEqual(hors(need(CR.s10f, '_resolvePairCycleCore'), /^\s*const (pt|tt|st)=/), hors(need(AV.s10f, '_resolvePairCycleCore'), /^\s*const (pt|tt|st)=/), '10f : autre chose que la ligne de journal');
   });
 
   await T('C · appels : _closeRowUsd ← 05 _outilsClosedTrades, 06 _tgHebdoText ; _badgeWinRun ← badges de 05 ; pxTxt hors des fichiers de la décision', () => {
