@@ -66,6 +66,8 @@ T('vue en différences : diff puis appliquer = l\'état du serveur, 300 secondes
   // opérations attendues : un journal plein décalé = une seule opération « sh/ap », un journal du plus récent au plus ancien = « un/n »
   const a = { L: [1, 2, 3, 4], M: [9, 8, 7] }, b = { L: [2, 3, 4, 5], M: [10, 9, 8] };
   assert.deepStrictEqual(L.diff(a, b), [{ p: ['L'], o: 4, sh: 1, ap: [5] }, { p: ['M'], o: 3, un: [10], n: 3 }]);
+  assert.deepStrictEqual(L.diff({ C: [{ c: 1 }, { c: 2 }, { c: 3 }] }, { C: [{ c: 2 }, { c: 3.5 }, { c: 4 }] }), [{ p: ['C'], o: 3, sh: 1, ap: [{ c: 4 }] }, { p: ['C', 1, 'c'], v: 3.5 }], 'bougie en cours close puis nouvelle bougie : décalage + un seul champ');
+  assert.deepStrictEqual(L.diff({ s: { chainLog: [1, 2, 3] } }, { s: { chainLog: [2, 3, 4] } }), [{ p: ['s', 'chainLog'], v: [2, 3, 4] }], 'listes de « s » : posées entières (la copie y écrit aussi)');
   assert.strictEqual(L.appliquer({ L: [1, 2] }, { p: ['L'], o: 4, sh: 1, ap: [5] }), false, 'longueur inattendue : refusée (l\'écran redemande une vue entière)');
 });
 

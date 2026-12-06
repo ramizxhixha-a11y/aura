@@ -22,7 +22,7 @@
   var V = '20261206h', PROTO = 'aura8-lien-1';
   var MODES = ['sim', 'paperReal', 'real'];
   // ce que la vue porte en plus de walletStore — LISTE FERMÉE, la même des deux côtés (l'écran n'écrit jamais une clé hors liste)
-  var CLES_S = ['chainLog', 'eventLog', 'pendingActions', 'proposals', 'paperRealConfig', 'paperRealStats', 'realStatsByPair', 'paperRealActivePairs', 'realActivePairs',
+  var CLES_S = ['chainLog', 'pendingActions', 'proposals', 'paperRealConfig', 'paperRealStats', 'realStatsByPair', 'paperRealActivePairs', 'realActivePairs',
     'paperRealTimeframe', 'realTimeframe', 'profitSplitCaissePct', 'paperRealKillSwitch', 'realKillSwitch', 'paperRealGlobalPauseUntil', 'paperRealConsecLosses',
     'tendance', 'twinByMode', 'decisionCascade', 'brainLog', 'learningHistory'];
   var CHAMPS_AG = ['score', 'conf', 'fitness', 'streak', 'lastPnl', 'errors', 'corrections', 'learningEvents', 'totalReward', 'mktWallet', 'mktGain', 'mktN', 'lmsrWallet', 'fitnessHistory'];
@@ -43,8 +43,11 @@
   function permise(k) { return CLES_S.indexOf(k) >= 0 && !accesseur(k); }
 
   // ══════════ CÔTÉ SERVEUR : vue() et snap(), appelées par le lanceur (lecture seule) ══════════
-  function propre(t) {   // le filet de 17b (propre) : les secrets de S (17) et toute forme de jeton GitHub / Telegram (le PAT du pont en a la forme : masqué
-    var L                // par RE_JETON ; seul 17b connaît la clé où il vit — banc-pont-direct P36) = []; try { L = window._pontLecture.secrets(); } catch (e) {}
+  // le filet de 17b (propre) : les secrets de S (17) et toute forme de jeton GitHub / Telegram — le PAT du pont en a la forme (masqué par RE_JETON) ;
+  // seul 17b connaît la clé où il vit (banc-pont-direct P36)
+  function propre(t) {
+    var L = []; try { L = window._pontLecture.secrets(); } catch (e) {}
+    if (!Array.isArray(L)) L = [];
     for (var i = 0; i < L.length; i++) if (L[i] && t.indexOf(L[i]) >= 0) t = t.split(L[i]).join('[masqué]');
     return t.replace(RE_JETON, '$1[masqué]').replace(RE_TG, 'bot[masqué]');
   }
@@ -132,7 +135,7 @@
     ws = w; w.binaryType = 'arraybuffer';
     var aTemps = setTimeout(function () { if (ws === w && !K) { info = null; couper('pas de poignée de main en ' + POIGNEE_MS / 1000 + ' s'); } }, POIGNEE_MS);
     refuse = false;
-    w.onclose = function (ev) { clearTimeout(aTemps); if (ws === w) { if (!K) info = null; var r = refuse; couper(r ? null : 'lien fermé' + (ev && ev.code ? ' (' + ev.code + (ev.reason ? ' : ' + ev.reason : '') + ')' : '')); if (r) prochain = now() + 600000; } };   // refusé (écran pas appairé…) : on ne réessaie qu'après 10 min
+    w.onclose = function (ev) { clearTimeout(aTemps); if (ws === w) { if (!K) info = null; var r = refuse; couper(r ? null : 'lien fermé' + (ev && ev.code ? ' (' + ev.code + (ev.reason ? ' : ' + ev.reason : '') + ')' : '')); if (r) { prochain = now() + DELAI_MAX; delai = DELAI_MAX; } } };   // refusé (écran pas appairé, clé pas encore épinglée) : un essai par minute
     w.onerror = function () {};
     w.onmessage = function (ev) { file = file.then(function () { return recevoir(w, L, ev.data); }).catch(function (e) { if (ws === w) couper('trame refusée : ' + txt(e && e.message, 100)); }); };
   }
@@ -147,7 +150,7 @@
       var ej = pubOk(await crypto.subtle.exportKey('jwk', eph.publicKey)); if (!ej) throw new Error('clé éphémère');
       var corps = JSON.stringify({ v: 1, lien: 1, n: m.n, e: ej, t: now() });
       var sg = await O.bonjour(corps);
-      if (!sg) { st.etat = 'cet écran n\'est pas appairé'; prochain = now() + 600000; delai = DELAI_MAX; try { w.close(); } catch (e) {} return; }
+      if (!sg) { st.etat = 'cet écran n\'est pas appairé'; refuse = true; try { w.close(); } catch (e) {} return; }
       var srv = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: L.cle.x, y: L.cle.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
       var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: srv }, eph.privateKey, 256);
       var hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
@@ -220,12 +223,13 @@
         var op = ops[i];
         if (op && Array.isArray(op.p) && op.p[0] === 'auto' && 'v' in op) dernier.auto = op.v;
         if (op && Array.isArray(op.p) && op.p[0] === 'play' && op.p.length === 2 && 'v' in op) dernier.play[op.p[1]] = op.v;
-        if (!appliquerOp(op, A)) { st.desync++; return redemander(); }
+        if (!appliquerOp(op, A)) { st.desync++; st.dernierDesync = txt(JSON.stringify(op.p), 120) + (op.o !== undefined ? ' o=' + op.o : ''); (st.desyncs = st.desyncs || []).push(st.dernierDesync); if (st.desyncs.length > 8) st.desyncs.shift(); return redemander(); }
+        if (st.poids) { var cle = op.p.slice(0, 5).map(function (x) { return /\//.test(String(x)) ? '*' : (typeof x === 'number' ? '#' : x); }).join('.'); st.poids[cle] = (st.poids[cle] || 0) + JSON.stringify(op).length; }
       }
       st.ops += ops.length;
     }
     st.vueAt = now(); st.tt = Number(o.tt) || now();
-    suivre(); rendre();
+    suivre(); rendre(); peindre();
   }
   function redemander() { veutVue = false; vueVoulue(); }
   function suivre() {   // AUTO / MANU, ▶ / ⏸ et le bandeau : ce que dit le serveur, maintenant
@@ -287,7 +291,7 @@
   }
 
   window._auraLien = Object.freeze({ V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
-    appliquerOp: appliquerOp, poserBase: poserBase, couper: function () { couper('coupé à la main'); }, brancher: brancher });
+    appliquerOp: appliquerOp, poserBase: poserBase, couper: function () { couper('coupé à la main'); }, brancher: brancher, relancer: function () { if (ws) couper(null); prochain = 0; delai = DELAI_MIN; return brancher(); } });
   if (role === 'tablette') {
     setInterval(function () { try { if (ecran()) { if (!ws) brancher(); else vueVoulue(); if (vivant() && st.vueAt && now() - st.vueAt > 3 * MUET_MS && veutVue) couper('serveur muet'); } else if (ws) couper('cet appareil n\'est plus un écran'); } catch (e) {} }, VERIF_MS);
     try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { prochain = 0; delai = DELAI_MIN; brancher(); } vueVoulue(); }); } catch (e) {}

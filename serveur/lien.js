@@ -90,6 +90,7 @@ function memes(a, i, b, j, n) { for (let k = 0; k < n; k++) if (!egal(a[i + k], 
 function diff(a, b, p, ops, prof) {
   p = p || []; ops = ops || []; prof = prof || 0;
   if (a === b) return ops;
+  if (prof === 2 && p[0] === 's' && Array.isArray(a) && Array.isArray(b)) { if (!egal(a, b)) ops.push({ p, v: b }); return ops; }   // [s, clé] : liste ENTIÈRE (la copie de l'écran y écrit aussi : chainLog de setBotMode…)
   if (plat(a) && plat(b) && prof < PROF_MAX) {
     for (const k of Object.keys(b)) { if (!Object.prototype.hasOwnProperty.call(a, k)) ops.push({ p: p.concat(k), v: b[k] }); else diff(a[k], b[k], p.concat(k), ops, prof + 1); }
     for (const k of Object.keys(a)) if (!Object.prototype.hasOwnProperty.call(b, k)) ops.push({ p: p.concat(k), x: 1 });
@@ -106,6 +107,10 @@ function diff(a, b, p, ops, prof) {
     for (let s = 0; s <= Math.min(n, DECALE_MAX); s++) {   // push + shift : b = a[s..] + ajout
       const garde = n - s; if (garde < 1 || garde > m || (s === 0 && garde === m)) continue;   // rien de gardé : ce n'est pas un décalage (liste posée entière plus bas)
       if (memes(a, s, b, 0, garde)) { ops.push({ p, o: n, sh: s, ap: b.slice(garde) }); return ops; }
+    }
+    for (let s = 0; s <= Math.min(n, DECALE_MAX); s++) {   // push + shift dont le DERNIER gardé a changé (bougie en cours close puis nouvelle bougie) : décalage, puis ce seul élément
+      const garde = n - s; if (garde < 2 || garde > m || (s === 0 && garde === m)) continue;
+      if (memes(a, s, b, 0, garde - 1)) { ops.push({ p, o: n, sh: s, ap: b.slice(garde) }); diff(a[n - 1], b[garde - 1], p.concat(garde - 1), ops, prof + 1); return ops; }
     }
     for (let u = 1; u <= Math.min(m, DECALE_MAX); u++) {   // unshift + coupe : b = ajout + a[..]
       const garde = m - u; if (garde < 1 || garde > n) continue;
@@ -226,9 +231,10 @@ function creerLien(dep) {
     if (!veulent.length || vueOccupee) return;
     vueOccupee = true;
     try {
+      const t0 = Date.now();
       let txt = null; try { txt = await dep.vue(); } catch (e) { txt = null; }
-      if (typeof txt !== 'string') return;
-      const cur = JSON.parse(txt), t = now(); seq++; st.vues++;
+      if (typeof txt !== 'string') { st.vueVide = (st.vueVide || 0) + 1; return; }
+      const cur = JSON.parse(txt), t = now(); seq++; st.vues++; st.vueOctets = txt.length;
       for (const c of veulent) {
         if (c.ws.readyState !== 1) continue;
         if (c.ws.bufferedAmount > TAMPON_MAX) { c.base = null; continue; }   // écran trop lent : il recevra une vue entière quand son tampon se videra
@@ -237,6 +243,7 @@ function creerLien(dep) {
         if (ops.length || t - c.temoinAt > TEMOIN_MS) { c.envoyer({ t: 'vue', p: ops, s: seq, tt: cur.t }); c.temoinAt = t; }
         c.base = cur;
       }
+      st.vueMs = Math.round(((st.vueMs || 0) * 9 + (Date.now() - t0)) / 10);   // durée moyenne d'une vue (lecture de la page + différences), relue par le lanceur
     } finally { vueOccupee = false; }
   }
 
