@@ -1,4 +1,4 @@
-// ═══ [GO MÉMOIRE · 06/12/2026] VERSION 20261206a · LA MÉMOIRE DES ANALYSTES S'APPREND ═══
+// ═══ [GO MÉMOIRE · 06/12/2026] VERSION 20261206b · LA MÉMOIRE DES ANALYSTES S'APPREND (b : une bougie = une preuve) ═══
 // Rams (05/12) : « go mémoire … fais-les intelligemment, c'est toi le stratège ». Avant : chaque analyste gardait ses 20 derniers souvenirs
 // (≈ 40 min, deux par paire) — chiffre posé à la main (03 enrichMemory : 30, puis learnFromOutcome : 20) — et le souvenir rappelé poussait la
 // décision avec des poids posés à la main (10f : + 0,08 × vote si le vote d'alors était juste ; − 0,05 × |vote| s'il était faux : ce second
@@ -10,7 +10,8 @@
 //   2. AU JUGEMENT de cette photo (03 _dcForwardJudge → learnFromOutcome), chaque longueur est notée juste / fausse. La longueur RETENUE est celle
 //      qui a le mieux prédit sur la fenêtre de jugement du système (_fitWindow, apprise elle aussi) : c'est « combien de souvenirs rapportent ».
 //      Égalité : on garde la longueur en place, sinon la plus courte. Pas de fuite du futur : la prédiction est faite avant la bougie jugée.
-//   3. La mémoire pèse dans la décision ce qu'elle a PROUVÉ : avance = (justes − fausses) / (n + 2) des prédictions RÉELLEMENT faites avec la
+//   3. La mémoire pèse dans la décision ce qu'elle a PROUVÉ : avance = Σ par bougie (justes − fausses) / notes, divisée par (bougies + 2) —
+//      une bougie = une preuve, ses paires bougent ensemble (20261206b) — sur les prédictions RÉELLEMENT faites avec la
 //      longueur retenue au moment de la décision (choisie avant de savoir : hors échantillon) — 0 sans preuve (c'est le départ), négative si
 //      elle se trompe (elle pousse alors à l'inverse). Poussée d'un analyste = force du rappel × avance × vote, dans le sens du vote si le
 //      souvenir rappelé était juste, à l'inverse sinon ; la décision prend la moyenne, comme avant.
@@ -46,12 +47,26 @@
     return m;
   }
 
-  // avance d'une suite de notes (« 1 » juste, « 0 » faux) sur ses W dernières : (justes − fausses) / (n + 2)
-  function edge(bits, W) {
-    if (typeof bits !== 'string' || !bits) return 0;
-    var s = bits.slice(-W), c = 0;
-    for (var i = 0; i < s.length; i++) if (s.charCodeAt(i) === 49) c++;
-    return (c - (s.length - c)) / (s.length + 2);
+  // [GO MÉMOIRE · BOUGIE · 06/12/2026] notes : « 1 » juste, « 0 » faux, « | » = bougie suivante. Constat (*app*, serveur 06/12 00:06) : les
+  // 11 paires d'UNE bougie notées comme 11 preuves (macro_v1 : 11 fausses d'un coup → poids −0,85) ; or les paires bougent ensemble. Chaque
+  // BOUGIE compte désormais pour UNE preuve — même règle que le seuil appris (03 _thEval : « 10 paires au même instant ne font pas 10
+  // preuves »). Sur les W dernières notes : avance = Σ par bougie (justes − fausses) / notes de la bougie, divisée par (bougies + 2).
+  function tally(bits, W) {
+    var n = 0, c = 0, t = 0, ct = 0, sum = 0, G = 0;
+    if (typeof bits === 'string') for (var i = bits.length - 1; i >= 0 && n < W; i--) {
+      var ch = bits.charCodeAt(i);
+      if (ch === 124) { if (t) { sum += (2 * ct - t) / t; G++; ct = 0; t = 0; } continue; }
+      t++; n++; if (ch === 49) { c++; ct++; }
+    }
+    if (t) { sum += (2 * ct - t) / t; G++; }
+    return { n: n, c: c, G: G, sum: sum };
+  }
+  function edge(bits, W) { var q = tally(bits, W); return q.G ? q.sum / (q.G + 2) : 0; }
+  // ajoute une note ; « | » d'abord si la bougie a changé depuis la dernière note de cette suite (bougie inconnue : chaque note est la sienne)
+  function note(str, last, cand, ok, KEEP) {
+    var s = str || '';
+    if (s && !(last === cand && cand === cand)) s += '|';
+    return (s + (ok ? '1' : '0')).slice(-2 * KEEP);
   }
 
   // combien garder : jusqu'à 2 × la longueur retenue, au plus FIT_KEEP (03 enrichMemory : une seule coupe par souvenir ajouté → jamais rognée)
@@ -93,7 +108,7 @@
       var snap = ps && ps._voteSnap;
       if (snap && typeof snap === 'object') {
         if (!snap.mem || typeof snap.mem !== 'object') snap.mem = {};
-        snap.mem[a.id] = { p: pred, l: kept ? (kept.memory.won ? 1 : -1) : 0, k: K };
+        snap.mem[a.id] = { p: pred, l: kept ? (kept.memory.won ? 1 : -1) : 0, k: K, c: (Number(snap.k) > 0) ? Number(snap.k) : null };   // c : la bougie de la photo (03 _dcSnapVotes, EV / RE)
       }
       return kept;
     } catch (e) { return null; }
@@ -110,11 +125,13 @@
       var mp = ov && ov.mem && ov.mem[a.id];
       if (mp && mp.p && typeof mp.p === 'object') {
         var W = win();
+        var cand = (typeof mp.c === 'number' && isFinite(mp.c)) ? mp.c : NaN;   // la bougie de la photo (NaN : inconnue → la note est seule)
+        if (!m.rc || typeof m.rc !== 'object') m.rc = {};
         Object.keys(mp.p).forEach(function (k) {
           var p = mp.p[k]; if (p !== 1 && p !== -1) return;   // pas de rappel : pas de prédiction, pas de note
-          m.rec[k] = ((m.rec[k] || '') + (((p > 0) === !!aligned) ? '1' : '0')).slice(-KEEP);
+          m.rec[k] = note(m.rec[k], m.rc[k], cand, (p > 0) === !!aligned, KEEP); m.rc[k] = cand;
         });
-        if (mp.l === 1 || mp.l === -1) { m.live = (m.live + (((mp.l > 0) === !!aligned) ? '1' : '0')).slice(-KEEP); m.n++; }
+        if (mp.l === 1 || mp.l === -1) { m.live = note(m.live, m.lc, cand, (mp.l > 0) === !!aligned, KEEP); m.lc = cand; m.n++; }
         var ks = Object.keys(m.rec).map(Number).filter(function (k) { return k >= 1; }).sort(function (x, y) { return x - y; });
         var bestK = null, bestE = -Infinity;
         if (m.rec[m.k]) { bestK = m.k; bestE = edge(m.rec[m.k], W); }
@@ -127,13 +144,12 @@
 
   // lecture (écran, pont) : { k retenue, gardés, avance, prédictions }
   function summary(a) {
-    var m = state(a), W = win();
-    var live = m.live.slice(-W), c = 0; for (var i = 0; i < live.length; i++) if (live.charCodeAt(i) === 49) c++;
+    var m = state(a), W = win(), q = tally(m.live, W);
     var g = (a && Array.isArray(a.memory)) ? a.memory.length : 0;
-    return { k: m.k, utilises: Math.min(m.k, g), gardes: g, avance: Math.round(edge(m.live, W) * 1000) / 1000, justes: c, n: live.length };
+    return { k: m.k, utilises: Math.min(m.k, g), gardes: g, avance: Math.round(edge(m.live, W) * 1000) / 1000, justes: q.c, n: q.n, bougies: q.G };
   }
 
-  var api = { rungs: rungs, state: state, edge: edge, cap: cap, decide: decide, weight: weight, judged: judged, summary: summary, START_K: MEM_START_K, keepMax: keepMax };
+  var api = { rungs: rungs, state: state, edge: edge, tally: tally, cap: cap, decide: decide, weight: weight, judged: judged, summary: summary, START_K: MEM_START_K, keepMax: keepMax };
   if (typeof window !== 'undefined') {
     window._mem = api;
     window._memCap = cap; window._memDecide = decide; window._memWeight = weight; window._memJudged = judged; window._memSummary = summary; window._memKeepMax = keepMax;
