@@ -74,6 +74,9 @@ T('J2 migration unique : EV → 1j, RE intact, marque, une ligne ; un pas choisi
   assert.strictEqual(c._jour.migrer(), false); assert.strictEqual(S.chainLog.length, 1, 'une seule fois');
   S.paperRealTimeframe = '15m'; c.__timers[1](); assert.strictEqual(S.paperRealTimeframe, '15m', 'un pas choisi ensuite reste');
   delete S.paperRealConfig.jour; c.__timers[1](); assert.strictEqual(S.paperRealTimeframe, '1j', 'sauvegarde d\'avant (sans marque) : remigrée');
+  const S3 = { tradingMode: 'paperReal', paperRealTimeframe: '15m', realTimeframe: '5m', paperRealConfig: {}, chainLog: [], walletStore: { paperReal: { realPairCycle: {} } } };
+  const c3 = ctxMig(S3); c3._auraCerveau = { ecran: () => true };
+  assert.strictEqual(c3._jour.migrer(), false); assert.strictEqual(S3.paperRealTimeframe, '15m', 'écran (go télécommande) : pas de migration ici, la synchro apporte celle du serveur'); assert.strictEqual(S3.paperRealConfig.jour, undefined);
   const S2 = { tradingMode: 'paperReal', paperRealTimeframe: '1j', realTimeframe: '15m', chainLog: [], walletStore: { paperReal: { realPairCycle: { X: 1 } } } };
   const c2 = ctxMig(S2); assert.strictEqual(c2._jour.migrer(), true);
   assert.strictEqual(S2.paperRealConfig.jour, '20261206'); assert.strictEqual(S2.chainLog.length, 0); assert.strictEqual(S2.walletStore.paperReal.realPairCycle.X, 1, 'déjà 1j : rien remis à zéro');

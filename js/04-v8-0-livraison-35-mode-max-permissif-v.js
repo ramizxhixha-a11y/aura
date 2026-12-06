@@ -801,7 +801,7 @@ function renderSettingsPanel() {
       // Sélecteur timeframe
       const tfButtons = ['5m','15m','1h','4h','1j'].map(t => {
         const sel = (t === tf);
-        return ``;
+        return `<button onclick="setPaperRealTimeframe('${t}')" style="padding:6px 10px;font-size:9.5px;font-weight:700;border-radius:6px;cursor:pointer;background:${sel?'rgba(245,166,35,.15)':'var(--s2)'};color:${sel?'var(--gold)':'var(--t2)'};border:1px solid ${sel?'rgba(245,166,35,.4)':'var(--border)'};">${t.toUpperCase()}</button>`;   // [GO TÉLÉCOMMANDE · 06/12/2026] le pas de l'EV se règle ici (sur l'écran : ordre signé au serveur, 19b)
       }).join('');
 
       // Bouton master
