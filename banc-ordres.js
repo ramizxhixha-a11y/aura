@@ -353,6 +353,11 @@ T('[GO TÉLÉCOMMANDE] regler (écran) : le geste (onclick → window.<fn>) part
   assert.ok(X.toasts.some(t => /✅ serveur · pas de temps de l'EV → 15m · fait/.test(t)), X.toasts.join(' | '));
   await X.avancer(15000); assert.strictEqual(X.gh.journal.filter(r => r.m === 'PUT' && /contents\/ordres\//.test(r.url)).length, 2, 'appliquer la réponse ne renvoie AUCUN ordre');
   X.run("setPaperRealTimeframe('9z')"); assert.ok(X.toasts.some(t => /arguments hors liste/.test(t)), 'hors liste : refusé sur l\'écran, rien ne part');
+  // une réponse FORGÉE dans aura-pont (ok, mais nom hors liste) : la copie ne rejoue rien
+  await attendreQue(X, libre(X)); X.run("setRealTimeframe('1h')"); const idF = await attendreOrdre(X);
+  X.gh.poser('ordres-faits/' + idF + '.json', JSON.stringify({ id: idF, cmd: 'regler', ok: true, t: X.clock.t, r: { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['XX'], lu: 'XX' } })); X.gh.retirer('ordres/' + idF + '.json');
+  await attendreQue(X, libre(X));
+  assert.ok(!J(X.c.__moteur.regl).some(x => x[1] === 'XX'), 'forgé (arguments hors liste) : rien rejoué'); assert.strictEqual(X.run('S.paperRealTimeframe'), '15m'); assert.strictEqual(X.run('S.realTimeframe'), '5m');
   // témoin : tablette CERVEAU → le même geste agit sur place, aucun ordre
   const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000); Z.run(REGL_FN);
   Z.run("setPaperRealTimeframe('15m')"); assert.strictEqual(Z.run('S.paperRealTimeframe'), '15m', 'fait sur place');
