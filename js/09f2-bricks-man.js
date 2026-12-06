@@ -72,7 +72,7 @@ function updateManBricks() {
     // Prix + %24h
     if (pxEl) {
       const priceStr = pxTxt(pair, ps.price);   // [GO CSS FINITIONS · 14/11/2026] (n° 86) 02 pxTxt
-      const pnl24    = ps.pnl24h || 0;
+      const pnl24    = (typeof _abChg24 === 'function') ? _abChg24(pair, ps).v : (ps.pnl24h || 0);   // [GO CORRECTION · 07/12/2026] le vrai 24 h en direct, comme les cartes « Actions » (09f1)
       const pnl24Col = pnl24 >= 0 ? 'var(--up)' : 'var(--down)';
       pxEl.innerHTML = `${priceStr} <span style="color:${pnl24Col};margin-left:3px;">${pnl24 >= 0 ? '+' : ''}${pnl24.toFixed(2)}%</span>`;
     }

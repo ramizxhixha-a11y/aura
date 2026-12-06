@@ -2685,8 +2685,13 @@ function _projectRealCandles() {
     ps.candles = out;
     ps._candlesStale = false;
     // variation sur la fenêtre (même sémantique que pour AA : régime, 02:656) — bornée ±40 %
-    const c0 = out[0].c;
-    if (c0 > 0) ps.pnl24h = Math.max(-40, Math.min(40, ((lastK.c - c0) / c0) * 100));
+    // [GO CORRECTION · 07/12/2026] seulement si la fenêtre tient dans 24 h (15 min : 15 h, 5 min : 5 h — comme avant). Au pas du jour (go jour, EV
+    // depuis le 06/12), les 60 bougies couvrent 60 JOURS : ps.pnl24h valait la baisse de deux mois bornée à −40 % (*app* serveur 07/12 00:00 UTC :
+    // BTC −40 ; vrai 24 h : +8 %, CoinGecko), en alternance avec le 24 h de CoinGecko (02) — cartes « −40.00 % » (capture Rams 07/12 00:53), et le
+    // RÉGIME (02 detectMarketRegime : ±2 % en 24 h) et la volatilité de 10a (mouvement 24 h) lisaient deux mois. Au-delà de 24 h : le 24 h RÉEL
+    // (02 : CoinGecko / ticker Binance) tient seul ps.pnl24h. Heures couvertes = bougies × durée d'une bougie (18d TF_TEMPS, en bougies de 15 min).
+    const c0 = out[0].c, _fenH = out.length * ((typeof _tfTime === 'function') ? _tfTime(tf) : 1) / 4;
+    if (c0 > 0 && _fenH <= 24) ps.pnl24h = Math.max(-40, Math.min(40, ((lastK.c - c0) / c0) * 100));
     n++;
   });
   return n;
