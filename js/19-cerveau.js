@@ -1,3 +1,7 @@
+// [GO ÉCRAN TÉLÉPHONE · 06/12/2026] VERSION 20261206g · capture du téléphone de Rams (17:33) : bandeau trop haut et texte faux (« tout autre geste
+// d'argent est refusé » — faux depuis 20261206e/f : réglages, transferts, injections partent aussi) → texte court et juste, bandeau compact ;
+// carte « Capital engagé » à $0 sur l'écran (07 renderHomePrices n'est appelée que par 08 simTick, muet sur un écran) → rendu léger de
+// l'accueil toutes les 2 s sur l'écran (affichage seulement : rien ne trade, rien ne part au serveur).
 // [GO TÉLÉCOMMANDE · 06/12/2026] VERSION 20261206d · l'écran se SYNCHRONISE seul avec le serveur (accord donné une fois) : à l'ouverture et au retour sur l'app
 // [SERVEUR · 05/12/2026] VERSION 20261205a · js/19-cerveau.js — UN SEUL CERVEAU (go serveur)
 // AURA tourne 24 h/24 sur un serveur loué (serveur/aura-serveur.js : CETTE page, sans écran, dans Chromium). Deux cerveaux à la fois, ce
@@ -194,9 +198,12 @@
       var b = document.createElement('div');
       b.id = 'auraCerveauBandeau';
       b.style.cssText = 'margin:6px 10px;padding:8px 12px;border-radius:12px;border:1.5px solid rgba(56,212,245,.45);background:rgba(56,212,245,.08);color:var(--t1,#e8f0ff);font-size:12px;line-height:1.45;';
-      b.innerHTML = '<div style="font-weight:800;color:#38d4f5;">🖥 AURA tourne sur le serveur · cette tablette est un écran</div>'
+      try { if (!el('auraCerveauStyle')) { var cs = document.createElement('style'); cs.id = 'auraCerveauStyle';   // [GO ÉCRAN TÉLÉPHONE] téléphone : bandeau compact (un échec ne coûte que le style)
+        cs.textContent = '@media (max-width:480px){#auraCerveauBandeau{margin:4px 6px!important;padding:6px 9px!important;font-size:11px!important;line-height:1.35!important}#auraCerveauBandeau .acb-aide{display:none}#auraCerveauBandeau button{padding:4px 8px!important;font-size:10.5px!important}}';
+        (document.head || document.body).appendChild(cs); } } catch (e) {}
+      b.innerHTML = '<div style="font-weight:800;color:#38d4f5;">🖥 AURA tourne sur le serveur · cet appareil est un écran</div>'
         + '<div id="auraCerveauServeur" style="margin-top:3px;"></div>'
-        + '<div style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici. Les chiffres de l\'app en dessous sont ceux de la dernière copie affichée. AUTO / MANU, ▶ / ⏸, ✕ d\'une position et la fiche MAN partent au serveur en ordres signés (tablette appairée) ; tout autre geste d\'argent est refusé ici.</div>'
+        + '<div class="acb-aide" style="margin-top:3px;color:var(--t3,#8899aa);font-size:10.5px;">Rien ne trade ici : les chiffres sont ceux de la dernière copie du serveur. Tes gestes (AUTO / MANU, ▶ / ⏸, ✕, fiche MAN, réglages, transferts, injections) partent au serveur en ordres signés (appareil appairé).</div>'
         + '<div id="auraCerveauOrdres" style="margin-top:4px;font-size:11px;"></div>'
         + '<div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap;"><button id="auraCerveauMiroir" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;">↻ Afficher l’état du serveur</button><button id="auraCerveauSynchro" style="flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:transparent;color:#38d4f5;font-weight:700;font-size:11.5px;"></button><span id="auraCerveauMiroirEtat" style="font-size:10.5px;color:var(--t3,#8899aa);"></span></div>';
       var sb = el('statusBar');
@@ -232,6 +239,9 @@
     lireAvis();
     setTimeout(function () { if (st.avis === null) appliquer('tablette', 'défaut (avis non lu en ' + INCONNU_MS / 1000 + ' s)', false); }, INCONNU_MS);
     setInterval(function () { lireAvis(); }, RELIRE_MS);
+    setInterval(function () {   // [GO ÉCRAN TÉLÉPHONE · 06/12/2026] l'accueil de l'écran (07 renderHomePrices : prix, carte « Capital engagé ») — 08 simTick est muet ici
+      try { if (ecran() && window._stateReady === true && typeof S !== 'undefined' && S && S.currentPage === 0 && !document.hidden && typeof window.renderHomePrices === 'function') window.renderHomePrices(); } catch (e) {}
+    }, 2000);
     setInterval(function () { if (ecran()) { if (document.visibilityState === 'visible') lireServeur(); peindre(); } }, BANDEAU_MS);
     try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { lireAvis(); if (ecran()) { lireServeur(); synchro(); } } }); } catch (e) {}
     if (st.ecran) lireServeur();

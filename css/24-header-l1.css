@@ -391,3 +391,30 @@
 #statusBar.hdr-sim   .aura-circular-svg text { fill: var(--mode-sim); }
 #statusBar.hdr-paper .aura-circular-svg text { fill: var(--mode-paper); }
 #statusBar.hdr-real  .aura-circular-svg text { fill: var(--mode-real); }
+
+/* [GO ÉCRAN TÉLÉPHONE · 06/12/2026] téléphone (≈ 412 px CSS, capture de Rams du 06/12 17:33) : l'en-tête mesurait ≈ 500 px — ⊗ sortait de l'écran
+   et le chrono chevauchait ▶ / ⏸. Tout tient sur une ligne : logo, boutons et chrono plus compacts (rejeu/sonde_telephone.js le mesure). La tablette
+   (800 px) n'est pas touchée. */
+@media (max-width: 440px) {
+  #statusBar { gap: 3px !important; padding-left: 5px !important; padding-right: 5px !important; }
+  #statusBar > div.header-buttons { gap: 3px !important; justify-content: space-between !important; }   /* plus précis que 28-accueil-zones (gap 6 px, marges 4 px) */
+  #statusBar .header-buttons > #diagBtn, #statusBar .header-buttons > #tradeModeBtn { margin-right: 3px !important; }
+  #statusBar .aura-circular-wrap { width: 44px; height: 44px; }
+  #statusBar .aura-circular-bg { width: 31px; height: 31px; }
+  #statusBar .aura-circular-pulse { width: 31px; height: 31px; }
+  #statusBar .aura-circular-svg text { font-size: 3.2px; }
+  #statusBar .aura-circular-inner .aura-text { font-size: 4.6px; }
+  #statusBar .aura-circular-inner .aura-infinity { font-size: 9px; }
+  #statusBar .aura-version-inner { font-size: 2.8px; }
+  #statusBar #wakeLockBtn, #statusBar #fpBtn, #statusBar #diagBtn,
+  #statusBar #settingsBtn, #statusBar #simToggleBtn, #statusBar #closeAllBtn { width: 26px !important; height: 26px !important; min-width: 26px !important; font-size: var(--fs-11) !important; }
+  #statusBar #regimeBadge { min-width: 40px !important; height: 26px !important; padding: 0 5px !important; font-size: 8px !important; }
+  #statusBar #modeToggleBtn { min-width: 40px !important; max-width: 40px !important; height: 26px !important; padding: 0 4px !important; font-size: 8px !important; }
+  #statusBar #tradeModeBtn { min-width: 32px !important; height: 26px !important; padding: 0 5px !important; font-size: var(--fs-10) !important; }
+  #statusBar .header-right { min-width: 36px !important; }
+  #statusBar .chrono-display { font-size: 9.5px !important; }
+  #statusBar .mode-badge { font-size: 6px !important; padding: 1px 3px !important; }
+}
+@media (max-width: 380px) {   /* petits téléphones (≈ 360 px) : réveil d'écran et diagnostic masqués (le diagnostic reste dans l'onglet « Santé ») */
+  #statusBar #wakeLockBtn, #statusBar #diagBtn { display: none !important; }
+}
