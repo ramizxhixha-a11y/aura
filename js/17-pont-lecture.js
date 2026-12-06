@@ -228,6 +228,15 @@
       try { veille = { voulue: (typeof _wakeLockEnabled !== 'undefined') ? _wakeLockEnabled === true : null, tenue: (typeof _wakeLockSentinel !== 'undefined') ? !!_wakeLockSentinel : null }; } catch (e) {}
       return { battement: lu(sim, 'running') === true, chrono: (ch && typeof ch === 'object') ? { mode: txt(lu(ch, 'currentMode'), 12), enMarche: lu(ch, 'running') === true, secondes: copie(lu(ch, 'chronoSeconds'), 1) } : null, veille: veille };
     });
+    // [GO CORRECTION · 06/12/2026] Guardian dans l'état : le résumé de SA dernière analyse (scan silencieux, 2 min) et ses réparations des 24 h —
+    // le connecteur (aura_etat) et rejeu/pont.js le montrent sans déposer de demande
+    sur(o, 'guardian', function () {
+      var G = lu(window, 'GuardianCore'); if (!G || typeof G.resumeCompact !== 'function') return undefined;
+      var rs = G.resumeCompact(), j = (G.reparations && typeof G.reparations.journal === 'function') ? G.reparations.journal() : [];
+      j = Array.isArray(j) ? j.filter(function (x) { return x && typeof x.t === 'number' && t - x.t < 86400000; }) : [];
+      return { t: rs ? num(rs.t, 0) : null, crit: rs ? num(rs.crit, 0) : null, warn: rs ? num(rs.warn, 0) : null, ok: rs ? num(rs.ok, 0) : null,
+        reparees24h: j.length, echouees24h: j.filter(function (x) { return x.ok !== true; }).length, derniere: j.length ? { t: num(j[j.length - 1].t, 0), titre: txt(j[j.length - 1].titre, 80), ok: j[j.length - 1].ok === true } : null };
+    });
     sur(o, 'rec', function () {
       var r = SOURCES.rec(); if (!r || typeof r !== 'object') return undefined;
       return { lignes: num(lu(r, 'lines'), 0), vidages: num(lu(r, 'flushes'), 0), dernierVidage: num(lu(r, 'lastFlush'), 0), perdues: num(lu(r, 'lost'), 0),

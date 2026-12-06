@@ -1,3 +1,7 @@
+// [GO CORRECTION · 06/12/2026] VERSION 20261206m · GUARDIAN RÉPARE (Core.reparer / reparerAuto, liste FERMÉE hors argent : affichage, sauvegarde, backup, prix,
+//   erreurs acquittées) — sur la page qui DÉCIDE (serveur, ou tablette cerveau) ; seul, sur le serveur, à chaque scan silencieux (2 min), chaque réparation
+//   VÉRIFIÉE par une nouvelle analyse, au plus une fois par 10 min ; journal (chainLog 🛡️), Sentry, rapport (« Réparations ») ; à la demande : pont « reparer »
+//   (connecteur aura_reparer) · sonde « Prix réels » (prix figés pendant qu'un mode joue) · sauvegarde : le serveur dit SA méthode (plus « navigateur / download blob »)
 // [GEL BOOT · 12/09/2026] VERSION 20260912b · probeGel : un bloqueur dans 00-backup-state.js appelé par un timer / rAF / then / onmessage est l'ENVELOPPE chrono _wrapFn (@6882), pas le code → jointure avec S.perfLog.lent (ligne ⏱ LENT ≤ 5 s = fichier:ligne du vrai appelant) ; frames ≤ 60 s après un boot étiquetées « au boot (+N s) » (chargement de l'état, coût attendu) — capture Rams 12/09 18:37 : deux « bloqueurs » (enveloppe 18:12, loadState 17:34), aucun script applicatif nommé
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · Core.serveur : sur un ÉCRAN (AURA sur le serveur) Guardian lit le SERVEUR par le lien direct — état complet, analyse faite là-bas,
 //   résumé ; backups (bouton, 3 h, IDB) = état du serveur ou rien (jamais la copie de l'écran) · Core.rapportCompact / resumeCompact (lien « gdn », pont « guardian », connecteur)
@@ -94,6 +98,7 @@ function R(level, group, title, detail, fix){
    CAPTURE LIVE DES ERREURS JS (installée une fois)
    ============================================================ */
 const _jsErrors = [];
+let _gdnErrAcquitAt = 0;   // [GO CORRECTION · 06/12/2026] erreurs acquittées jusqu'à cette date (réparation « erreurs »)
 if(!window.__guardianErrHook){
   window.__guardianErrHook = true;
   window.addEventListener('error', function(e){
@@ -289,10 +294,13 @@ function probeJsErrors(){
     out.push(R('info','Erreurs JS','Capture live indisponible','Disponible seulement intégré dans AURA.',''));
     return out;
   }
-  if(!_jsErrors.length){ out.push(R('ok','Erreurs JS','Aucune erreur capturée','Aucune exception JS depuis le chargement.','')); return out; }
+  // [GO CORRECTION · 06/12/2026] erreurs ACQUITTÉES (réparation « erreurs », demandée seulement) : gardées en info, plus en critique
+  const vues = _jsErrors.filter(e => !(_gdnErrAcquitAt && e.ts <= _gdnErrAcquitAt)), acq = _jsErrors.length - vues.length;
+  if(acq) out.push(R('info','Erreurs JS',acq+' erreur(s) acquittée(s) le '+new Date(_gdnErrAcquitAt).toLocaleString(),'Toujours dans le journal de la page (et dans Sentry) : '+_jsErrors.filter(e => e.ts <= _gdnErrAcquitAt).slice(-3).map(e => e.msg).join(' · ').slice(0, 300),''));
+  if(!vues.length){ out.push(R('ok','Erreurs JS','Aucune erreur capturée'+(acq?' depuis l\'acquittement':''),'Aucune exception JS '+(acq?'depuis l\'acquittement':'depuis le chargement')+'.','')); return out; }
   // regrouper par message
   const byMsg={};
-  _jsErrors.forEach(e=>{ const k=e.msg+' @'+e.src+':'+e.line; byMsg[k]=(byMsg[k]||0)+1; });
+  vues.forEach(e=>{ const k=e.msg+' @'+e.src+':'+e.line; byMsg[k]=(byMsg[k]||0)+1; });
   Object.keys(byMsg).slice(0,20).forEach(k=>{
     out.push(R('crit','Erreurs JS','⚠ '+k.split(' @')[0], 'À '+(k.split(' @')[1]||'?')+' · '+byMsg[k]+'×',
       'Erreur réelle captée dans l\'app. Corriger à l\'emplacement indiqué.'));
@@ -768,6 +776,15 @@ function probeBackupCapability(snap){
   const dueMin = meta.everyMin || 180;
   const overdueMin = meta.last ? Math.round((now - meta.last)/60000) : null;
 
+  // [GO CORRECTION · 06/12/2026] la page du SERVEUR (lanceur, Chromium sans écran) : ni Download ni Drive — l'état vit dans SON stockage (sauvé en continu),
+  // le lanceur dépose le backup du jour dans aura-pont et le sauve à chaque arrêt ; un backup à la demande passe par le pont ou le lien direct
+  if(_gdnServeurIci()){
+    out.push(R('info', G, 'Environnement de sauvegarde : serveur', 'Chromium sans écran sur le serveur loué : état sauvé en continu (localStorage + IndexedDB du serveur), backup du jour déposé dans aura-pont par le lanceur, sauvegarde à chaque arrêt ; backup à la demande : pont (« backup ») ou lien direct (écrans).', ''));
+    const lastStr = meta.last ? new Date(meta.last).toLocaleString() : 'jamais', overdue = (overdueMin != null && overdueMin > dueMin * 1.5) || meta.last === 0;
+    out.push(R(meta.enabled === false ? 'warn' : (overdue ? 'crit' : 'ok'), G, meta.enabled === false ? 'Auto-backup DÉSACTIVÉ' : (overdue ? 'Auto-backup EN RETARD / jamais exécuté' : 'Auto-backup à jour'),
+      'Backup complet (aura_guardian_full) · intervalle ' + dueMin + ' min · dernier : ' + lastStr + (overdueMin != null ? ' (il y a ' + overdueMin + ' min)' : ''), overdue ? 'Réparation « backup » (Guardian la fait seul sur le serveur).' : ''));
+    return out;
+  }
   // 1) environnement + plugins
   out.push(R('info', G, 'Environnement de sauvegarde',
     (isNative ? 'app native · plugins Capacitor : ' + (plugins.length ? plugins.join(', ') : 'AUCUN')
@@ -817,6 +834,8 @@ Core.runAll = async function(opts){
   res = res.concat(probeCounters());       // [23/08] zéro trade = zéro cumul, vérifié en permanence
   res = res.concat(await probeStorageSync(snap));
   res = res.concat(probeSaveFresh(snap));
+  res = res.concat(probePrix());                       // [GO CORRECTION · 06/12/2026] prix réels figés pendant qu'un mode joue (page qui décide)
+  res = res.concat(probeReparations());                // [GO CORRECTION · 06/12/2026] ce que Guardian a réparé (journal, 24 h)
   res = res.concat(probeJsErrors());
   res = res.concat(probeLearning(snap));
   res = res.concat(probeQuota());
@@ -1188,6 +1207,149 @@ Core.resumeCompact = function(){   // { t, crit, warn, ok } de la dernière anal
   if(!Core.lastRun || !Array.isArray(Core.results)) return null;
   return Object.assign({ t: Core.lastRun }, _gdnCompte(Core.results));
 };
+
+/* ════════════════════════════════════════════════════════════════════
+   [GO CORRECTION · 06/12/2026] GUARDIAN RÉPARE — Rams (06/12 23:12) : « intégrer Guardian qui doit pouvoir faire son travail, c'est sa raison
+   d'existence, et même corriger si nécessaire ». Avant : Guardian ne faisait que DIRE (« fix » = un texte pour Claude).
+   • Liste FERMÉE, rien qui touche à l'argent : jamais une position, un portefeuille, AUTO / MANU, play / pause, un agent ou un historique
+     (CLAUDE.md 9). Chaque réparation est un geste que l'app fait déjà d'elle-même (rendre, sauver, relire les prix, copier l'état) : sans risque à refaire.
+   • Sur la page qui DÉCIDE seulement (le serveur, ou une tablette cerveau) : sur un écran, la copie n'est pas la vérité — Guardian y lit le serveur.
+   • Chaque réparation est VÉRIFIÉE : une nouvelle analyse doit avoir fait disparaître le problème visé, sinon « échouée » (dit, jamais caché).
+   • Seul : sur le serveur, après chaque scan silencieux (2 min, guardian-embed), les réparations « auto » dont le problème est là, chacune au plus une
+     fois par 10 min (pas de boucle si elle échoue) ; « erreurs » (acquitter) ne se fait JAMAIS seule.
+   • À la demande : Core.reparer({ quoi }) — pont « reparer » (17b), connecteur aura_reparer, rejeu/pont.js reparer ; chaque geste au plus une fois
+     par 2 min (une demande vient d'aura-pont, non signée : le pire qu'un voleur du PAT obtiendrait, c'est une sauvegarde ou un rendu de plus).
+   • Trace : journal de l'app (🛡️), Sentry (« AURA8 · Guardian … »), localStorage guardian_reparations (30 dernières), rapport (groupe « Réparations »).
+   ════════════════════════════════════════════════════════════════════ */
+const _GDN_REP_KEY = 'guardian_reparations', _GDN_REP_AUTO_MS = 10 * 60 * 1000, _GDN_REP_MAIN_MS = 2 * 60 * 1000, _GDN_REP_MAX = 30;
+// Prix figés : 5 min sans prix réel pendant qu'un mode joue = le chien de garde des prix de 02 (_priceWatchdog relance après 45 s sans prix,
+// avec un retard qui double de 2 à 32 s) a échoué six fois de suite : ce n'est plus un trou passager du réseau.
+const _GDN_PRIX_MS = 5 * 60 * 1000;
+function _gdnServeurIci(){ try { return window.__AURA_ROLE === 'serveur'; } catch(e){ return false; } }
+function _gdnDecideIci(){ try { if(_gdnServeurIci()) return true; const c = window._auraCerveau; return !!(c && typeof c.peutAgir === 'function' && c.peutAgir() === true && !(typeof c.ecran === 'function' && c.ecran())); } catch(e){ return false; } }
+function _gdnRepLire(){ try { const a = JSON.parse(localStorage.getItem(_GDN_REP_KEY)); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
+function _gdnRepEcrire(a){ try { localStorage.setItem(_GDN_REP_KEY, JSON.stringify(a.slice(-_GDN_REP_MAX))); } catch(e){} }
+function _gdnRT(){ try { return window.RT || null; } catch(e){ return null; } }
+function _gdnJoue(){ try { return typeof window._isModeRunning === 'function' && ['sim','paperReal','real'].some(m => !!window._isModeRunning(m)); } catch(e){ return false; } }
+function _gdnHors(){ try { return window._auraNetOffline === true || (typeof navigator !== 'undefined' && navigator.onLine === false); } catch(e){ return false; } }
+
+/* SONDE — Prix réels (page qui décide, un mode en play, réseau présent) */
+function probePrix(){
+  const out = [];
+  if(detectMode() !== 'embedded' || !_gdnDecideIci()) return out;
+  const rt = _gdnRT(), t = rt && typeof rt._lastRealPriceTs === 'number' ? rt._lastRealPriceTs : null;
+  if(t === null) return out;
+  const age = Date.now() - t, joue = _gdnJoue(), hors = _gdnHors();
+  if(joue && !hors && age > _GDN_PRIX_MS)
+    out.push(R('crit','Prix réels','⚠ Prix réels figés depuis '+Math.round(age/60000)+' min alors qu\'un mode joue',
+      'Aucun prix réel reçu (CoinGecko / Binance) depuis '+new Date(t).toLocaleTimeString()+' ; le réseau est pourtant présent. Les décisions et les sorties se prennent sur des prix périmés.',
+      'Réparation « prix » (Guardian la fait seule sur le serveur) : relance de la lecture des prix.'));
+  else out.push(R('ok','Prix réels','Prix réels frais'+(hors?' (réseau absent : le garde réseau a la main)':''),'Dernier prix réel il y a '+Math.round(age/1000)+' s'+(joue?'':' · aucun mode en play'),''));
+  return out;
+}
+/* SONDE — Réparations faites (24 h) : visibles dans tout rapport (bouclier, Guardian complet, connecteur) */
+function probeReparations(){
+  const out = [], j = _gdnRepLire().filter(x => x && Date.now() - x.t < 86400000);
+  if(!j.length) return out;
+  const ok = j.filter(x => x.ok === true).length, ko = j.length - ok;
+  out.push(R(ko ? 'warn' : 'info','Réparations','🔧 '+j.length+' réparation(s) en 24 h · '+ok+' vérifiée(s)'+(ko?' · '+ko+' ÉCHOUÉE(S)':''),
+    j.slice(-6).map(x => new Date(x.t).toLocaleTimeString().slice(0,5)+' '+x.titre+' ('+(x.qui||'?')+') → '+(x.ok ? 'vérifié' : 'échec : '+(x.err||'le problème reste'))).join(' · '),
+    ko ? 'Une réparation qui échoue deux fois est un vrai défaut : à livrer à Claude (aura_guardian puis une session « go »).' : ''));
+  return out;
+}
+
+const REPARATIONS = [
+  { id:'affichage', titre:'Affichage resynchronisé avec l\'état', auto:true,
+    vise: r => r.group === 'Cohérence UI↔état' && r.level === 'crit',
+    faire: async () => { const f = window.renderAll; if(typeof f !== 'function') throw new Error('renderAll absent'); f(); } },
+  { id:'sauvegarde', titre:'Sauvegarde forcée (localStorage + IndexedDB)', auto:true,
+    vise: r => (r.group === 'Sauvegarde' && /figée/.test(r.title)) || (r.group === 'Stockage' && (r.level === 'crit' || r.level === 'warn')),
+    faire: async () => { const f = window.saveState; if(typeof f !== 'function') throw new Error('saveState absent'); await f(true); } },
+  { id:'backup', titre:'Backup complet refait (aura_guardian_full)', auto:true,
+    vise: r => r.group === 'Sauvegarde' && /Auto-backup EN RETARD/.test(r.title),
+    // le même geste que le backup auto de 3 h (dataDownload tick) : le fichier complet, puis la date du dernier backup (lue par la sonde)
+    faire: async () => { const D = Core.dataDownload; if(!D || typeof D.now !== 'function') throw new Error('backup complet absent');
+      const ok = await D.now(); if(ok !== true) throw new Error(String(D.refus || 'backup refusé (garde anti-périmé ou écriture impossible)').slice(0, 120));
+      const m = D.getMeta(); m.last = Date.now(); D.setMeta(m); } },
+  { id:'prix', titre:'Lecture des prix réels relancée', auto:true, attente:20000,
+    vise: r => r.group === 'Prix réels' && r.level === 'crit',
+    faire: async () => {
+      // le chien de garde de 02 attend que _fetchInProgress retombe : une lecture restée pendue (promesse jamais tenue) le bloque pour toujours
+      try { if(typeof _fetchInProgress !== 'undefined') _fetchInProgress = false; } catch(e){}
+      try { if(typeof _priceRetryDelay !== 'undefined') _priceRetryDelay = 2000; } catch(e){}
+      const f = window.fetchLivePrices || (typeof fetchLivePrices === 'function' ? fetchLivePrices : null);
+      if(typeof f !== 'function') throw new Error('fetchLivePrices absent');
+      await Promise.race([Promise.resolve(f(true)), new Promise(ok => setTimeout(ok, 15000))]);
+    } },
+  { id:'erreurs', titre:'Erreurs JS acquittées (gardées en info)', auto:false,
+    vise: r => r.group === 'Erreurs JS' && r.level === 'crit',
+    faire: async () => { _gdnErrAcquitAt = Date.now(); } },
+];
+const _GDN_REP_IDS = REPARATIONS.map(x => x.id);
+const _gdnRepDerniere = {};   // id → date du dernier essai (auto et à la demande)
+let _gdnRepVol = null;        // une seule passe à la fois
+
+function _gdnRepTrace(rep, qui, ok, err, avant){
+  const e = { t: Date.now(), id: rep.id, titre: rep.titre, qui, ok: !!ok, err: err ? String(err).slice(0, 160) : null, avant: avant ? String(avant).slice(0, 160) : null };
+  const a = _gdnRepLire(); a.push(e); _gdnRepEcrire(a);
+  try {   // journal de l'app (comme les lignes 📡 / 📵 de 01 / 02)
+    if(typeof S !== 'undefined' && S && Array.isArray(S.chainLog))
+      S.chainLog.push({ icon:'🛡️', desc:'Guardian · ' + rep.titre + (ok ? ' — vérifié' : ' — ÉCHEC : ' + (err || 'le problème reste')) + ' (' + qui + ')', hash: Math.random().toString(36).slice(2, 8), time: new Date().toLocaleTimeString() });
+  } catch(x){}
+  try { const sn = window._auraSentry; if(sn && typeof sn.signal === 'function') sn.signal('AURA8 · Guardian · ' + (ok ? 'réparé' : 'réparation échouée') + ' : ' + rep.titre + (ok ? '' : ' (' + String(err || 'le problème reste').slice(0, 80) + ')')); } catch(x){}
+  return e;
+}
+async function _gdnRepPasse(ids, opts){
+  opts = opts || {};
+  const qui = opts.qui || 'à la demande', force = opts.force === true, t0 = Date.now();
+  if(!_gdnDecideIci()) return { ok:false, err:'cette page est un ÉCRAN : Guardian répare sur le serveur (connecteur aura_reparer, ou seul toutes les 2 min)', faites:[] };
+  if(window._stateReady !== true) return { ok:false, err:'état pas encore prêt', faites:[] };
+  let rep = await Core.runAll();
+  const faites = [], sautees = [];
+  for(const R0 of REPARATIONS){
+    if(ids.indexOf(R0.id) < 0) continue;
+    const vus = (rep.results || []).filter(R0.vise);
+    if(!vus.length && !(force && R0.id !== 'erreurs')){ sautees.push({ id:R0.id, raison:'rien à réparer' }); continue; }
+    const pause = opts.auto ? _GDN_REP_AUTO_MS : _GDN_REP_MAIN_MS;
+    if(_gdnRepDerniere[R0.id] && Date.now() - _gdnRepDerniere[R0.id] < pause){ sautees.push({ id:R0.id, raison:'déjà tentée il y a '+Math.round((Date.now()-_gdnRepDerniere[R0.id])/1000)+' s (une fois par '+Math.round(pause/60000)+' min)' }); continue; }
+    _gdnRepDerniere[R0.id] = Date.now();
+    const avant = vus.map(x => x.title).join(' · ') || '(forcée, rien de signalé)';
+    let err = null;
+    try { _guardianOp('guardianRepare:' + R0.id); await R0.faire(); } catch(e){ err = (e && e.message) || String(e); }
+    if(!err && R0.attente) await new Promise(ok => setTimeout(ok, Math.min(R0.attente, opts.attenteMax || R0.attente)));
+    rep = await Core.runAll();
+    const reste = (rep.results || []).filter(R0.vise);
+    const ok = !err && !reste.length;
+    faites.push(_gdnRepTrace(R0, qui, ok, err || (reste.length ? 'le problème reste : ' + reste.map(x => x.title).join(' · ') : null), avant));
+  }
+  return { ok: faites.every(x => x.ok), faites, sautees, ms: Date.now() - t0, apres: _gdnCompte(rep.results || []) };
+}
+// À la demande : { quoi: ['sauvegarde', …] | 'auto' (ce que Guardian trouve, comme seul) | 'tout' (les gestes sans risque, même sans problème signalé) }
+Core.reparer = function(args){
+  args = (args && typeof args === 'object') ? args : {};
+  let q = args.quoi, force = false;
+  if(q === undefined || q === 'auto') q = REPARATIONS.filter(x => x.auto).map(x => x.id);
+  else if(q === 'tout'){ q = REPARATIONS.filter(x => x.auto).map(x => x.id); force = true; }
+  else if(typeof q === 'string') q = [q];
+  if(!Array.isArray(q) || !q.length || q.length > _GDN_REP_IDS.length || q.some(x => _GDN_REP_IDS.indexOf(x) < 0))
+    return Promise.resolve({ ok:false, err:'quoi : « auto », « tout » ou une liste parmi ' + _GDN_REP_IDS.join(', ') });
+  if(_gdnRepVol) return Promise.resolve({ ok:false, err:'une réparation est déjà en cours' });
+  _gdnRepVol = _gdnRepPasse(q, { qui: String(args.qui || 'à la demande').slice(0, 40), force, attenteMax: 20000 })
+    .catch(e => ({ ok:false, err: String((e && e.message) || e).slice(0, 160), faites:[] }))
+    .then(r => { _gdnRepVol = null; return r; });
+  return _gdnRepVol;
+};
+// Seul (guardian-embed, après chaque scan silencieux) : sur le SERVEUR uniquement, les réparations « auto » dont le problème est dans ce rapport
+Core.reparerAuto = function(rep){
+  if(!_gdnServeurIci() || _gdnRepVol || !rep || !Array.isArray(rep.results)) return Promise.resolve(null);
+  const ids = REPARATIONS.filter(x => x.auto && rep.results.some(x.vise) && !(_gdnRepDerniere[x.id] && Date.now() - _gdnRepDerniere[x.id] < _GDN_REP_AUTO_MS)).map(x => x.id);
+  if(!ids.length) return Promise.resolve(null);
+  _gdnRepVol = _gdnRepPasse(ids, { qui:'Guardian seul', auto:true })
+    .catch(e => ({ ok:false, err: String((e && e.message) || e).slice(0, 160), faites:[] }))
+    .then(r => { _gdnRepVol = null; return r; });
+  return _gdnRepVol;
+};
+Core.reparations = { liste: function(){ return REPARATIONS.map(x => ({ id:x.id, titre:x.titre, auto:x.auto })); }, journal: _gdnRepLire, ids: _GDN_REP_IDS.slice() };
 
 /* ════════════════════════════════════════════════════════════════════
    TÉLÉCHARGEMENT AUTO DES DONNÉES PROPRES DE GUARDIAN

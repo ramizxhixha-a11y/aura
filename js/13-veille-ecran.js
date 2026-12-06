@@ -1,4 +1,4 @@
-// ▓▓▓ VERSION 20260915b ▓▓▓
+// ▓▓▓ VERSION 20261206m ▓▓▓ (go correction : pas de veille sur la page du serveur, refus du wake lock attrapé)
 // 13-veille-ecran.js — Veille ∞ (design validé par Rams le 16/08/2026) — [1c-LITE · 15/09/2026] RÉÉCRITE EN CSS.
 // L'ancienne version dessinait un canvas plein écran à 60 fps (resize du canvas à chaque frame, 260 traînées,
 // 31 étoiles avec shadowBlur, eval par frame) : sonde LENT 1,0-1,8 s PAR FRAME (12/09, 14/09, 15/09), rythme de
@@ -25,9 +25,12 @@ function build(){
 function info(){try{var S0=window.S,t=document.getElementById('veilleInfo');if(!t)return;
  var pnl=(S0&&S0._startPortfolio)?(S0.portfolio-S0._startPortfolio):null;
  t.textContent=new Date().toLocaleTimeString().slice(0,5)+(pnl!=null?('  \u00b7  P&L '+(pnl>=0?'+':'')+pnl.toFixed(2)+'$'):'');}catch(e){}}
-function enter(){if(run)return;run=true;
+// [GO CORRECTION · 06/12/2026] la page du SERVEUR (window.__AURA_ROLE, posé par le lanceur) n'entre jamais en veille : personne ne la regarde, et son
+// wake lock était REFUSÉ (Chromium sans écran) → promesse rejetée non attrapée → 1 erreur JS à chaque lancement + 10 min → Guardian « critique »
+// (*app* 06/12 22:01 UTC, pont.js guardian : « (promise) Wake Lock permission request denied »). Ailleurs : le refus est attrapé (veille gardée).
+function enter(){if(run||window.__AURA_ROLE==='serveur')return;run=true;
  if(!el)build();el.style.display='block';info();tick=setInterval(info,30000);
- try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(function(l){wl=l;});}catch(e){}}
+ try{navigator.wakeLock&&navigator.wakeLock.request('screen').then(function(l){wl=l;},function(){wl=null;});}catch(e){}}
 function exit(){run=false;if(tick){clearInterval(tick);tick=0;}
  if(el)el.style.display='none';try{wl&&wl.release();wl=null;}catch(e){}last=Date.now();}
 ['touchstart','click','scroll','keydown'].forEach(function(ev){

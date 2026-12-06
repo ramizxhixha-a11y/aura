@@ -49,7 +49,7 @@
   var ECRITS_H = 60, RESERVE = 12, ECART_MS = 2000, BACKUP_MS = 120000, PAR_RELEVE = 3, ESSAIS = 3, FAIT_MAX = 100;
   var DEM_MAX = 4096, REP_MAX = 400000;
   var T_GET = 20000, T_PUT = 90000, T_GZIP = 30000, PAUSE_MAX = 300000, PAUSE_LONGUE = 3600000, CHAMP_MS = 600000;
-  var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian'];   // [GO GUARDIAN · 06/12/2026] + guardian : l'analyse Guardian de CETTE page (guardian-core rapportCompact), lecture seule
+  var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian', 'reparer'];   // [GO CORRECTION · 06/12/2026] + reparer : Guardian répare (guardian-core Core.reparer : liste fermée, hors argent, vérifiée)   // [GO GUARDIAN · 06/12/2026] + guardian : l'analyse Guardian de CETTE page (guardian-core rapportCompact), lecture seule
   var RE_NOM = /^(\d{8}-\d{6}-[a-z0-9]{4,12})\.json$/;
   var RE_PAT = /^github_pat_[A-Za-z0-9_]{20,243}$/;
   var RE_JETON = /\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, RE_TG = /\bbot\d{5,}:[A-Za-z0-9_-]+/g;   // un jeton, même coupé en route
@@ -285,7 +285,7 @@
       case 'etat': return construireEtat();
       case 'diag': annoncer(cmd); return construireDiag();
       case 'lire': annoncer(cmd); return lecture().lire(args);
-      case 'backup': annoncer(cmd); return backup(); case 'guardian': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.rapportCompact === 'function') ? await window.GuardianCore.rapportCompact() : { _err: 'Guardian absent de cette page' };
+      case 'reparer': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.reparer === 'function') ? await window.GuardianCore.reparer({ quoi: args && args.quoi, qui: 'pont (connecteur ou session)' }) : { _err: 'Guardian absent de cette page' }; case 'backup': annoncer(cmd); return backup(); case 'guardian': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.rapportCompact === 'function') ? await window.GuardianCore.rapportCompact() : { _err: 'Guardian absent de cette page' };
     }
     return { _err: 'commande inconnue' };
   }
