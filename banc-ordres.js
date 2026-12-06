@@ -119,7 +119,13 @@ T('rejeu, date, id, liste fermée, arguments : refusés AVANT d\'agir ; jamais d
     [{ cmd: 'auto', t: X.clock.t - 181000, args: { on: true } }, /périmé/],
     [{ cmd: 'auto', t: X.clock.t - 400000, ttl: 3600, args: { on: true } }, /périmé/],   // la validité est bornée à 5 min, quoi que dise l'ordre
     [{ cmd: 'auto', t: X.clock.t + 301000, args: { on: true } }, /futur/],
-    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer, regler\)/],
+    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer, regler, transferer, injecter\)/],
+    [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2bank', montant: 10 } }, /sens cash2trade ou trade2cash/],
+    [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2trade', montant: -10 } }, /montant/],
+    [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2trade', montant: 2e7 } }, /montant/],
+    [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'trade2cash', montant: 10 } }, /levier vu par la tablette/],   // vers la caisse : sans le levier confirmé, rien
+    [{ cmd: 'injecter', t: X.clock.t, args: { mode: 'paperReal', devise: 'XBT', montant: 10 } }, /devise hors liste/],
+    [{ cmd: 'injecter', t: X.clock.t, args: { mode: 'tout', devise: 'EUR', montant: 10 } }, /mode attendu/],
     [{ cmd: 'auto', t: X.clock.t, args: { on: 'oui' } }, /on \(vrai \/ faux\)/],
     [{ cmd: 'play', t: X.clock.t, args: { mode: 'tout', on: true } }, /mode/],
     [{ cmd: 'fermer', t: X.clock.t, args: { mode: 'sim', id: '../x' } }, /id de position/],
@@ -221,6 +227,51 @@ T('[GO TÉLÉCOMMANDE] regler (serveur) : la fonction de la liste dans le mode v
   const Y = avec({ role: 'serveur', conf: CONF([]) }); Y.charger(); Y.run(REGL_FN);
   const id = ID(Y, 1), q = await Y.O().recevoir(id, await ordre(k, { id, cmd: 'regler', t: Y.clock.t, args: { mode: 'paperReal', fn: 'setPaperRealTimeframe', a: ['15m'] } }));
   assert.strictEqual(q.ok, false); assert.strictEqual(Y.run('S.paperRealTimeframe'), '1j', 'témoin : clé non épinglée, rien');
+});
+
+// [GO TÉLÉCOMMANDE · 06/12/2026] l'ARGENT par ordre (étape 3) : 02 confirmTransfer / confirmFiatInject sont ici des doublures qui se tiennent comme 02
+// (une ligne de caisse transfer_out / transfer_in quand c'est fait, rien sinon ; levier revérifié) — les VRAIES sont éprouvées par banc-levier (L-ORDRE)
+const ARGENT_FN = "__moteur.tr = []; __moteur.inj = []; __moteur.fermes = 0;\n"
+  + "function confirmTransfer(sens, montant, ordre) { __moteur.tr.push([sens, montant, ordre && JSON.parse(JSON.stringify(ordre)), S.tradingMode, window._bgResolve]);\n"
+  + "  if (!S.cashLog) S.cashLog = [];\n"
+  + "  if (sens === 'cash2trade') { if (montant > S.cashAccount) { showToast('⚠ Fonds insuffisants en caisse'); return; } S.cashAccount -= montant; S.tradingAccount += montant; S.cashLog.unshift({ amount: -montant, source: 'transfer_out' }); return; }\n"
+  + "  if (!ordre || Number(ordre.lev) !== (Number(S.leverage) || 0) || Math.abs((Number(ordre.db) || 0) - (Number(S.leverageBorrowed) || 0)) >= 0.01) { showToast('⚠ Transfert non fait : le levier du serveur a changé depuis ta confirmation'); return; }\n"
+  + "  if (montant > S.tradingAccount) { showToast('⚠ Fonds insuffisants en trading'); return; }\n"
+  + "  S.tradingAccount -= montant; S.cashAccount += montant; S.leverage = 0; S.cashLog.unshift({ amount: montant, source: 'transfer_in' }); }\n"
+  + "function confirmFiatInject(devise, montant, ordre) { __moteur.inj.push([devise, montant, S.tradingMode]);\n"
+  + "  if (devise === 'CHF') { showToast('⚠ Taux CHF indisponible'); return { ok: false, reason: 'no_rate' }; }\n"
+  + "  S.cashAccount = (S.cashAccount || 0) + montant * 1.1 * 0.998; return { ok: true }; }\n"
+  + "window.closeTransfer = function () { __moteur.fermes++; }; window.closeFiatInjectModal = function () { __moteur.fermes++; }; window.renderAll = function () {};\n"
+  + "window.previewFiatToUSDT = function (d, m) { return { ok: true, netUSDT: m * 1.1 * 0.998 }; };";
+T('[GO TÉLÉCOMMANDE] transferer / injecter (serveur) : la fonction de 02 dans le portefeuille du mode visé, soldes rendus, sauvé ; refus de 02 (fonds, levier changé, taux) → « non fait », ses mots dans la réponse ; témoin : clé non épinglée → rien', async () => {
+  const k = await cleNeuve(), X = avec({ role: 'serveur', conf: CONF([k]) }); X.charger(); X.run(ARGENT_FN);
+  X.run("S.tradingMode = 'paperReal'; var w = S.walletStore.sim; w.cashAccount = 80; w.tradingAccount = 20; w.leverage = 1; w.leverageBorrowed = 100; w.cashLog = [];");
+  const ev0 = X.run('JSON.stringify([S.walletStore.paperReal.cashAccount, S.walletStore.paperReal.tradingAccount])');
+  let n = 200; const go = async (cmd, args) => { const id = ID(X, n++); return X.O().recevoir(id, await ordre(k, { id, cmd, t: X.clock.t, args })); };
+  let r = await go('transferer', { mode: 'sim', sens: 'cash2trade', montant: 30 });
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.deepStrictEqual(J(r.r), { mode: 'sim', sens: 'cash2trade', montant: 30, caisse: 50, trading: 50, levier: 1, dette: 100 });
+  assert.deepStrictEqual(J(X.c.__moteur.tr[0]), ['cash2trade', 30, {}, 'sim', true], 'le geste de 02, dans le mode visé, par ordre (sans redemander)');
+  assert.strictEqual(X.run('S.tradingMode'), 'paperReal', 'l\'écran du serveur rendu à son mode'); assert.strictEqual(X.run('JSON.stringify([S.walletStore.paperReal.cashAccount, S.walletStore.paperReal.tradingAccount])'), ev0, 'EV pas touché');
+  assert.ok(X.c.__moteur.saves > 0, 'sauvé');
+  r = await go('transferer', { mode: 'sim', sens: 'trade2cash', montant: 10, lev: 1, db: 100 });
+  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(r.r.caisse, 60); assert.strictEqual(r.r.levier, 0);
+  assert.deepStrictEqual(J(X.c.__moteur.tr[1][2]), { lev: 1, db: 100 }, 'le levier vu par la tablette part à 02');
+  X.run("S.walletStore.sim.leverage = 2;");
+  const refus = [[{ mode: 'sim', sens: 'trade2cash', montant: 10, lev: 0, db: 100 }, /levier du serveur a changé/], [{ mode: 'sim', sens: 'cash2trade', montant: 500 }, /Fonds insuffisants en caisse/]];
+  for (const [args, re] of refus) {
+    const c0 = X.run('S.walletStore.sim.cashAccount'), q = await go('transferer', args);
+    assert.strictEqual(q.ok, false, JSON.stringify(args)); assert.ok(/transfert non fait par le serveur/.test(q.err), q.err); assert.ok(q.dit.some(t => re.test(t)), q.dit.join(' | '));
+    assert.strictEqual(X.run('S.walletStore.sim.cashAccount'), c0, 'rien n\'a bougé');
+  }
+  r = await go('injecter', { mode: 'sim', devise: 'EUR', montant: 100 });
+  assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(r.r.net, 109.78); assert.ok(Math.abs(r.r.caisse - 169.78) < 1e-9, r.r.caisse); assert.deepStrictEqual(J(X.c.__moteur.inj[0]), ['EUR', 100, 'sim']);
+  r = await go('injecter', { mode: 'sim', devise: 'CHF', montant: 100 });
+  assert.strictEqual(r.ok, false); assert.ok(/injection non faite par le serveur \(no_rate\)/.test(r.err), r.err); assert.ok(r.dit.some(t => /Taux CHF/.test(t)));
+  assert.ok(Math.abs(X.run('S.walletStore.sim.cashAccount') - 169.78) < 1e-9, 'refusé : la caisse n\'a pas bougé');
+  const Y = avec({ role: 'serveur', conf: CONF([]) }); Y.charger(); Y.run(ARGENT_FN); Y.run("S.walletStore.sim.cashAccount = 80;");
+  const id = ID(Y, 1), q = await Y.O().recevoir(id, await ordre(k, { id, cmd: 'transferer', t: Y.clock.t, args: { mode: 'sim', sens: 'cash2trade', montant: 30 } }));
+  assert.strictEqual(q.ok, false); assert.deepStrictEqual(J(Y.c.__moteur.tr), [], 'témoin : clé non épinglée, 02 jamais appelée'); assert.strictEqual(Y.run('S.walletStore.sim.cashAccount'), 80);
 });
 
 // ══════════ côté TABLETTE ÉCRAN : la clé, la signature, l'envoi par le pont, la réponse ══════════
@@ -361,6 +412,44 @@ T('[GO TÉLÉCOMMANDE] regler (écran) : le geste (onclick → window.<fn>) part
   // témoin : tablette CERVEAU → le même geste agit sur place, aucun ordre
   const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000); Z.run(REGL_FN);
   Z.run("setPaperRealTimeframe('15m')"); assert.strictEqual(Z.run('S.paperRealTimeframe'), '15m', 'fait sur place');
+  await Z.avancer(5000); assert.strictEqual(Z.gh.journal.filter(r => /contents\/ordres\//.test(r.url)).length, 0, 'aucun ordre');
+});
+T('[GO TÉLÉCOMMANDE] transferer / injecter (écran) : le texte exact de 02 dans la boîte d\'envoi, l\'ordre porte le levier vu ; la copie prend les soldes du SERVEUR à sa réponse ; témoin : tablette cerveau → pas d\'ordre', async () => {
+  const X = await tabletteEcran(); X.run(ARGENT_FN);
+  X.c._auraOrdres.appairer();
+  const id0 = await attendreOrdre(X), cle = cleDe(X); X.epinglees = [cle]; X.gh.retirer('ordres/' + id0 + '.json');
+  X.gh.poser('ordres-faits/' + id0 + '.json', JSON.stringify({ id: id0, cmd: 'appairer', ok: false, err: 'clé inconnue' })); await attendreQue(X, libre(X));
+  const Q = 'Transférer $50.00 vers la caisse :\n— rend d\'abord au prêteur $100.00 pris au trading (dette du levier)\n— remet le levier à ×0 (il est à ×1)\nContinuer ?';
+  const c0 = X.run('S.cashAccount'), t0 = X.run('S.tradingAccount');
+  assert.strictEqual(X.c._auraOrdres.transferer('trade2cash', 50, { lev: 1, db: 100 }, Q), true, 'pris en charge par l\'écran');
+  const id = await attendreOrdre(X), c = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id + '.json')).corps);
+  assert.deepStrictEqual([c.cmd, c.args], ['transferer', { mode: 'paperReal', sens: 'trade2cash', montant: 50, lev: 1, db: 100 }]);
+  const boite = X.confirmes[X.confirmes.length - 1];
+  assert.ok(/transférer \$50\.00 du trading vers la caisse en EV/.test(boite) && /rend d'abord au prêteur \$100\.00/.test(boite) && /remet le levier à ×0/.test(boite) && /levier du serveur n'est plus celui-ci, le transfert est refusé/.test(boite), boite);
+  assert.ok(!/Continuer \?/.test(boite), 'une seule question : celle de l\'envoi');
+  assert.strictEqual(X.run('S.cashAccount'), c0, 'la copie n\'a pas bougé'); assert.strictEqual(X.c.__moteur.tr.length, 0, '02 pas rejouée sur la copie');
+  const Y = avec({ role: 'serveur', conf: CONF([cle]) }); Y.charger(); Y.run(ARGENT_FN); Y.clock.t = X.clock.t;
+  Y.run("S.tradingMode = 'paperReal'; S.cashAccount = 10; S.tradingAccount = 300; S.leverage = 1; S.leverageBorrowed = 100; S.cashLog = [];");
+  const rep = await Y.O().recevoir(id, X.gh.texte('ordres/' + id + '.json')); assert.strictEqual(rep.ok, true, JSON.stringify(rep));
+  X.gh.poser('ordres-faits/' + id + '.json', JSON.stringify(rep)); X.gh.retirer('ordres/' + id + '.json');
+  await attendreQue(X, () => X.run('S.cashAccount') === 60);
+  assert.strictEqual(X.run('S.tradingAccount'), 250); assert.strictEqual(X.run('S.leverage'), 0); assert.ok(X.c.__moteur.fermes >= 1, 'fenêtre du transfert fermée');
+  assert.ok(X.toasts.some(t => /✅ serveur · \$50\.00 trading → caisse \(EV\) · caisse \$60\.00 · trading \$250\.00 · levier ×0/.test(t)), X.toasts.join(' | '));
+  assert.ok(t0 !== 250 || c0 !== 60, 'témoin : la copie avait d\'autres soldes avant la réponse');
+  await attendreQue(X, libre(X));
+  assert.strictEqual(X.c._auraOrdres.injecter('EUR', 100), true);
+  const id2 = await attendreOrdre(X), c2 = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id2 + '.json')).corps);
+  assert.deepStrictEqual([c2.cmd, c2.args], ['injecter', { mode: 'paperReal', devise: 'EUR', montant: 100 }]);
+  assert.ok(/injecter 100 EUR dans la caisse EV/.test(X.confirmes[X.confirmes.length - 1]) && /≈ 109\.78 USDT nets après frais/.test(X.confirmes[X.confirmes.length - 1]), X.confirmes[X.confirmes.length - 1]);
+  Y.clock.t = X.clock.t; const rep2 = await Y.O().recevoir(id2, X.gh.texte('ordres/' + id2 + '.json')); assert.strictEqual(rep2.ok, true, JSON.stringify(rep2));
+  X.gh.poser('ordres-faits/' + id2 + '.json', JSON.stringify(rep2)); X.gh.retirer('ordres/' + id2 + '.json');
+  await attendreQue(X, libre(X));
+  assert.ok(Math.abs(X.run('S.cashAccount') - (60 + 109.78)) < 1e-6, 'la copie prend la caisse rendue par le serveur'); assert.strictEqual(X.run('S.tradingAccount'), 250, 'une injection ne touche pas au trading de la copie');
+  assert.ok(X.toasts.some(t => /✅ serveur · 100\.00 EUR → \+109\.78 USDT en caisse \(EV\) · caisse \$169\.78/.test(t)), X.toasts.join(' | '));
+  assert.strictEqual(X.c._auraOrdres.transferer('trade2cash', 50, null, ''), true); assert.ok(X.toasts.some(t => /levier vu par la tablette/.test(t)), 'sans le levier vu : refusé sur l\'écran, rien ne part');
+  // témoin : tablette CERVEAU → l'écran ne prend pas le geste (02 le fait sur place)
+  const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000);
+  assert.strictEqual(Z.c._auraOrdres.transferer('cash2trade', 10, null, ''), false); assert.strictEqual(Z.c._auraOrdres.injecter('EUR', 10), false);
   await Z.avancer(5000); assert.strictEqual(Z.gh.journal.filter(r => /contents\/ordres\//.test(r.url)).length, 0, 'aucun ordre');
 });
 T('▶ sans état du serveur connu (etat.json pas encore lu) : rien ne part, c\'est dit (correctif du 05/12 22:24)', async () => {

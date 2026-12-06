@@ -1,4 +1,4 @@
-# REPRISE — go télécommande (branche travail/telecommande)
+# REPRISE — go télécommande (branche travail/telecommande-3 ; l'ancienne travail/telecommande est déjà sur main)
 
 But (Rams, 06/12) : « je dois pouvoir gérer de ma tablette et téléphone tout ce que je veux » — le serveur reste le moteur,
 la tablette et le téléphone sont la télécommande et l'écran.
@@ -14,4 +14,4 @@ la tablette et le téléphone sont la télécommande et l'écran.
 - [ ] 4. Téléphone : appairage (geste de Rams : Outils › Pont direct, PAT, « oui CODE » → clé épinglée dans serveur/cerveau.json).
 
 ## Reprendre
-`git checkout travail/telecommande` puis lire cette note.
+`git checkout travail/telecommande-3` puis lire cette note.

@@ -194,6 +194,47 @@ await T('L9 · transfert vers la caisse SANS levier : aucune question, le toast 
   const W = world({ trading: 100 }); transfert(W, 10);
   near(W.S.cashAccount, 10, 1e-9); assert.strictEqual(W.seen.confirms.length, 0); assert.ok(W.seen.toasts.length && W.seen.toasts.every(([m]) => !/[Ll]evier/.test(m)), JSON.stringify(W.seen.toasts));
 });
+// [GO TÉLÉCOMMANDE · 06/12/2026] le transfert part de la tablette ÉCRAN en ordre signé (19b « transferer ») : le SERVEUR rejoue le VRAI confirmTransfer
+// avec le sens, le montant et le levier que la tablette a fait confirmer — sans redemander ; un levier différent sur le serveur → rien (règle 9)
+await T('L-ORDRE1 · par ordre (serveur) : VRAI confirmTransfer(\'trade2cash\', 50, levier vu ×1 / dette 100) → même résultat que L7 acceptée, SANS question ; témoin (règle 10) : levier vu ×0, ou dette vue à 1 $ près → RIEN ne change', () => {
+  const W = world({ trading: 100 }); indexX(W, 1); const db = W.S.leverageBorrowed;
+  W.run("confirmTransfer('trade2cash', 50, { lev: 1, db: " + db + " })");
+  assert.strictEqual(W.seen.confirms.length, 0, 'confirmé sur la tablette : pas de 2e question');
+  near(W.S.cashAccount, 50, 1e-9, 'caisse'); near(W.S.tradingAccount, 50, 1e-9, 'trading'); near(W.S.leverageBorrowed, 0, 1e-12, 'dette'); assert.strictEqual(W.S.leverage, 0, 'index ×0');
+  assert.ok(/ordre signé de la tablette/.test(W.S.chainLog[W.S.chainLog.length - 1].desc), 'la chaîne dit d\'où vient le transfert');
+  assert.strictEqual(JSON.stringify([W.S.cashLog[0].source, W.S.cashLog[0].amount]), JSON.stringify(['transfer_in', 50]), 'UNE ligne de caisse (19b la lit pour dire « fait »)');
+  for (const vu of [{ lev: 0, db }, { lev: 1, db: db - 1 }, { lev: 1 }]) {
+    const V = world({ trading: 100 }); indexX(V, 1); const av = JSON.stringify([V.S.cashAccount, V.S.tradingAccount, V.S.leverageBorrowed, V.S.leverage, V.S.cashLog.length]);
+    V.run('confirmTransfer(\'trade2cash\', 50, ' + JSON.stringify(vu) + ')');
+    assert.strictEqual(JSON.stringify([V.S.cashAccount, V.S.tradingAccount, V.S.leverageBorrowed, V.S.leverage, V.S.cashLog.length]), av, 'levier vu ≠ levier du serveur : rien ne change (' + JSON.stringify(vu) + ')');
+    assert.strictEqual(V.seen.confirms.length, 0); assert.ok(V.seen.toasts.some(([m]) => /levier du serveur a changé/.test(m) && /×1/.test(m)), JSON.stringify(V.seen.toasts));
+  }
+  const X = world({ trading: 100 }); X.run("confirmTransfer('trade2cash', 10, { lev: 0, db: 0 })"); near(X.S.cashAccount, 10, 1e-9, 'sans levier, levier vu ×0 : fait');
+  const Z = world({ trading: 100 }); Z.run("confirmTransfer('vers-ailleurs', 10, {})"); near(Z.S.tradingAccount, 100, 1e-12, 'sens hors liste : rien');
+});
+await T('L-ORDRE2 · par ordre (serveur) : caisse → trading, et L8 tient (150 $ demandés, 100 $ dus) : refusé avant de toucher à rien', () => {
+  const W = world({ trading: 0, cash: 80 }); W.run("confirmTransfer('cash2trade', 30, {})");
+  near(W.S.cashAccount, 50, 1e-9); near(W.S.tradingAccount, 30, 1e-9); assert.strictEqual(JSON.stringify([W.S.cashLog[0].source, W.S.cashLog[0].amount]), JSON.stringify(['transfer_out', -30]));
+  const V = world({ trading: 100 }); indexX(V, 1); const av = JSON.stringify([V.S.cashAccount, V.S.tradingAccount, V.S.leverageBorrowed, V.S.leverage]);
+  V.run("confirmTransfer('trade2cash', 150, { lev: 1, db: " + V.S.leverageBorrowed + " })");
+  assert.strictEqual(JSON.stringify([V.S.cashAccount, V.S.tradingAccount, V.S.leverageBorrowed, V.S.leverage]), av); assert.ok(V.seen.toasts.some(([m]) => /resterait \$100,00/.test(m)));
+});
+await T('L-ORDRE3 · tablette ÉCRAN : les contrôles de 02 tournent sur la copie, puis le geste part à 19b avec le texte EXACT de la question et le levier vu — la copie ne bouge pas, aucune question de 02 ; L8 sur l\'écran : refusé, rien ne part', () => {
+  const W = world({ trading: 100 }); indexX(W, 1); const envois = []; W.c._auraOrdres = { ecran: () => true, transferer: (...a) => { envois.push(a); return true; } };
+  const av = JSON.stringify([W.S.cashAccount, W.S.tradingAccount, W.S.leverageBorrowed, W.S.leverage]);
+  transfert(W, 50);
+  assert.strictEqual(JSON.stringify([W.S.cashAccount, W.S.tradingAccount, W.S.leverageBorrowed, W.S.leverage]), av, 'la copie ne bouge pas'); assert.strictEqual(W.seen.confirms.length, 0);
+  assert.strictEqual(envois.length, 1); const [sens, montant, vu, q] = envois[0];
+  assert.strictEqual(JSON.stringify([sens, montant, vu]), JSON.stringify(['trade2cash', 50, { lev: 1, db: 100 }]));
+  assert.ok(/rend d'abord au prêteur \$100,00/.test(q) && /×0 \(il est à ×1\)/.test(q), q);
+  const T0 = world({ trading: 100 }); T0.c.confirm = () => { throw new Error('aucune question attendue'); }; const e0 = []; T0.c._auraOrdres = { ecran: () => true, transferer: (...a) => { e0.push(a); return true; } };
+  transfert(T0, 10); assert.strictEqual(JSON.stringify(e0), JSON.stringify([['trade2cash', 10, { lev: 0, db: 0 }, '']]), 'sans levier : levier vu ×0, pas de texte'); near(T0.S.tradingAccount, 100, 1e-12);
+  const C = world({ trading: 0, cash: 80 }); const e1 = []; C.c._auraOrdres = { ecran: () => true, transferer: (...a) => { e1.push(a); return true; } };
+  C.run("transferDir = 'cash2trade';"); C.els.transferInput = { value: '30' }; C.run('confirmTransfer()'); assert.strictEqual(JSON.stringify(e1), JSON.stringify([['cash2trade', 30, null, '']])); near(C.S.cashAccount, 80, 1e-12);
+  const V = world({ trading: 100 }); indexX(V, 1); const e2 = []; V.c._auraOrdres = { ecran: () => true, transferer: (...a) => { e2.push(a); return true; } };
+  transfert(V, 150); assert.strictEqual(e2.length, 0, 'L8 sur la copie : rien ne part'); assert.ok(V.seen.toasts.some(([m]) => /Transfert non fait/.test(m)));
+  const H = world({ trading: 100 }); H.c._auraOrdres = { ecran: () => false, transferer: () => { throw new Error('hors écran : pas d\'ordre'); } }; transfert(H, 10); near(H.S.cashAccount, 10, 1e-9, 'témoin : hors écran, 02 fait sur place');
+});
 await T('L10 · VRAIE clôture de solvabilité (index ×3 + position « juste à temps » à −90 %) : fermée par closePosition, la dette rendue sur le trading, le reste dû et dit ; fonds propres = avant + résultat − frais ; ensuite plus rien ne se déclenche', () => {
   const W = world({ trading: 100 }); indexX(W, 3); W.S.tradingAccount += 40; /* [GO NETTOYAGE · 19/10/2026] (n° 58) capacité « juste à temps » = base × index − dette (règle du 15/08) : après l'index ×3, 40 $ GAGNÉS (argent à soi) ouvrent 120 $ de marge — avant : 10 × base × index */ const f0 = fonds(W.S); W.S.pairStates['ETH/USDT'].stake = 470; W.run("openPosition('ETH/USDT', 'long')");
   assert.strictEqual(W.S.openPositions.length, 1, JSON.stringify(W.seen.toasts.slice(-1)));
