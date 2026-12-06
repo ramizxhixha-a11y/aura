@@ -7528,13 +7528,13 @@ function confirmTransfer(_sens, _montant, _ordre) {
       }
       // [GO TÉLÉCOMMANDE · 06/12/2026] par ordre : le levier du serveur doit être celui que la tablette a montré et fait confirmer, sinon rien
       const _levVu = Number(S.leverage) || 0, _avecLev = _levVu > 0 || _free > 0;
-      if (_parOrdre && !(Number(_ordre.lev) === _levVu && Math.abs((Number(_ordre.db) || 0) - _db) < 0.01)) {
+      if (_parOrdre && !(Number(_ordre.lev) === _levVu && Math.abs((Number(_ordre.db) || 0) - _db) < 0.01 && Math.abs((Number(_ordre.rend) || 0) - _rend) < 0.01)) {   // rend : la somme rendue au prêteur que la boîte a dite (relecture d3)
         showToast('⚠ Transfert non fait : le levier du serveur a changé depuis ta confirmation (index ×' + _levVu + ', dette ' + fmt$2(_db) + ') · rafraîchis l\'écran et refais le geste', 6000, 'critical');
         return;
       }
       const _q = !_avecLev ? '' : 'Transférer ' + fmt$2(amount) + ' vers la caisse :\n— rend d\'abord au prêteur ' + fmt$2(_rend) + ' pris au trading (dette du levier)' + (_int > 0 ? '\n— règle ' + fmt$2(_int) + ' d\'intérêts' : '')
           + (_free > _rend + 0.005 ? '\n— il restera ' + fmt$2(_free - _rend) + ' dus' : '') + '\n— remet le levier à ×0 (il est à ×' + _levVu + ')\nContinuer ?';
-      if (_ecr) { _ecr.transferer(_dir, amount, { lev: _levVu, db: _db }, _q); return; }
+      if (_ecr) { _ecr.transferer(_dir, amount, { lev: _levVu, db: _db, rend: _rend }, _q); return; }
       if (_avecLev && !_parOrdre) {
         let _ok = false; try { _ok = (typeof confirm === 'function') ? confirm(_q) : false; } catch(e) { _ok = false; }
         if (!_ok) { showToast('Transfert annulé · rien n\'a changé', 2500, 'warn'); return; }
@@ -7552,7 +7552,9 @@ function confirmTransfer(_sens, _montant, _ordre) {
     try { _levRestoreInfo = restoreLeverageAtCashout(); } catch(e) {}
     // Revérification après prélèvement intérêts
     // [GO LEVIER · 18/10/2026] et après le remboursement du levier libre, pris au trading (02 restoreLeverageAtCashout) : il est fait, le transfert non
-    if(amount > S.tradingAccount) {
+    // [GO TÉLÉCOMMANDE · 06/12/2026] relecture D1 : même tolérance que le contrôle d'avant (_dispo + 1e-9) — sans elle, 7,78 $ tapés au centime contre un
+    // solde de 7,779999… passaient le 1er contrôle puis échouaient ICI, APRÈS le remboursement du levier (dette rendue, index ×0, transfert non fait)
+    if(amount > S.tradingAccount + 1e-9) {
       showToast('⚠ Solde insuffisant après remboursement du levier et de ses intérêts (' + fmt$(S.tradingAccount) + ' dispo) · transfert non fait', 2800, 'critical');
       try{renderAll();}catch(e){}
       try{saveState();}catch(e){}

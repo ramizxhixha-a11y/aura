@@ -313,7 +313,8 @@ const tr = (o) => Object.assign({ type: 'position', side: 'buy', pnl: 1, stakeUs
       Object.assign(a.ctx, { _computePortfolio: () => 1, computePortfolioTotal() {}, syncLeverageReserve() {}, nowStr: () => 't', rndHash: () => 'h', renderHomePrices() {}, renderHome() {}, closeFiatInjectModal() {} });
       a.ctx.document.els = { fiatInjSelect: { value: usd ? 'USD' : 'EUR' }, fiatInjAmount: { value: usd ? '20' : '10' } };
       if (ecran !== undefined) a.ctx._auraOrdres = { ecran: () => ecran, injecter: (d, m) => { envois.push([d, m]); return true; } };
-      vm.runInContext(fnSi(C.s02, '_injShiftPeriods') + fnSrc(C.s02, 'previewFiatToUSDT') + '\n' + fnSrc(C.s02, 'injectFundsFromFiat') + '\n' + fnSrc(C.s02, 'confirmFiatInject'), a.ctx);
+      const s02v = rd(F.s02);   // 02 TEL QU'IL EST (C.s02 retire les retouches des missions, dont celle-ci)
+      vm.runInContext(fnSi(s02v, '_injShiftPeriods') + fnSrc(s02v, 'previewFiatToUSDT') + '\n' + fnSrc(s02v, 'injectFundsFromFiat') + '\n' + fnSrc(s02v, 'confirmFiatInject'), a.ctx);
       const r = ecran === undefined ? vm.runInContext(usd ? "confirmFiatInject('USD', 20, {})" : "confirmFiatInject('EUR', 10, {})", a.ctx) : a.ctx.confirmFiatInject();
       return { ok: !!(r && r.ok === true), envois: JSON.parse(J(envois)), caisse: Math.round(a.S.cashAccount * 100) / 100, bases: [a.S.pnlPeriod.todayStartPortfolio, a.S.pnlPeriod.weekStartPortfolio, a.S.pnlPeriod.monthStartPortfolio].map(v => Math.round(v * 100) / 100) };
     };

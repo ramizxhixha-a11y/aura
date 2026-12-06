@@ -141,7 +141,7 @@
         if (SENS.indexOf(a.sens) < 0) return 'transfert : sens cash2trade ou trade2cash attendu';
         var mt = num(a.montant); if (!(mt > 0 && mt <= MONTANT_MAX)) return 'transfert : montant (> 0) attendu';
         var ot = { mode: a.mode, sens: a.sens, montant: mt };
-        if (a.sens === 'trade2cash') { var lv = num(a.lev), db = num(a.db); if (!(lv >= 0 && lv <= 1000) || !(db >= 0 && db <= 1e9)) return 'transfert vers la caisse : levier vu par la tablette (index, dette) attendu'; ot.lev = lv; ot.db = db; }
+        if (a.sens === 'trade2cash') { var lv = num(a.lev), db = num(a.db), rd = num(a.rend); if (!(lv >= 0 && lv <= 1000) || !(db >= 0 && db <= 1e9) || !(rd >= 0 && rd <= 1e9)) return 'transfert vers la caisse : levier vu par la tablette (index, dette, somme rendue) attendu'; ot.lev = lv; ot.db = db; ot.rend = rd; }
         return ot;
       }
       case 'injecter': {
@@ -209,7 +209,7 @@
     if (cmd === 'transferer') return dansMode(a.mode, function () {   // le geste de 02, avec le sens et le montant de l'ordre
       if (typeof confirmTransfer !== 'function') return { _err: 'transfert absent de la page du serveur' };
       var L0 = (S.cashLog || [])[0];
-      confirmTransfer(a.sens, a.montant, a.sens === 'trade2cash' ? { lev: a.lev, db: a.db } : {});
+      confirmTransfer(a.sens, a.montant, a.sens === 'trade2cash' ? { lev: a.lev, db: a.db, rend: a.rend } : {});
       var L1 = (S.cashLog || [])[0];   // 02 écrit UNE ligne de caisse quand le transfert est fait (transfer_out / transfer_in), aucune sinon
       if (!(L1 && L1 !== L0 && L1.source === (a.sens === 'cash2trade' ? 'transfer_out' : 'transfer_in') && Math.abs(Math.abs(num(L1.amount)) - a.montant) < 1e-6)) return { _err: 'transfert non fait par le serveur' };
       sauver();
@@ -308,6 +308,7 @@
   function gh(m, chemin, corps) { var P = window._pont; if (!P || typeof P.ecran !== 'function') return Promise.reject(new Error('pont absent')); return P.ecran(m, chemin, corps); }
   function attendre(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
   function retirer(chemin, sha) { return Promise.resolve().then(function () { return sha ? { st: 200, j: { sha: sha } } : gh('GET', chemin); }).then(function (g) { if (g.st === 200 && g.j && g.j.sha) return gh('DELETE', chemin, { message: 'ménage de la tablette (ordre)', sha: g.j.sha }); }).catch(function () {}); }
+  function synchroOui() { return lsGet('aura_synchro') === 'oui'; }   // 19 LS_SYNC : l'accord de Rams à la synchro automatique
   function dollars(x) { var v = num(x); return isFinite(v) ? (Math.round(v * 100) / 100).toFixed(2) : '?'; }
   function modeAffiche() { try { return wk(S.tradingMode); } catch (e) { return null; } }
   function resume(cmd, r) {
@@ -322,17 +323,21 @@
   }
   function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur
     try {
+      if (!ecran()) return;   // [GO TÉLÉCOMMANDE · 06/12/2026] relecture d4 : redevenue cerveau pendant l'attente → la réponse ne touche pas à SON état vivant
       if (cmd === 'play' && MODES.indexOf(r.mode) >= 0) { connu[r.mode] = { play: r.play === true, t: num(t) || now() }; bouton(); }
       if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }
       if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
-      if ((cmd === 'transferer' || cmd === 'injecter') && MODES.indexOf(r.mode) >= 0) {   // les soldes que le SERVEUR rend, posés sur la copie (affichage)
-        dansMode(r.mode, function () {
+      if ((cmd === 'transferer' || cmd === 'injecter') && MODES.indexOf(r.mode) >= 0) {
+        // un transfert ne change pas l'argent de Rams : les soldes que le SERVEUR rend sont posés sur la copie tout de suite. Une injection, JAMAIS
+        // (relecture D2) : posée seule, elle compterait comme un gain du jour sur la copie (n° 76) — l'état complet vient du serveur (synchro ci-dessous)
+        if (cmd === 'transferer') dansMode(r.mode, function () {
           var f = function (k, v) { v = num(v); if (isFinite(v) && v >= 0) S[k] = v; };
-          f('cashAccount', r.caisse);
-          if (cmd === 'transferer') { f('tradingAccount', r.trading); f('leverage', r.levier); f('leverageBorrowed', r.dette); }
+          f('cashAccount', r.caisse); f('tradingAccount', r.trading); f('leverage', r.levier); f('leverageBorrowed', r.dette);
         });
         try { if (cmd === 'transferer' && typeof window.closeTransfer === 'function') window.closeTransfer(); if (cmd === 'injecter' && typeof window.closeFiatInjectModal === 'function') window.closeFiatInjectModal(); } catch (e) {}
         try { if (typeof window.renderAll === 'function') window.renderAll(); } catch (e) {}
+        var cv = window._auraCerveau;   // synchro acceptée (19, « aura_synchro ») : l'état complet du serveur (journal de caisse, bases du jour) dans la foulée
+        if (synchroOui() && cv && typeof cv.afficherServeur === 'function') setTimeout(function () { try { cv.afficherServeur(true); } catch (e) {} }, 1500);
       }
       if (cmd === 'play') { if (typeof window._setModeRunning === 'function') window._setModeRunning(r.mode, r.play === true); if (r.mode === modeAffiche() && typeof window._auraUpdateBtn === 'function') window._auraUpdateBtn(r.play === true); }
       var c = window._auraCerveau; if (c && typeof c.lireServeur === 'function') setTimeout(function () { c.lireServeur(); }, 1000);
@@ -368,9 +373,9 @@
           if (g.st !== 200 || !g.j || typeof g.j.content !== 'string') continue;
           shaRep = g.j.sha || null; try { rep = JSON.parse(deB64(g.j.content)); } catch (e) { rep = { ok: false, err: 'réponse illisible' }; }
         }
-        if (!rep) { retirer('/contents/ordres/' + id + '.json', shaOrdre); toast('⏳ pas de réponse du serveur en ' + Math.round(ATTENTE_MS / 60000) + ' min : l\'ordre a expiré, rien n\'est sûr — regarde le bandeau du serveur', 8000, 'warn'); st.dernier = { id: id, cmd: cmd, ok: false, err: 'sans réponse' }; return; }
+        if (!rep) { retirer('/contents/ordres/' + id + '.json', shaOrdre); toast('⏳ pas de réponse du serveur en ' + Math.round(ATTENTE_MS / 60000) + ' min : l\'ordre a expiré, rien n\'est sûr — regarde le bandeau du serveur' + ((cmd === 'transferer' || cmd === 'injecter') ? ' · ARGENT : relis l\'état du serveur (↻) AVANT de refaire le geste, sinon il pourrait être fait deux fois' : ''), 8000, 'warn'); st.dernier = { id: id, cmd: cmd, ok: false, err: 'sans réponse' }; return; }
         st.dernier = { id: id, cmd: cmd, ok: rep.ok === true, err: rep.ok ? null : txt(rep.err, 200), t: now() };
-        if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r, rep.t); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'fermer' || cmd === 'ouvrir') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
+        if (rep.ok === true && rep.r && typeof rep.r === 'object') { appliquerIci(cmd, rep.r, rep.t); toast('✅ serveur · ' + resume(cmd, rep.r) + ((cmd === 'transferer' || cmd === 'injecter') && synchroOui() ? ' · l\'écran se resynchronise' : (cmd === 'fermer' || cmd === 'ouvrir' || cmd === 'injecter') ? ' · « ↻ Afficher l\'état du serveur » pour la voir ici' : ''), 7000, 'win'); }
         else toast('⛔ serveur : ' + txt(rep.err || 'refusé', 220) + (Array.isArray(rep.dit) && rep.dit.length ? ' · ' + txt(rep.dit[rep.dit.length - 1], 160) : ''), 8000, 'warn');
         if (cmd !== 'appairer' || rep.ok === true) retirer('/contents/ordres-faits/' + id + '.json', shaRep);   // la réponse d'un appairage refusé reste : elle porte la clé publique à épingler
       } catch (e) { toast('⛔ ordre non envoyé : ' + txt(e && e.message, 140), 6000, 'warn'); st.err = txt(e && e.message, 140); }
@@ -424,7 +429,7 @@
   function transferer(sens, montant, vu, q) {
     if (!ecran()) return false;
     var m = modeAffiche(), a = { mode: m, sens: sens, montant: montant };
-    if (vu && typeof vu === 'object') { a.lev = vu.lev; a.db = vu.db; }
+    if (vu && typeof vu === 'object') { a.lev = vu.lev; a.db = vu.db; a.rend = vu.rend; }
     var v = args('transferer', a);
     if (typeof v === 'string') { toast('🖥 écran : ' + v, 5000, 'warn'); return true; }
     var d = String(q || '').replace(/\nContinuer \?$/, '');

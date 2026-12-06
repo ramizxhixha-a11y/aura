@@ -254,11 +254,11 @@ T('[GO TÉLÉCOMMANDE] transferer / injecter (serveur) : la fonction de 02 dans 
   assert.deepStrictEqual(J(X.c.__moteur.tr[0]), ['cash2trade', 30, {}, 'sim', true], 'le geste de 02, dans le mode visé, par ordre (sans redemander)');
   assert.strictEqual(X.run('S.tradingMode'), 'paperReal', 'l\'écran du serveur rendu à son mode'); assert.strictEqual(X.run('JSON.stringify([S.walletStore.paperReal.cashAccount, S.walletStore.paperReal.tradingAccount])'), ev0, 'EV pas touché');
   assert.ok(X.c.__moteur.saves > 0, 'sauvé');
-  r = await go('transferer', { mode: 'sim', sens: 'trade2cash', montant: 10, lev: 1, db: 100 });
+  r = await go('transferer', { mode: 'sim', sens: 'trade2cash', montant: 10, lev: 1, db: 100, rend: 100 });
   assert.strictEqual(r.ok, true, JSON.stringify(r)); assert.strictEqual(r.r.caisse, 60); assert.strictEqual(r.r.levier, 0);
-  assert.deepStrictEqual(J(X.c.__moteur.tr[1][2]), { lev: 1, db: 100 }, 'le levier vu par la tablette part à 02');
+  assert.deepStrictEqual(J(X.c.__moteur.tr[1][2]), { lev: 1, db: 100, rend: 100 }, 'le levier vu par la tablette part à 02');
   X.run("S.walletStore.sim.leverage = 2;");
-  const refus = [[{ mode: 'sim', sens: 'trade2cash', montant: 10, lev: 0, db: 100 }, /levier du serveur a changé/], [{ mode: 'sim', sens: 'cash2trade', montant: 500 }, /Fonds insuffisants en caisse/]];
+  const refus = [[{ mode: 'sim', sens: 'trade2cash', montant: 10, lev: 0, db: 100, rend: 0 }, /levier du serveur a changé/], [{ mode: 'sim', sens: 'cash2trade', montant: 500 }, /Fonds insuffisants en caisse/]];
   for (const [args, re] of refus) {
     const c0 = X.run('S.walletStore.sim.cashAccount'), q = await go('transferer', args);
     assert.strictEqual(q.ok, false, JSON.stringify(args)); assert.ok(/transfert non fait par le serveur/.test(q.err), q.err); assert.ok(q.dit.some(t => re.test(t)), q.dit.join(' | '));
@@ -421,9 +421,9 @@ T('[GO TÉLÉCOMMANDE] transferer / injecter (écran) : le texte exact de 02 dan
   X.gh.poser('ordres-faits/' + id0 + '.json', JSON.stringify({ id: id0, cmd: 'appairer', ok: false, err: 'clé inconnue' })); await attendreQue(X, libre(X));
   const Q = 'Transférer $50.00 vers la caisse :\n— rend d\'abord au prêteur $100.00 pris au trading (dette du levier)\n— remet le levier à ×0 (il est à ×1)\nContinuer ?';
   const c0 = X.run('S.cashAccount'), t0 = X.run('S.tradingAccount');
-  assert.strictEqual(X.c._auraOrdres.transferer('trade2cash', 50, { lev: 1, db: 100 }, Q), true, 'pris en charge par l\'écran');
+  assert.strictEqual(X.c._auraOrdres.transferer('trade2cash', 50, { lev: 1, db: 100, rend: 100 }, Q), true, 'pris en charge par l\'écran');
   const id = await attendreOrdre(X), c = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id + '.json')).corps);
-  assert.deepStrictEqual([c.cmd, c.args], ['transferer', { mode: 'paperReal', sens: 'trade2cash', montant: 50, lev: 1, db: 100 }]);
+  assert.deepStrictEqual([c.cmd, c.args], ['transferer', { mode: 'paperReal', sens: 'trade2cash', montant: 50, lev: 1, db: 100, rend: 100 }]);
   const boite = X.confirmes[X.confirmes.length - 1];
   assert.ok(/transférer \$50\.00 du trading vers la caisse en EV/.test(boite) && /rend d'abord au prêteur \$100\.00/.test(boite) && /remet le levier à ×0/.test(boite) && /levier du serveur n'est plus celui-ci, le transfert est refusé/.test(boite), boite);
   assert.ok(!/Continuer \?/.test(boite), 'une seule question : celle de l\'envoi');
@@ -437,6 +437,7 @@ T('[GO TÉLÉCOMMANDE] transferer / injecter (écran) : le texte exact de 02 dan
   assert.ok(X.toasts.some(t => /✅ serveur · \$50\.00 trading → caisse \(EV\) · caisse \$60\.00 · trading \$250\.00 · levier ×0/.test(t)), X.toasts.join(' | '));
   assert.ok(t0 !== 250 || c0 !== 60, 'témoin : la copie avait d\'autres soldes avant la réponse');
   await attendreQue(X, libre(X));
+  X.run("(function () { var c0 = window._auraCerveau, o = {}; Object.keys(c0).forEach(function (k) { o[k] = c0[k]; }); o.afficherServeur = function (a) { (__moteur.sync = __moteur.sync || []).push(a); }; window._auraCerveau = o; })();");   // espion : 19 afficherServeur
   assert.strictEqual(X.c._auraOrdres.injecter('EUR', 100), true);
   const id2 = await attendreOrdre(X), c2 = JSON.parse(JSON.parse(X.gh.texte('ordres/' + id2 + '.json')).corps);
   assert.deepStrictEqual([c2.cmd, c2.args], ['injecter', { mode: 'paperReal', devise: 'EUR', montant: 100 }]);
@@ -444,8 +445,17 @@ T('[GO TÉLÉCOMMANDE] transferer / injecter (écran) : le texte exact de 02 dan
   Y.clock.t = X.clock.t; const rep2 = await Y.O().recevoir(id2, X.gh.texte('ordres/' + id2 + '.json')); assert.strictEqual(rep2.ok, true, JSON.stringify(rep2));
   X.gh.poser('ordres-faits/' + id2 + '.json', JSON.stringify(rep2)); X.gh.retirer('ordres/' + id2 + '.json');
   await attendreQue(X, libre(X));
-  assert.ok(Math.abs(X.run('S.cashAccount') - (60 + 109.78)) < 1e-6, 'la copie prend la caisse rendue par le serveur'); assert.strictEqual(X.run('S.tradingAccount'), 250, 'une injection ne touche pas au trading de la copie');
+  assert.strictEqual(X.run('S.cashAccount'), 60, 'relecture D2 : une injection n\'est JAMAIS posée seule sur la copie (elle y compterait comme un gain du jour)');
   assert.ok(X.toasts.some(t => /✅ serveur · 100\.00 EUR → \+109\.78 USDT en caisse \(EV\) · caisse \$169\.78/.test(t)), X.toasts.join(' | '));
+  const synchro = X.run("localStorage.getItem('aura_synchro')") === 'oui', dem = () => X.run('(__moteur.sync || []).length');
+  assert.ok(synchro, 'l\'écran du banc a accepté la synchro (19)'); await X.avancer(3000); assert.deepStrictEqual(J(X.c.__moteur.sync), [true], 'synchro acceptée : l\'état complet du serveur est demandé (19 afficherServeur(true))');
+  // témoin (règle 10) : synchro refusée → aucune demande, et c'est dit
+  X.run("localStorage.setItem('aura_synchro', 'non')"); const d1 = dem();
+  assert.strictEqual(X.c._auraOrdres.injecter('EUR', 10), true); const id3 = await attendreOrdre(X);
+  Y.clock.t = X.clock.t; const rep3 = await Y.O().recevoir(id3, X.gh.texte('ordres/' + id3 + '.json')); assert.strictEqual(rep3.ok, true, JSON.stringify(rep3));
+  X.gh.poser('ordres-faits/' + id3 + '.json', JSON.stringify(rep3)); X.gh.retirer('ordres/' + id3 + '.json');
+  await attendreQue(X, libre(X)); await X.avancer(3000);
+  assert.strictEqual(dem(), d1, 'synchro refusée : rien de demandé'); assert.ok(X.toasts.some(t => /10\.00 EUR → .*Afficher l'état du serveur/.test(t)), X.toasts.slice(-3).join(' | '));
   assert.strictEqual(X.c._auraOrdres.transferer('trade2cash', 50, null, ''), true); assert.ok(X.toasts.some(t => /levier vu par la tablette/.test(t)), 'sans le levier vu : refusé sur l\'écran, rien ne part');
   // témoin : tablette CERVEAU → l'écran ne prend pas le geste (02 le fait sur place)
   const Z = avec({ conf: { body: JSON.stringify({ cerveau: 'tablette', cles: [] }) }, ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(3000);
