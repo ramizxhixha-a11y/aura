@@ -1,3 +1,4 @@
+// [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + lien : message « gdn » (analyse Guardian de la page, dep.gdn) · + ménage horaire d'aura-pont (demandes/ et reponses/ de plus de 2 h, rien d'autre)
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · + LIEN DIRECT avec les écrans (serveur/lien.js : tunnel sortant Cloudflare, WebSocket chiffré de bout en
 // bout, l'écran signé par sa clé épinglée) : ordres en moins d'une seconde, synchro complète sans GitHub, VUE vivante chaque seconde. Le relais par
 // aura-pont reste (repli) ; un même ordre arrivé par les deux chemins reçoit la même réponse et n'est exécuté qu'une fois (cache des réponses).
@@ -28,7 +29,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261206h';
+const V = '20261206k';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -309,6 +310,30 @@ async function backupDuJour() {
   } catch (e) { await signaler('warning', 'backup du jour non demandé : ' + e.message); }
 }
 
+// ── [GO GUARDIAN · 06/12/2026] ménage d'aura-pont : demandes/ et reponses/ de plus de 2 h ──
+// Constat (*app*, aura-pont 06/12 21:08 UTC) : 15 demandes « backup » restées dans demandes/ (le backup du jour du lanceur ne retire jamais la sienne ;
+// l'écran rechargeait la page avant que ses retraits partent) → le connecteur refusait tout (« 15 demandes attendent déjà »). La page ne sert plus une
+// demande dont le NOM date de plus de 65 min (17b FENETRE_MS) ; ses lecteurs relèvent une réponse en 4 min au plus (19 T_BACKUP) : au-delà de 2 h, ni
+// l'une ni l'autre ne sert plus à personne. Seuls ces deux dossiers de passage sont touchés : JAMAIS backups/, etat.json, lien.json, ordres/.
+const RE_PASSAGE = /^(\d{8}-\d{6}-[a-z0-9]{4,12})\.json$/, PASSAGE_VIE_MS = 7200000, MENAGE_MS = 3600000, MENAGE_MAX = 40;
+function datePassage(id) { const m = /^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)-/.exec(id); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : NaN; }
+async function menagePont(dep) {   // dep : { pont, now, journal } → nombre de fichiers retirés
+  let n = 0;
+  for (const dossier of ['demandes', 'reponses']) {
+    let L = null;
+    try { const r = await dep.pont('GET', '/contents/' + dossier); if (!r.ok) continue; L = await r.json(); } catch (e) { continue; }
+    if (!Array.isArray(L)) continue;
+    for (const e of L) {
+      if (n >= MENAGE_MAX) return n;
+      const m = e && e.type === 'file' && RE_PASSAGE.exec(String(e.name)); if (!m || !/^[0-9a-f]{40}$/.test(String(e.sha))) continue;
+      const age = dep.now() - datePassage(m[1]); if (!(age > PASSAGE_VIE_MS)) continue;
+      try { const x = await dep.pont('DELETE', '/contents/' + dossier + '/' + e.name, { message: 'ménage du serveur · ' + dossier + '/' + e.name + ' (plus de 2 h)', sha: e.sha }); if (x.ok) n++; } catch (er) {}
+    }
+  }
+  if (n) dep.journal('ménage d\'aura-pont :', n, 'fichier(s) de passage retiré(s)');
+  return n;
+}
+
 // [GO SYNCHRONISATION · 06/12/2026] le lien direct est-il voulu ? serveur/cerveau.json de CE clone, clé « lien » = « oui » (une livraison l'arrête)
 function lienVoulu() { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return !!c && c.lien === 'oui'; }
 
@@ -365,11 +390,13 @@ async function principal() {
       lien = creerLien({ CODE, ETAT, PORT_LIEN, ESSAI, pont, signaler, journal, now: () => Date.now(),
         ordre: (id, texte) => relever.traiter(id, texte, Date.now() - dateOrdre(id)),
         vue: () => lirePage(() => (window._auraLien && typeof window._auraLien.vue === 'function') ? window._auraLien.vue() : null, 15000, 'vue'),
-        snap: () => lirePage(() => (window._auraLien && typeof window._auraLien.snap === 'function') ? window._auraLien.snap() : null, 60000, 'snapshot') });
+        snap: () => lirePage(() => (window._auraLien && typeof window._auraLien.snap === 'function') ? window._auraLien.snap() : null, 60000, 'snapshot'),
+        gdn: () => lirePage(() => (window._auraLien && typeof window._auraLien.guardian === 'function') ? window._auraLien.guardian() : null, 90000, 'guardian') });   // [GO GUARDIAN · 06/12/2026]
       await lien.demarrer();
     } catch (e) { lien = null; await signaler('warning', 'lien direct non démarré : ' + e.message + ' — les écrans passent par GitHub'); }
   }
-  let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0;
+  let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0
+  let menageAt = Date.now() - MENAGE_MS + 120000;   // [GO GUARDIAN · 06/12/2026] 1er ménage 2 min après le démarrage, puis toutes les heures
   while (!arret) {
     await dort(SURV_MS);
     if (arret) break;
@@ -384,6 +411,7 @@ async function principal() {
       }
       if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }
       if (Date.now() - backupAt >= JOUR_MS) { backupAt = Date.now(); await backupDuJour(); }
+      if (!ESSAI && RE_PAT.test(PAT) && Date.now() - menageAt >= MENAGE_MS) { menageAt = Date.now(); await menagePont({ pont: (m, c, corps) => pont(m, c, corps), now: () => Date.now(), journal }); }
     } catch (e) { await signaler('error', 'boucle : ' + e.message); }
   }
 }
@@ -395,7 +423,7 @@ async function quitter(sig) {
   try { serveur.close(); } catch (e) {}
   process.exit(0);
 }
-module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres, lienVoulu };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
+module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres, lienVoulu, menagePont };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
 if (require.main === module) {
   process.on('SIGTERM', () => quitter('SIGTERM'));
   process.on('SIGINT', () => quitter('SIGINT'));

@@ -8,7 +8,8 @@ const M = [
   ['neutralisation retirée', LIB, "const net = s => String(s).replace(RE_CTRL, c =>", "const net = s => String(s); const _x = (c =>"],
   ['demande jamais retirée', LIB, "if (sha && sha !== '?') for (let k = 1; k <= 4; k++) {", "if (false) for (let k = 1; k <= 4; k++) {"],
   ['plafond des demandes en attente levé', LIB, "enAttente: 3,", "enAttente: 300,"],
-  ['backup admis', LIB, "const CMDS = ['ping', 'diag', 'lire'];", "const CMDS = ['ping', 'diag', 'lire', 'backup', 'etat'];"],
+  ['backup admis', LIB, "const CMDS = ['ping', 'diag', 'lire', 'guardian'];", "const CMDS = ['ping', 'diag', 'lire', 'guardian', 'backup', 'etat'];"],   // [GO GUARDIAN · 06/12/2026] + guardian
+  ['demandes mortes comptées', LIB, "return age >= -FUTUR_MS && age <= FENETRE_MS && !a.fichiers.has('reponses/' + id + '.json'); };", "return true; };"],   // [GO GUARDIAN · 06/12/2026] tuée par C15
   ['id de la réponse non vérifié', LIB, "if (rep.id !== id) throw", "if (false) throw"],
   ['réponse non bornée', LIB, "if ((Number(g.j.size) || 0) > MAX.reponse)", "if (false)"],
   ['valeur non coupée', LIB, "return s.length > n ? s.slice(0, n) + '\\n… [coupé", "return false ? s.slice(0, n) + '\\n… [coupé"],

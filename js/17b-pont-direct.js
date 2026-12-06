@@ -44,12 +44,12 @@
   var SONDE = API + 'aura/contents/js/17b-pont-direct.js';   // CE fichier, dans le dépôt du code (banc P31) ; sa présence est relue avant l'écriture de contrôle
   var SHA0 = '0000000000000000000000000000000000000000';     // aucun fichier n'a ce sha : l'écriture de contrôle ne peut pas aboutir
   var LS_PAT = 'aura_pont_pat', LS_MEM = 'aura_pont_mem';
-  var POLL_MS = 15000, ETAT_MS = 300000, BOOT_MS = 60000, VERIF_MS = 86400000;
+  var POLL_MS = (window.__AURA_ROLE === 'serveur') ? 5000 : 15000, ETAT_MS = 300000, BOOT_MS = 60000, VERIF_MS = 86400000;   // [GO GUARDIAN · 06/12/2026] sur le serveur : relève des demandes toutes les 5 s (ETag : un 304 ne compte pas chez GitHub) — le connecteur répond en ≈ 5-10 s au lieu de 15-40
   var TTL_S = 900, TTL_MAX_S = 3600, FUTUR_MS = 300000, FENETRE_MS = TTL_MAX_S * 1000 + FUTUR_MS;
   var ECRITS_H = 60, RESERVE = 12, ECART_MS = 2000, BACKUP_MS = 120000, PAR_RELEVE = 3, ESSAIS = 3, FAIT_MAX = 100;
   var DEM_MAX = 4096, REP_MAX = 400000;
   var T_GET = 20000, T_PUT = 90000, T_GZIP = 30000, PAUSE_MAX = 300000, PAUSE_LONGUE = 3600000, CHAMP_MS = 600000;
-  var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'];
+  var CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian'];   // [GO GUARDIAN · 06/12/2026] + guardian : l'analyse Guardian de CETTE page (guardian-core rapportCompact), lecture seule
   var RE_NOM = /^(\d{8}-\d{6}-[a-z0-9]{4,12})\.json$/;
   var RE_PAT = /^github_pat_[A-Za-z0-9_]{20,243}$/;
   var RE_JETON = /\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, RE_TG = /\bbot\d{5,}:[A-Za-z0-9_-]+/g;   // un jeton, même coupé en route
@@ -285,7 +285,7 @@
       case 'etat': return construireEtat();
       case 'diag': annoncer(cmd); return construireDiag();
       case 'lire': annoncer(cmd); return lecture().lire(args);
-      case 'backup': annoncer(cmd); return backup();
+      case 'backup': annoncer(cmd); return backup(); case 'guardian': annoncer(cmd); return (window.GuardianCore && typeof window.GuardianCore.rapportCompact === 'function') ? await window.GuardianCore.rapportCompact() : { _err: 'Guardian absent de cette page' };
     }
     return { _err: 'commande inconnue' };
   }

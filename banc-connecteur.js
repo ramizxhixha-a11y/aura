@@ -85,13 +85,13 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
 (async () => {
   console.log('banc-connecteur — AURA en connecteur MCP lecture seule');
 
-  await t('C1 MCP : initialize (version reprise / repli), tools/list (7 outils, tous en lecture), notification, méthode et outil inconnus, requête invalide', async () => {
+  await t('C1 MCP : initialize (version reprise / repli), tools/list (8 outils, tous en lecture), notification, méthode et outil inconnus, requête invalide', async () => {
     const i = await aura.rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
     assert.strictEqual(i.result.protocolVersion, '2025-03-26'); assert.strictEqual(i.result.serverInfo.name, 'aura8'); assert.ok(i.result.capabilities.tools); assert.ok(/LECTURE SEULE/.test(i.result.instructions));
     const i2 = await aura.rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
     assert.strictEqual(i2.result.protocolVersion, '2025-06-18');
     const l = await aura.rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_ping', 'aura_ordres', 'aura_regles']);
+    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian
     assert.ok(l.result.tools.every(x => x.annotations.readOnlyHint === true && x.annotations.destructiveHint === false && x.inputSchema.type === 'object'));
     assert.strictEqual(await aura.rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     assert.strictEqual((await aura.rpc({ jsonrpc: '2.0', id: 4, method: 'outils/inventes' })).error.code, -32601);
@@ -234,6 +234,15 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     assert.ok(/═══ ETAT-AURA8\.md ═══/.test(s) && /═══ CLAUDE\.md ═══/.test(s) && /aura8-mission/.test(s));
   });
 
+  await t('C15 [GO GUARDIAN · 06/12/2026] demandes mortes (nom de plus de 65 min, ou déjà servies) : ne comptent plus, sont dites (15 coincées le 06/12 bloquaient tout) ; témoin : 3 récentes sans réponse → refus', async () => {
+    const g = fauxGitHub(); g.poser('etat.json', ETAT);
+    for (const id of ['20261206-003000-mort', '20261206-003001-mort', '20261206-003002-mort', '20261206-003003-mort']) g.poser('demandes/' + id + '.json', '{}');   // 90 min : plus servables
+    for (const id of ['20261206-015500-sert', '20261206-015501-sert']) { g.poser('demandes/' + id + '.json', '{}'); g.poser('reponses/' + id + '.json', '{}'); }   // déjà servies
+    let r = await appel(g, 'aura_ping', {}, { attente: 5, pas: 5000 });
+    assert.ok(/PAS DE RÉPONSE/.test(r.content[0].text), r.content[0].text.slice(0, 300)); assert.ok(/6 demande\(s\) périmée\(s\) ou déjà servie\(s\)/.test(r.content[0].text));
+    for (const id of ['20261206-015900-rece', '20261206-015901-rece', '20261206-015902-rece']) g.poser('demandes/' + id + '.json', '{}');
+    r = await appel(g, 'aura_ping', {}, { attente: 5 }); assert.strictEqual(r.isError, true); assert.ok(/3 demandes attendent déjà/.test(r.content[0].text));
+  });
   await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);
     for (const x of w) { const [m, p] = x.split(' '); assert.ok(m === 'PUT' || m === 'DELETE', x); assert.ok(RE_DEMANDE.test(p.replace('/contents/', '')), x); }

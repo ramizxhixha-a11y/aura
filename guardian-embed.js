@@ -1,4 +1,6 @@
 // [GEL BOOT · 11/09/2026] VERSION 20260911a · PLUS RIEN au boot : 1er scan silencieux et 1er tick backup IDB à +120 s (au lieu de +4 s / +8 s, fenêtres exactes des deux gels de démarrage de 6-8 s) · scans silencieux sans code · ouverture du bouclier = état rendu d'abord, code ensuite (cache de session, sinon 1er fetch) · Relancer = code refait
+// [GO GUARDIAN · 06/12/2026] VERSION 20261206k · écran (AURA sur le serveur) : bouclier = analyse faite SUR LE SERVEUR (lien direct), pastille = son résumé, « 📱 Analyser cet écran » pour la copie ;
+//   Backup = état du serveur ou rien ; Guardian complet ouvert à la version chargée (?v=) et nommé « état du SERVEUR ».
 // [GEL 09/09/2026] VERSION 20260909a · scan de code une fois par session (runAll en cache) · Relancer = code inclus · boîtes modales alert remplacées par des toasts (une boîte bloquait le bot 13,4 s)
 /* ============================================================
    GUARDIAN EMBED · bouton flottant + panneau DANS AURA · maj 11/06/2026 (auto-scan périodique + toast)
@@ -64,7 +66,7 @@ ready(function(){
   const ov=document.createElement('div'); ov.id='gdnOverlay';
   ov.innerHTML='<div id="gdnPanel">'
     +'<div class="gdnHead"><b>'+_gdnLogo+' Guardian</b><button id="gdnClose">Fermer ✕</button></div>'
-    +'<div id="gdnBody"><button id="gdnRun">▶ Lancer l\'analyse</button><div id="gdnOut" style="margin-top:10px"></div></div>'
+    +'<div id="gdnBody"><button id="gdnRun">▶ Lancer l\'analyse</button><button id="gdnIci" style="display:none;width:100%;margin-top:6px;background:rgba(56,212,245,.06);border:1px solid rgba(56,212,245,.4);color:#8fdcef;padding:8px;border-radius:9px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit">📱 Analyser cet écran (sa copie)</button><div id="gdnOut" style="margin-top:10px"></div></div>'
     +'<div class="gdnActions">'
     +'<button data-a="json">⬇ JSON</button><button data-a="text">⬇ Texte</button>'
     +'<button data-a="backup">⬇ Backup</button><button data-a="reload">↻ Relancer</button>'
@@ -91,11 +93,22 @@ ready(function(){
   }
 
   let last=null;
+  // [GO GUARDIAN · 06/12/2026] sur un ÉCRAN (tablette ou téléphone : AURA tourne sur le serveur), le bouclier montre l'analyse faite SUR LE SERVEUR
+  // (guardian-core Core.serveur, par le lien direct) ; « 📱 Analyser cet écran » garde l'analyse de la copie locale, dite comme telle.
+  const SRV = () => (window.GuardianCore && window.GuardianCore.serveur) || null;
+  const surEcran = () => { try { const s=SRV(); return !!(s && s.ecran()); } catch(e){ return false; } };
+  function age(t){ const s=Math.max(0,Math.round((Date.now()-(Number(t)||0))/1000)); return s<90 ? s+' s' : (s<5400 ? Math.round(s/60)+' min' : Math.round(s/3600)+' h'); }
+  function bandeau(rep){
+    if(rep && rep.srv) return '<div class="d" style="color:#38d4f5;font-size:10px;margin-bottom:6px">🖥 Analyse faite SUR LE SERVEUR (là où AURA tourne) · il y a '+esc(age(rep.ts))+(rep.doc?' · version '+esc(rep.doc):'')+' · reçue par le lien direct</div>';
+    if(rep && rep.ecran) return '<div class="d" style="color:#ffb830;font-size:10px;margin-bottom:6px">📱 Analyse de CET ÉCRAN : une copie (le moteur ne bat pas ici, c\'est normal)'+(rep.sansLien?' — lien direct coupé : le serveur n\'a pas pu être lu':'')+'</div>';
+    return '<div class="d" style="color:#00e87a;font-size:10px;margin-bottom:6px">✅ Mode intégré : comparaison UI↔état et erreurs JS actives.</div>';
+  }
+  function depuisServeur(r){ return { mode:'serveur', results:r.results, ts:Number(r.t)||Date.now(), srv:true, doc:r.doc||null }; }
   function render(rep){
     const out=document.getElementById('gdnOut'); if(!out) return;
     const crit=rep.results.filter(r=>r.level==='crit').length, warn=rep.results.filter(r=>r.level==='warn').length, ok=rep.results.filter(r=>r.level==='ok').length;
     let h='<div class="gdnSum"><span class="gdnChip crit">'+crit+' crit</span><span class="gdnChip warn">'+warn+' avert.</span><span class="gdnChip ok">'+ok+' OK</span></div>';
-    h+='<div class="d" style="color:#00e87a;font-size:10px;margin-bottom:6px">✅ Mode intégré : comparaison UI↔état et erreurs JS actives.</div>';
+    h+=bandeau(rep);
     const g={}; rep.results.forEach(r=>{(g[r.group]=g[r.group]||[]).push(r);});
     Object.keys(g).forEach(grp=>{
       h+='<div class="gdnGrp">'+grp+'</div>';
@@ -113,21 +126,35 @@ ready(function(){
   function updateFab(rep){
     const crit=rep?rep.results.filter(r=>r.level==='crit').length:0;
     const warn=rep?rep.results.filter(r=>r.level==='warn').length:0;
+    fabCompte(crit, warn);
+  }
+  function fabCompte(crit, warn){
     fab.classList.remove('crit','warn');
     const dot=document.getElementById('gdnDot');
     if(crit>0){ fab.classList.add('crit'); dot.style.display='flex'; dot.textContent=crit; }
     else if(warn>0){ fab.classList.add('warn'); dot.style.display='flex'; dot.style.background='#ffb830'; dot.style.color='#000'; dot.textContent=warn; }
     else { dot.style.display='none'; }
   }
-  async function run(refreshCode){   // refreshCode : refaire aussi les sondes de code (Relancer) ; sinon celles de la session (cache), et au 1er passage : état d'abord, code ensuite
+  async function run(refreshCode, ici){   // refreshCode : refaire aussi les sondes de code (Relancer) ; sinon celles de la session (cache), et au 1er passage : état d'abord, code ensuite · ici : analyser la copie de l'écran
     const btn=document.getElementById('gdnRun'); btn.textContent='⏳ analyse…'; btn.disabled=true;
+    const bIci=document.getElementById('gdnIci'); if(bIci) bIci.style.display = surEcran() ? 'block' : 'none';
     try{
       const G=window.GuardianCore;
+      if(surEcran() && ici !== true){   // [GO GUARDIAN · 06/12/2026] écran : l'analyse du SERVEUR d'abord
+        const S0=SRV();
+        if(S0.vivant()){
+          btn.textContent='⏳ analyse du serveur…';
+          const r=await S0.rapport();
+          if(r){ last=depuisServeur(r); render(last); updateFab(last); btn.textContent='▶ Relancer l\'analyse du serveur'; btn.disabled=false; return; }
+        }
+        last=await G.runAll({ code:true }); last=Object.assign({}, last, { ecran:true, sansLien:true }); render(last); updateFab(last);
+        btn.textContent='▶ Relancer l\'analyse'; btn.disabled=false; return;
+      }
       const cached = (typeof G.codeCached==='function') ? G.codeCached() : false;
       if(refreshCode !== true && !cached){                       // [GEL BOOT 11/09] 1re ouverture de la session : rendu immédiat de l'état (aucun réseau)…
         last=await G.runAll(); render(last); updateFab(last);
       }
-      last=await G.runAll({ code:true, refreshCode: refreshCode === true }); render(last); updateFab(last);   // …puis le code (cache, 1er fetch de la session, ou refait sur Relancer)
+      last=await G.runAll({ code:true, refreshCode: refreshCode === true }); if(surEcran()) last=Object.assign({}, last, { ecran:true }); render(last); updateFab(last);   // …puis le code (cache, 1er fetch de la session, ou refait sur Relancer)
     }
     catch(e){ document.getElementById('gdnOut').innerHTML='<div class="gdnItem crit"><div class="t">Erreur: '+esc(e&&e.message)+'</div></div>'; }
     btn.textContent='▶ Relancer l\'analyse'; btn.disabled=false;
@@ -137,6 +164,7 @@ ready(function(){
   document.getElementById('gdnClose').onclick=()=>ov.classList.remove('open');
   ov.onclick=e=>{ if(e.target===ov) ov.classList.remove('open'); };
   document.getElementById('gdnRun').onclick=()=>run(true);
+  document.getElementById('gdnIci').onclick=()=>run(false, true);
   ov.querySelectorAll('.gdnActions button').forEach(b=>{
     b.onclick=()=>{
       const a=b.getAttribute('data-a'); const E=window.GuardianCore.export;
@@ -152,9 +180,9 @@ ready(function(){
           fo.id='gFullOverlay';
           fo.style.cssText='position:fixed;inset:0;z-index:2147483000;background:#05080f;display:flex;flex-direction:column;';
           fo.innerHTML='<div style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:#0a1020;border-bottom:1px solid #1c2740;flex:0 0 auto;">'
-            +'<span style="color:#38d4f5;font-weight:700;font-family:monospace;font-size:13px;display:flex;align-items:center;gap:6px;">'+_gdnLogo+' AURA Guardian · complet · état LIVE de l\'app</span>'
+            +'<span style="color:#38d4f5;font-weight:700;font-family:monospace;font-size:13px;display:flex;align-items:center;gap:6px;">'+_gdnLogo+(surEcran()?' AURA Guardian · complet · état du SERVEUR':' AURA Guardian · complet · état LIVE de l\'app')+'</span>'
             +'<button id="gFullClose" style="background:#2a1020;color:#ff5b7f;border:1px solid #ff5b7f;border-radius:8px;padding:6px 14px;font-weight:700;">Fermer ✕</button></div>'
-            +'<iframe src="aura-guardian.html" style="flex:1 1 auto;border:0;width:100%;background:#05080f;"></iframe>';
+            +'<iframe src="aura-guardian.html'+(typeof DOC_V!=='undefined'?'?v='+encodeURIComponent(DOC_V):'')+'" style="flex:1 1 auto;border:0;width:100%;background:#05080f;"></iframe>';   // [GO GUARDIAN · 06/12/2026] ?v= : la page et ses scripts de la version chargée (jamais une copie en cache d'avant)
           document.body.appendChild(fo);
           document.getElementById('gFullClose').onclick=function(){ fo.remove(); };
         }
@@ -162,13 +190,18 @@ ready(function(){
       }
       if(!last){ _gdnToast('Lance d\'abord l\'analyse.'); return; }
       const stamp=new Date().toISOString().slice(0,19).replace(/[:T]/g,'-');
+      if(last && last.srv){   // [GO GUARDIAN · 06/12/2026] le rapport montré est celui du SERVEUR : c'est lui qui part
+        if(a==='json') dl({ source:'serveur (lien direct)', ts:last.ts, doc:last.doc, results:last.results },'guardian-serveur-'+stamp+'.json','application/json');
+        if(a==='text') dl(last.results.map(r=>'['+r.level+'] '+r.group+' · '+r.title+(r.detail?'\n   '+r.detail:'')+(r.fix?'\n   → '+r.fix:'')).join('\n'),'guardian-serveur-'+stamp+'.txt');
+      } else {
       if(a==='json') dl(E.resultsJSON(),'guardian-'+stamp+'.json','application/json');
       if(a==='text') dl(E.resultsText(),'guardian-'+stamp+'.txt');
+      }
       if(a==='backup'){
         // Utilise le pipeline officiel (grabFull + ecriture native + trace journal + nom
         // aura_guardian_full_* accepte par le filtre DriveSync) au lieu d'un blob au nom hors filtre.
         const dd = window.GuardianCore && window.GuardianCore.dataDownload;
-        if(dd && dd.now){ dd.now().then(ok=>{ _gdnToast(ok ? 'Backup FULL ecrit (voir journal 🛡)' : 'Echec ecriture backup', ok); }); }
+        if(dd && dd.now){ dd.now().then(ok=>{ _gdnToast(ok ? (surEcran() ? 'Backup FULL du SERVEUR écrit (voir journal 🛡)' : 'Backup FULL ecrit (voir journal 🛡)') : (dd.refus || 'Echec ecriture backup'), ok); }); }   // [GO GUARDIAN] écran : l'état du serveur, ou rien
         else dl(E.fullBackup(),'aura_guardian_full_'+stamp.replace(/-/g,'')+'.json','application/json');
       }
     };
@@ -191,6 +224,15 @@ ready(function(){
   }
   function _gdnSilentScan(){
     try{
+      if(surEcran()){   // [GO GUARDIAN · 06/12/2026] écran : la pastille dit le SERVEUR (résumé porté par la vue du lien, aucune analyse lancée ici)
+        const rs = SRV().resume();
+        if(rs){
+          fabCompte(rs.crit||0, rs.warn||0);
+          if((rs.crit||0) > _gdnPrevCrit) _gdnToast('🛡️ Guardian du serveur : '+rs.crit+' problème'+(rs.crit>1?'s':'')+' — touche le bouclier');
+          _gdnPrevCrit = rs.crit||0;
+          return;
+        }
+      }
       window.GuardianCore.runAll().then(rep=>{
         last=rep; updateFab(rep);
         const crit = rep ? rep.results.filter(r=>r.level==='crit').length : 0;
@@ -213,7 +255,7 @@ ready(function(){
      est écoulé. PLUS DE DRIVE OAUTH : la sauvegarde hors-navigateur passe désormais
      par le téléchargement de fichier + synchro Android (pas de connexion Google ici). */
   if(window.GuardianCore.autoBackup){
-    const tick = () => { try { if (window._auraCerveau && window._auraCerveau.ecran()) return;   // [SERVEUR · 05/12/2026] tablette écran : pas de backup d'un état qui ne vit plus
+    const tick = () => { try {   // [GO GUARDIAN · 06/12/2026] écran : le backup est l'état du SERVEUR (lien direct) ou rien (guardian-core abRun) — avant : aucun backup sur un écran
       window.GuardianCore.autoBackup.tick().then(r=>{
       if(r&&r.ok){ console.log('[Guardian] backup auto · cycle #'+r.cycle); }
     }).catch(()=>{}); } catch(e){} };

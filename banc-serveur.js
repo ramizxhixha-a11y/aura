@@ -225,7 +225,11 @@ T('gardes en place : HTML (19 juste après 00s), 01 startSim, 08 simTick, guardi
   assert.ok(i >= 0 && s01.indexOf('_cv.peutAgir()', i) > i && s01.indexOf('_cv.peutAgir()', i) < s01.indexOf('_gS = window._auraGetGlobalS', i), '01 : la garde est la 1re chose de startSim');
   const s08 = codeStrict(rd('js/08-learning-history-render.js')), j = s08.indexOf('function simTick() {');
   assert.ok(/^function simTick\(\) \{\s*try \{ if \(window\._auraCerveau && !window\._auraCerveau\.peutAgir\(\)\) return; \} catch \(e\) \{\}/.test(s08.slice(j)), '08 : simTick muet d\'abord');
-  assert.ok(/if \(window\._auraCerveau && window\._auraCerveau\.ecran\(\)\) return;/.test(rd('guardian-embed.js')), 'guardian-embed : pas de backup auto en écran');
+  // [GO GUARDIAN · 06/12/2026] avant : « pas de backup auto en écran » (guardian-embed) ; désormais le backup d'un écran est l'état du SERVEUR (lien direct) ou rien,
+  // jamais la copie de l'écran — garde dans guardian-core (abRun et grabFull) ; le comportement est tenu par banc-guardian-serveur.js
+  const gc = rd('guardian-core.js');
+  assert.ok(/let snap = null, _abSrc = 'live';\n\s*if\(Srv\.ecran\(\)\)\{\n\s*const env = await Srv\.etat\(\);\n\s*if\(!env\) return \{ ok:false, reason: SRV_SANS_LIEN \};/.test(gc), 'guardian-core : backup auto d\'un écran = état du serveur ou rien');
+  assert.ok(/async function grabFull\(\)\{\n[^\n]*\n\s*if\(Srv\.ecran\(\)\)\{/.test(gc), 'guardian-core : backup FULL d\'un écran = état du serveur ou rien');
   assert.ok(/environment: force \? 'sonde' : \(window\.__AURA_ROLE === 'serveur' \? 'serveur' : 'tablette'\)/.test(rd('js/00s-sentry.js')), '00s : environnement serveur');
   const s17b = codeStrict(rd('js/17b-pont-direct.js'));
   assert.ok(/if \(busy \|\| !actif \|\| !pat\) return;\n\s*var t = now\(\); if \(cerveauBloque\(\)\) \{ peindre\(\); return; \}/.test(s17b), '17b : cycle gardé, avant tout appel');

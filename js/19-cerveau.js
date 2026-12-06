@@ -1,3 +1,5 @@
+// [GO GUARDIAN · 06/12/2026] VERSION 20261206k · retraits de la demande et de la réponse ATTENDUS (et repris sur conflit) avant le rechargement — 15 demandes restaient
+//   dans aura-pont et bloquaient le connecteur ; au lancement, le lien direct est attendu 8 s avant le repli GitHub (un backup de 1 Mo de moins dans aura-pont à chaque ouverture).
 // [GO ÉCRAN TÉLÉPHONE · 06/12/2026] VERSION 20261206g · capture du téléphone de Rams (17:33) : bandeau trop haut et texte faux (« tout autre geste
 // d'argent est refusé » — faux depuis 20261206e/f : réglages, transferts, injections partent aussi) → texte court et juste, bandeau compact ;
 // carte « Capital engagé » à $0 sur l'écran (07 renderHomePrices n'est appelée que par 08 simTick, muet sur un écran) → rendu léger de
@@ -16,7 +18,7 @@
 //   • le CERVEAU désigné : serveur/cerveau.json du dépôt du code, lu à la même origine que la page (GitHub Pages pour la tablette) au
 //     lancement, toutes les 5 min et au retour au premier plan ; le dernier avis LU est gardé (localStorage « aura_cerveau ») ;
 //   • une tablette dont le cerveau désigné est le serveur = ÉCRAN : le moteur ne bat pas (01 startSim refusé, 08 simTick muet), le pont
-//     n'écrit ni ne sert rien (17b), le backup auto Guardian ne part pas (guardian-embed) ; un bandeau montre l'état du serveur (etat.json
+//     n'écrit ni ne sert rien (17b), le backup Guardian est celui du SERVEUR par le lien direct, sinon aucun (guardian-core, go guardian 06/12) ; un bandeau montre l'état du serveur (etat.json
 //     d'aura-pont, lu PAR le pont de la tablette : 17b _pont.ecran) ; « Afficher l'état du serveur » = un backup demandé au serveur par le pont
 //     (commande « backup » de la liste fermée), écrit à la place de l'état de la tablette par le chemin des restaurations (09b2
 //     _writeChosenState, après une confirmation qui dit ce qui change), puis rechargement ;
@@ -137,7 +139,28 @@
     var flux = new Response(buf).body.pipeThrough(new DecompressionStream('gzip'));
     return await new Response(flux).text();
   }
-  async function retirer(chemin, sha) { try { if (!sha) { var g = await gh('GET', chemin); sha = g.st === 200 && g.j ? g.j.sha : null; } if (sha) await gh('DELETE', chemin, { message: 'ménage de la tablette', sha: sha }); } catch (e) {} }
+  // [GO GUARDIAN · 06/12/2026] retrait ATTENDU et repris : avant, les deux retraits partaient sans être attendus, la page se rechargeait 300 ms après et
+  // un DELETE sur deux se perdait (conflit de commit ou requête coupée) — 15 demandes « backup » restées dans aura-pont (*app* 06/12 21:08 UTC),
+  // le connecteur refusait alors tout (« 15 demandes attendent déjà »). Ici : un retrait après l'autre, sha relu et 3 essais si GitHub dit conflit.
+  async function retirer(chemin, sha) {
+    for (var k = 0; k < 3; k++) {
+      try {
+        if (!sha) { var g = await gh('GET', chemin); if (g.st === 404) return true; sha = g.st === 200 && g.j ? g.j.sha : null; }
+        if (!sha) return false;
+        var d = await gh('DELETE', chemin, { message: 'ménage de la tablette', sha: sha });
+        if (d.st === 200 || d.st === 404) return true;
+        await attendre(600 * (k + 1));   // 409 : un autre commit est passé sur la branche au même instant — même fichier, même sha : on reprend
+      } catch (e) { await attendre(600 * (k + 1)); }
+    }
+    return false;
+  }
+  var LIEN_ATTENTE_MS = 8000, LIEN_EN_ROUTE = ['éteint', 'lecture de l\'adresse', 'connexion', 'poignée de main'];
+  async function attendreLien(Ln) {   // [GO GUARDIAN · 06/12/2026] au lancement, le lien naît 1,5 à 3 s après l'état (*test*, sonde du lien) : on l'attend 8 s au plus avant GitHub
+    if (!Ln || typeof Ln.vivant !== 'function' || Ln.vivant()) return;
+    try { if (typeof Ln.brancher === 'function') Ln.brancher(); } catch (e) {}
+    var fin = now() + LIEN_ATTENTE_MS;
+    while (now() < fin && !Ln.vivant()) { var e0 = window._auraLienSt && window._auraLienSt.etat; if (LIEN_EN_ROUTE.indexOf(e0) < 0) return; await attendre(250); }
+  }
   async function afficherServeur(auto) {   // auto === true : synchro automatique (accord donné une fois) — ni confirmation, ni toast d'échec
     if (!ecran() || st.miroir === 'en cours') return;
     auto = auto === true;
@@ -147,6 +170,7 @@
     try {
       // [GO SYNCHRONISATION · 06/12/2026] le lien direct d'abord (19c : l'état complet du serveur en quelques secondes, sans GitHub) ; null → GitHub, comme avant
       var Ln = window._auraLien, envL = null;
+      await attendreLien(Ln);
       if (Ln && typeof Ln.vivant === 'function' && Ln.vivant()) { try { envL = await Ln.etatComplet(); } catch (e) { envL = null; } }
       if (envL) {
         var snapL = envL._type === 'aura_guardian_full' ? envL.aura : null;
@@ -170,8 +194,8 @@
         if (g.st !== 200 || !g.j || typeof g.j.content !== 'string') return fail('réponse illisible (' + g.st + ')');
         shaRep = g.j.sha || null; rep = JSON.parse(deB64(g.j.content));
       }
-      if (!rep) return fail('le serveur n\'a pas répondu en 4 min (éteint ou hors ligne ?)');
-      if (!rep.ok || !rep.r || !RE_FICHIER.test(String(rep.r.fichier || ''))) return fail('le serveur a refusé : ' + txt(rep.err || 'réponse sans fichier', 140));
+      if (!rep) { await retirer('/contents/demandes/' + id + '.json', shaDem); return fail('le serveur n\'a pas répondu en 4 min (éteint ou hors ligne ?)'); }
+      if (!rep.ok || !rep.r || !RE_FICHIER.test(String(rep.r.fichier || ''))) { await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep); return fail('le serveur a refusé : ' + txt(rep.err || 'réponse sans fichier', 140)); }
       var f = await gh('GET', '/contents/' + rep.r.fichier);   // au-delà de 1 Mo, l'API « contents » ne donne que le sha : le contenu vient du blob
       if (f.st !== 200 || !f.j || !/^[0-9a-f]{40}$/.test(String(f.j.sha))) return fail('backup introuvable (' + f.st + ')');
       var bl = await gh('GET', '/git/blobs/' + f.j.sha);
@@ -183,9 +207,9 @@
       if (refus) return fail('état du serveur refusé : ' + refus);
       var dit = typeof window._chosenStateText === 'function' ? window._chosenStateText(snap) : '';
       st.miroir = null; peindre();
-      if (!auto && !window.confirm('Afficher sur cette tablette l\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\nIl remplace l\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + dit)) { retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep); return; }
+      if (!auto && !window.confirm('Afficher sur cette tablette l\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\nIl remplace l\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\n\n' + dit)) { await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep); return; }
       var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };
-      retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep);
+      await retirer('/contents/demandes/' + id + '.json', shaDem); await retirer('/contents/reponses/' + id + '.json', shaRep);   // [GO GUARDIAN] AVANT le rechargement
       if (!ecrit.idb) return fail('écriture refusée par le stockage : l\'état de la tablette est resté entier');   // 09b2 a déjà levé sa garde de sauvegarde
       setTimeout(function () { try { location.reload(); } catch (e) {} }, 300);
     } catch (e) { fail('réseau : ' + txt(e && e.message, 120)); }

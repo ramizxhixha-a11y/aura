@@ -151,6 +151,7 @@
     <div><span class="pulse" id="hs-pulse"></span></div>
   </div>
 </header>
+<div id="srcBar" class="hidden" style="border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:11px;line-height:1.45"></div>
 
 <div id="installBar" class="hidden" style="background:linear-gradient(135deg,rgba(56,212,245,.12),rgba(0,232,122,.12));border:1px solid var(--up);border-radius:10px;padding:12px;margin-bottom:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
   <span style="flex:1 1 auto;font-size:12px;color:var(--t1)">📲 Installer Guardian sur l'écran d'accueil</span>
@@ -171,8 +172,10 @@
   AURA Guardian &middot; lecture seule par d&eacute;faut &middot; les actions destructrices demandent confirmation
 </div>
 
-<script src="guardian-config.js"></script>
-<script src="guardian-core.js"></script>
+<script>
+// [GO GUARDIAN · 06/12/2026] ouvert par le bouclier d'AURA avec ?v=<version chargée> : ses deux scripts sont pris à CETTE version (jamais une copie en cache d'avant)
+(function(){ var m=/[?&]v=([0-9]{8}[a-z])\b/.exec(location.search), v=m?m[1]:''; document.write('<script src="guardian-config.js'+(v?'?v='+v:'')+'"><\/script><script src="guardian-core.js'+(v?'?v='+v:'')+'"><\/script>'); })();
+</script>
 <script>
 'use strict';
 /* ============================================================
@@ -376,7 +379,31 @@ async function collectState(){
   if(ic>=lc&&CTX.idbSnap){CTX.S=CTX.idbSnap;CTX.source='IndexedDB';}
   else if(CTX.lsSnap){CTX.S=CTX.lsSnap;CTX.source='localStorage';}
   else{CTX.S=null;CTX.source='aucune';}
+  // [GO GUARDIAN · 06/12/2026] ÉCRAN (AURA tourne sur le serveur) : l'état montré est celui du SERVEUR (lien direct) ; le stockage local (Storage, IDB,
+  // Nettoyage) reste celui de CET écran et le dit. Lien coupé : la copie de l'écran, dite comme telle.
+  CTX.ecran=false;CTX.srv=false;CTX.srvAt=null;
+  const SV=SRVG();
+  if(SV&&SV.ecran()){
+    CTX.ecran=true;
+    let env=null; try{ env=await SV.etat(); }catch(e){ env=null; }
+    if(env&&env.aura){ CTX.S=env.aura; CTX.source='SERVEUR (lien direct)'; CTX.srv=true; CTX.srvAt=Date.now(); }
+    else CTX.source=(CTX.source||'aucune')+' · copie de CET ÉCRAN (lien direct coupé)';
+  }
+  bandeauSource();
   CTX.loaded=true;return CTX;
+}
+function SRVG(){   // ce que Guardian sait du serveur : celui de la page d'AURA qui contient cette page (chargé à sa version), sinon le nôtre
+  try{ const p=window.parent; if(p&&p!==window&&p.GuardianCore&&p.GuardianCore.serveur) return p.GuardianCore.serveur; }catch(e){}
+  try{ return (window.GuardianCore&&window.GuardianCore.serveur)||null; }catch(e){ return null; }
+}
+function bandeauSource(){
+  const b=document.getElementById('srcBar'); if(!b) return;
+  if(!CTX.ecran){ b.classList.add('hidden'); return; }
+  b.classList.remove('hidden');
+  if(CTX.srv){ b.style.cssText+=';background:rgba(56,212,245,.08);border:1px solid rgba(56,212,245,.45);color:#9fe6f7';
+    b.textContent='🖥 Cet appareil est un ÉCRAN : AURA tourne sur le serveur. État, Tableau de bord, Bugs, Gel, Analyse = le SERVEUR (lien direct, reçu à '+new Date(CTX.srvAt).toLocaleTimeString('fr-FR')+'). Storage, Inspecteur IDB, Tests, Nettoyage, Restauration = CET écran.'; }
+  else { b.style.cssText+=';background:rgba(255,184,48,.08);border:1px solid rgba(255,184,48,.5);color:#ffd27a';
+    b.textContent='📱 Cet appareil est un ÉCRAN et le lien direct avec le serveur est coupé : ce que tu vois est la COPIE de cet écran (moteur arrêté ici). Rouvre AURA ou attends le lien (⚡ en direct).'; }
 }
 
 // Charge le code source des fichiers dont les sondes de bugs ont besoin pour
@@ -1158,7 +1185,12 @@ VIEW_INIT.analyse=function(){
   const b=document.getElementById('anaRun');
   if(b) b.onclick=async()=>{
     b.innerHTML='<span class="spinner"></span> analyse…';b.disabled=true;
-    try{ _coreLast=await GC().runAll(); renderAnalyse(_coreLast); updateCoreBadges(_coreLast); }
+    try{
+      const SV=SRVG(), r=(SV&&SV.ecran()&&SV.vivant())?await SV.rapport():null;   // [GO GUARDIAN · 06/12/2026] écran : l'analyse faite SUR LE SERVEUR
+      _coreLast = r ? { mode:'serveur', results:r.results, ts:Number(r.t)||Date.now(), srv:true, doc:r.doc||null } : await GC().runAll();
+      if(!r && SV && SV.ecran()) _coreLast=Object.assign({}, _coreLast, { ecran:true });
+      renderAnalyse(_coreLast); updateCoreBadges(_coreLast);
+    }
     catch(e){ document.getElementById('anaOut').innerHTML='<div class="item crit"><span class="nm">Erreur: '+(e&&e.message)+'</span></div>'; }
     b.innerHTML='▶ Relancer';b.disabled=false;
   };
@@ -1167,7 +1199,9 @@ function renderAnalyse(rep){
   const out=document.getElementById('anaOut'); if(!out) return;
   const crit=rep.results.filter(r=>r.level==='crit').length, warn=rep.results.filter(r=>r.level==='warn').length, ok=rep.results.filter(r=>r.level==='ok').length;
   let h='<div class="summary-bar"><span class="chip crit">'+crit+' critique(s)</span><span class="chip warn">'+warn+' avert.</span><span class="chip ok">'+ok+' OK</span></div>';
-  if(rep.mode!=='embedded') h+='<div class="hint">⚠ Page séparée : UI↔état et erreurs JS live ne sont actives qu\'intégré dans AURA.</div>';
+  if(rep.srv) h+='<div class="hint" style="color:#9fe6f7">🖥 Analyse faite SUR LE SERVEUR (là où AURA tourne)'+(rep.doc?' · version '+escapeHtml(rep.doc):'')+' · '+escapeHtml(fmtDate(rep.ts))+'</div>';
+  else if(rep.ecran) h+='<div class="hint" style="color:#ffd27a">📱 Analyse de la COPIE de cet écran (lien direct coupé) : le moteur ne bat pas ici, c\'est normal.</div>';
+  else if(rep.mode!=='embedded') h+='<div class="hint">⚠ Page séparée : UI↔état et erreurs JS live ne sont actives qu\'intégré dans AURA.</div>';
   const groups={}; rep.results.forEach(r=>{(groups[r.group]=groups[r.group]||[]).push(r);});
   Object.keys(groups).forEach(g=>{
     h+='<div class="sect-label">'+g+'</div>';
@@ -1189,9 +1223,9 @@ function updateCoreBadges(rep){
   const warn=rep.results.filter(r=>r.level==='warn').length;
   setTabBadge('analyse', crit>0?'crit':'warn', crit||warn||0);
 }
-PAGE_ACTIONS.analyse={
-  json:()=>({content:GC().export.resultsJSON(),name:'guardian-analyse.json'}),
-  text:()=>({content:GC().export.resultsText(),name:'guardian-analyse.txt'}),
+PAGE_ACTIONS.analyse={   // [GO GUARDIAN · 06/12/2026] le rapport montré part : celui du SERVEUR sur un écran
+  json:()=>(_coreLast&&_coreLast.srv)?{content:{ source:'serveur (lien direct)', ts:_coreLast.ts, doc:_coreLast.doc, results:_coreLast.results },name:'guardian-analyse-serveur.json'}:({content:GC().export.resultsJSON(),name:'guardian-analyse.json'}),
+  text:()=>(_coreLast&&_coreLast.srv)?{content:_coreLast.results.map(r=>'['+r.level+'] '+r.group+' · '+r.title+(r.detail?'\n   '+r.detail:'')+(r.fix?'\n   → '+r.fix:'')).join('\n'),name:'guardian-analyse-serveur.txt'}:({content:GC().export.resultsText(),name:'guardian-analyse.txt'}),
   backup:()=>({content:GC().export.fullBackup(),name:'guardian-backup.json'})
 };
 

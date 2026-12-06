@@ -3,7 +3,7 @@
 //   node rejeu/pont.js etat                                  l'état court (etat.json) : âge, version chargée, modes, réseau, arrêts, battements du pont
 //   node rejeu/pont.js journal [--heures 24]                 la suite des écritures de etat.json (une toutes les 5 min quand l'app tourne) : les TROUS
 //                                                            disent quand l'app était arrêtée, endormie ou hors ligne
-//   node rejeu/pont.js ping | diag | backup                  une demande de la liste fermée ; backup : le fichier arrive décompressé dans rejeu/backups/pont/
+//   node rejeu/pont.js ping | diag | backup | guardian       une demande de la liste fermée ; backup : le fichier arrive décompressé dans rejeu/backups/pont/ ; guardian : l'analyse Guardian de la page (go guardian 06/12)
 //   node rejeu/pont.js lire <source> [chemin.a.points]       sources : S, RT, rec, tl, lents, throttle, pont   [--prof 0…8] [--n derniers éléments]
 //                                                            (une clé qui contient un point : --chemin '["a","b.c"]')
 //   node rejeu/pont.js menage [--jours 7]                    retire d'aura-pont les réponses et backups de plus de N jours, les demandes de plus de 2 h
@@ -33,7 +33,7 @@ const SORTIE = path.resolve(opt.sortie || path.join(RACINE, 'rejeu', 'out', 'pon
 const BACKUPS = path.resolve(opt.backups || path.join(RACINE, 'rejeu', 'backups', 'pont'));   // ignoré par git (rejeu/backups/)
 const ATTENTE = Math.max(1, Number(opt.attente) || 120), TTL = Math.min(3600, Math.max(1, Number(opt.ttl) || 900)), DECALAGE = Number(opt.decalage) || 0, PAS = Math.max(0.05, Number(opt.pas) || 5);
 const QUI = { GIT_AUTHOR_NAME: 'Rams (via Claude)', GIT_AUTHOR_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com', GIT_COMMITTER_NAME: 'Rams (via Claude)', GIT_COMMITTER_EMAIL: '226786946+ramizxhixha-a11y@users.noreply.github.com' };
-const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];
+const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];
 const REF = 'refs/pont/main', RE_BACKUP = /^backups\/(aura_guardian_full_\d{8}-\d{6}\.json)(\.gz)?$/;
 const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|lien\.json|(demandes|reponses|backups|ordres|ordres-faits)\/[A-Za-z0-9._-]{1,80})$/;   // la liste blanche des chemins d'aura-pont (+ ordres signés : serveur phase 2)
 const MAX = { etat: 300000, reponse: 2000000, backup: 30000000, backupClair: 100000000 };   // octets lus au plus
@@ -243,7 +243,7 @@ function ordres() {
   if (CMD === 'ordres') return ordres();
   if (CMD === 'journal') return journal();
   if (CMD === 'menage') return menage();
-  if (CMD === 'ping' || CMD === 'diag' || CMD === 'backup') return void await demande(CMD);
+  if (CMD === 'ping' || CMD === 'diag' || CMD === 'backup' || CMD === 'guardian') return void await demande(CMD);   // [GO GUARDIAN · 06/12/2026] + guardian : l'analyse Guardian de la page vivante
   if (CMD === 'lire') {
     if (SOURCES.indexOf(pos[1]) < 0) usage('source hors liste (' + SOURCES.join(', ') + ') : ' + pos[1]);
     let chemin = []; if (opt.chemin) { try { chemin = JSON.parse(opt.chemin); } catch (e) { usage('--chemin : JSON illisible'); } } else if (pos[2]) chemin = pos[2].split('.');
