@@ -17,7 +17,9 @@ function T(name, fn) { TESTS.push([name, fn]); }
 // Le monde du pont + 19-cerveau : cerveau.json servi par conf ({ body, status } | 'pend' | null = réseau coupé), 01 réduit à ce que 19 touche.
 function avec19(o) {
   o = o || {};
-  const X = monde(Object.assign({ sansCharger: true, ls: o.ls }, o.monde || {}));
+  // [GO TÉLÉCOMMANDE · 06/12/2026] sans choix donné par le banc, la synchro automatique est refusée (« non ») : les essais d'avant restent ceux d'avant
+  const ls = o.synchro ? (o.ls || {}) : Object.assign({ aura_synchro: 'non' }, o.ls || {});
+  const X = monde(Object.assign({ sansCharger: true, ls }, o.monde || {}));
   X.conf = o.conf; X.confLus = 0; X.binaires = new Map(); X.recharges = 0;
   const gfetch = X.c.fetch;
   X.c.fetch = async (u, i) => {
@@ -176,6 +178,43 @@ T('« Afficher l\'état du serveur » : backup demandé par le pont, confirmé, 
   // une tablette cerveau n'a pas ce bouton
   const Z = avec19({ conf: AVIS('tablette'), ls: { aura_pont_pat: PAT_OK } }); Z.charger(); await Z.avancer(2000);
   const n0 = Z.gh.ecrits.filter(c => /^demandes\//.test(c)).length; await Z.c._auraCerveau.afficherServeur(); assert.strictEqual(Z.gh.ecrits.filter(c => /^demandes\//.test(c)).length, n0);
+});
+
+T('[GO TÉLÉCOMMANDE] synchro automatique : accord UNE fois, puis l\'état du serveur écrit sans confirmation et rechargé ; au plus toutes les 5 min ; « non » = rien ; tablette cerveau = rien', async () => {
+  const snap = { cycle: 2260000, walletStore: { sim: {}, paperReal: { totalTrades: 410 }, real: {} }, agents: [] };
+  const env = JSON.stringify({ _type: 'aura_guardian_full', version: 'aura-embed-1', aura: snap });
+  const fichier = 'backups/aura_guardian_full_20261206-130000.json.gz';
+  const prep = (X) => { X.c._chosenStateRefus = s => (s && typeof s.cycle === 'number') ? null : 'refus'; X.c._chosenStateText = () => '';
+    X.c._writeChosenState = async s => { X.ecrits = (X.ecrits || 0) + 1; X.ecrit = s; return { idb: true, ls: true }; };
+    X.binaires.set(X.gh.poser(fichier, 'x'), zlib.gzipSync(Buffer.from(env))); };
+  const servir = async (X) => { X.servis = X.servis || new Set(); for (let i = 0; i < 30; i++) { const d = X.gh.ecrits.filter(c => /^demandes\//.test(c)).find(c => !X.servis.has(c)); if (d) { X.servis.add(d); const id = d.slice(9, -5); X.gh.poser('reponses/' + id + '.json', JSON.stringify({ id, cmd: 'backup', ok: true, r: { fichier } })); await X.avancer(20000); const p = X.c._auraCerveau.derniereSynchro(); if (p) await p; await X.avancer(1000); return true; } await X.avancer(1000); } return false; };
+  const demandes = (X) => X.gh.ecrits.filter(c => /^demandes\//.test(c)).length;
+  // 1 · aucun choix encore : UNE boîte (l'accord), puis la synchro sans seconde boîte
+  const A = avec19({ synchro: true, conf: AVIS('serveur'), ls: { aura_pont_pat: PAT_OK } }); prep(A); A.charger();
+  await A.avancer(3000);
+  assert.strictEqual(A.confirmes, 1, 'une seule boîte : l\'accord');
+  assert.strictEqual(A.ls.get('aura_synchro'), 'oui');
+  assert.ok(await servir(A), 'une demande de backup est partie');
+  assert.strictEqual(A.ecrits, 1, 'état du serveur écrit'); assert.strictEqual(A.ecrit.cycle, 2260000); assert.strictEqual(A.recharges, 1, 'puis rechargement');
+  assert.strictEqual(A.confirmes, 1, 'aucune autre confirmation');
+  const t0 = Number(A.ls.get('aura_synchro_at')); assert.ok(t0 > 0, 'heure de l\'essai gardée');
+  // 2 · retour sur l'app moins de 5 min après : rien ; après 5 min : une nouvelle synchro
+  const vis = (X) => X.docL.filter(x => x[0] === 'visibilitychange').forEach(x => x[1]());
+  const n1 = demandes(A); await A.avancer(60000); vis(A); await A.avancer(2000); assert.strictEqual(demandes(A), n1, 'moins de 5 min : rien');
+  await A.avancer(300000); vis(A); assert.ok(await servir(A), 'après 5 min : nouvelle synchro'); assert.strictEqual(A.ecrits, 2); assert.strictEqual(A.confirmes, 1);
+  // 3 · « non » : ni demande, ni écriture, ni rechargement
+  const B = avec19({ synchro: true, conf: AVIS('serveur'), ls: { aura_pont_pat: PAT_OK } }); B.reponseConfirm = false; prep(B); B.charger();
+  await B.avancer(5000); assert.strictEqual(B.ls.get('aura_synchro'), 'non'); assert.strictEqual(demandes(B), 0); assert.strictEqual(B.recharges, 0);
+  B.reponseConfirm = true; vis(B); await B.avancer(5000); assert.strictEqual(B.confirmes, 1, 'le choix « non » n\'est pas redemandé'); assert.strictEqual(demandes(B), 0);
+  // bouton : marche → une synchro tout de suite ; arrêt → plus rien
+  B.c._auraCerveau.basculerSynchro(); assert.strictEqual(B.ls.get('aura_synchro'), 'oui'); assert.ok(await servir(B), 'marche : synchro tout de suite');
+  B.c._auraCerveau.basculerSynchro(); assert.strictEqual(B.ls.get('aura_synchro'), 'non');
+  // 4 · tablette cerveau : ni boîte, ni demande
+  const C = avec19({ synchro: true, conf: AVIS('tablette'), ls: { aura_pont_pat: PAT_OK } }); prep(C); C.charger();
+  await C.avancer(5000); assert.strictEqual(C.confirmes || 0, 0); assert.strictEqual(demandes(C), 0); assert.ok(!C.ls.get('aura_synchro'), 'aucun choix demandé');
+  // 5 · serveur sans réponse : pas d'acharnement (l'heure est posée AVANT l'essai), pas de toast
+  const D = avec19({ synchro: true, conf: AVIS('serveur'), ls: { aura_pont_pat: PAT_OK, aura_synchro: 'oui' } }); prep(D); D.charger();
+  await D.avancer(3000); const nd = demandes(D); assert.strictEqual(nd, 1); vis(D); vis(D); await D.avancer(3000); assert.strictEqual(demandes(D), 1, 'un seul essai en cours / dans les 5 min');
 });
 
 // ── les gardes dans le code (lecture du source) ──

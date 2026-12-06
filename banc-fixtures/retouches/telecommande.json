@@ -1,0 +1,56 @@
+{
+"js/19-cerveau.js": [
+[
+"// [GO TÉLÉCOMMANDE · 06/12/2026] VERSION 20261206d · l'écran se SYNCHRONISE seul avec le serveur (accord donné une fois) : à l'ouverture et au retour sur l'app\n// [SERVEUR · 05/12/2026] VERSION 20261205a · js/19-cerveau.js — UN SEUL CERVEAU (go serveur)",
+"// [SERVEUR · 05/12/2026] VERSION 20261205a · js/19-cerveau.js — UN SEUL CERVEAU (go serveur)"
+],
+[
+"// porte la ligne des ORDRES SIGNÉS (19b-ordres : AUTO / MANU, ▶ / ⏸, ✕, fiche MAN partent au serveur) ; lireServeur est ouvert à 19b (relu après un ordre).\n// [GO TÉLÉCOMMANDE · 06/12/2026] Rams : « je dois pouvoir gérer de ma tablette et téléphone tout ce que je veux ». SYNCHRO AUTOMATIQUE de l'écran : la copie de\n// l'écran n'est qu'une copie (le serveur est le cerveau) ; Rams donne son accord UNE fois (CLAUDE.md 9 : la boîte dit ce qui change, gardé dans\n// localStorage « aura_synchro » = oui / non), puis l'état du serveur remplace celui de l'écran SANS autre confirmation — au lancement (état prêt) et au\n// retour au premier plan, au plus toutes les 5 min (« aura_synchro_at », posé AVANT l'essai : pas de boucle de rechargement, pas d'acharnement si le\n// serveur ne répond pas) ; même chemin que le bouton (backup par le pont, enveloppe vérifiée, 09b2 _writeChosenState, rechargement). Un échec\n// automatique ne fait pas de toast (bandeau seulement). Bouton « Synchro auto » : marche / arrêt. Jamais sur le serveur ni sur une tablette cerveau.\n(function () {",
+"// porte la ligne des ORDRES SIGNÉS (19b-ordres : AUTO / MANU, ▶ / ⏸, ✕, fiche MAN partent au serveur) ; lireServeur est ouvert à 19b (relu après un ordre).\n(function () {"
+],
+[
+"  var RE_FICHIER = /^backups\\/aura_guardian_full_\\d{8}-\\d{6}\\.json(\\.gz)?$/;\n  var LS_SYNC = 'aura_synchro', LS_SYNC_AT = 'aura_synchro_at', SYNC_MS = 300000;   // [GO TÉLÉCOMMANDE · 06/12/2026]\n  var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';",
+"  var RE_FICHIER = /^backups\\/aura_guardian_full_\\d{8}-\\d{6}\\.json(\\.gz)?$/;\n  var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'tablette';"
+],
+[
+"  async function retirer(chemin, sha) { try { if (!sha) { var g = await gh('GET', chemin); sha = g.st === 200 && g.j ? g.j.sha : null; } if (sha) await gh('DELETE', chemin, { message: 'ménage de la tablette', sha: sha }); } catch (e) {} }\n  async function afficherServeur(auto) {   // auto === true : synchro automatique (accord donné une fois) — ni confirmation, ni toast d'échec\n    if (!ecran() || st.miroir === 'en cours') return;",
+"  async function retirer(chemin, sha) { try { if (!sha) { var g = await gh('GET', chemin); sha = g.st === 200 && g.j ? g.j.sha : null; } if (sha) await gh('DELETE', chemin, { message: 'ménage de la tablette', sha: sha }); } catch (e) {} }\n  async function afficherServeur() {\n    if (!ecran() || st.miroir === 'en cours') return;"
+],
+[
+"    if (!ecran() || st.miroir === 'en cours') return;\n    auto = auto === true;\n    var fail = function (m) { st.miroir = '⛔ ' + m; peindre(); if (!auto) toast('⛔ ' + m, 6000, 'warn'); };\n    st.miroir = 'en cours'; peindre();",
+"    if (!ecran() || st.miroir === 'en cours') return;\n    var fail = function (m) { st.miroir = '⛔ ' + m; peindre(); toast('⛔ ' + m, 6000, 'warn'); };\n    st.miroir = 'en cours'; peindre();"
+],
+[
+"      st.miroir = null; peindre();\n      if (!auto && !window.confirm('Afficher sur cette tablette l\\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\\nIl remplace l\\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\\n\\n' + dit)) { retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep); return; }\n      var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };",
+"      st.miroir = null; peindre();\n      if (!window.confirm('Afficher sur cette tablette l\\'état du SERVEUR (backup ' + rep.r.fichier.slice(8) + ') ?\\nIl remplace l\\'état de la tablette, qui reste dans ses backups Guardian. Rien ne change sur le serveur.\\n\\n' + dit)) { retirer('/contents/demandes/' + id + '.json', shaDem); retirer('/contents/reponses/' + id + '.json', shaRep); return; }\n      var ecrit = typeof window._writeChosenState === 'function' ? await window._writeChosenState(snap) : { idb: false };"
+],
+[
+"  }\n\n  // ── [GO TÉLÉCOMMANDE · 06/12/2026] synchro automatique : accord une fois, puis au lancement et au retour sur l'app (≥ 5 min d'écart) ──\n  var pSync = null;   // la dernière synchro lancée (promesse) : lue par les bancs\n  function synchroOui() { return lsGet(LS_SYNC) === 'oui'; }\n  function synchro() {\n    try {\n      if (!ecran() || window._stateReady !== true || st.miroir === 'en cours') return false;\n      var choix = lsGet(LS_SYNC);\n      if (choix !== 'oui' && choix !== 'non') {\n        choix = window.confirm('Synchroniser AUTOMATIQUEMENT cet écran avec le serveur ?\\nÀ l\\'ouverture de l\\'app et quand tu y reviens (au plus toutes les 5 min), l\\'état de cet écran (portefeuilles, positions, journal, agents) est remplacé par celui du SERVEUR, puis l\\'app se recharge. Rien ne change sur le serveur. Arrêt : bouton « Synchro auto » du bandeau.') ? 'oui' : 'non';\n        lsSet(LS_SYNC, choix); peindre();\n      }\n      if (choix !== 'oui') return false;\n      var der = Number(lsGet(LS_SYNC_AT)) || 0;\n      if (der > 0 && now() - der < SYNC_MS) return false;\n      lsSet(LS_SYNC_AT, String(now()));\n      pSync = afficherServeur(true);\n      return true;\n    } catch (e) { return false; }\n  }\n  function basculerSynchro() { lsSet(LS_SYNC, synchroOui() ? 'non' : 'oui'); if (synchroOui()) { lsSet(LS_SYNC_AT, '0'); synchro(); } peindre(); }\n",
+"  }\n"
+],
+[
+"        + '<div id=\"auraCerveauOrdres\" style=\"margin-top:4px;font-size:11px;\"></div>'\n        + '<div style=\"display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap;\"><button id=\"auraCerveauMiroir\" style=\"flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;\">↻ Afficher l’état du serveur</button><button id=\"auraCerveauSynchro\" style=\"flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:transparent;color:#38d4f5;font-weight:700;font-size:11.5px;\"></button><span id=\"auraCerveauMiroirEtat\" style=\"font-size:10.5px;color:var(--t3,#8899aa);\"></span></div>';\n      var sb = el('statusBar');",
+"        + '<div id=\"auraCerveauOrdres\" style=\"margin-top:4px;font-size:11px;\"></div>'\n        + '<div style=\"display:flex;gap:8px;margin-top:6px;align-items:center;\"><button id=\"auraCerveauMiroir\" style=\"flex:0 0 auto;padding:6px 11px;border-radius:9px;border:1.5px solid rgba(56,212,245,.5);background:rgba(56,212,245,.10);color:#38d4f5;font-weight:800;font-size:11.5px;\">↻ Afficher l’état du serveur</button><span id=\"auraCerveauMiroirEtat\" style=\"font-size:10.5px;color:var(--t3,#8899aa);\"></span></div>';\n      var sb = el('statusBar');"
+],
+[
+"      var bt = el('auraCerveauMiroir'); if (bt) bt.onclick = function () { afficherServeur(); };\n      var bs = el('auraCerveauSynchro'); if (bs) bs.onclick = function () { basculerSynchro(); };   // [GO TÉLÉCOMMANDE · 06/12/2026]\n      peindre();",
+"      var bt = el('auraCerveauMiroir'); if (bt) bt.onclick = function () { afficherServeur(); };\n      peindre();"
+],
+[
+"      var m = el('auraCerveauMiroirEtat'); if (m) m.textContent = st.miroir === 'en cours' ? 'le serveur prépare un backup (jusqu’à 2 min)…' : (st.miroir || '');\n      var bs = el('auraCerveauSynchro'); if (bs) { var der = Number(lsGet(LS_SYNC_AT)) || 0; bs.textContent = synchroOui() ? '⟳ Synchro auto : OUI' + (der > 0 ? ' · il y a ' + Math.max(0, Math.round((now() - der) / 60000)) + ' min' : '') : '⟳ Synchro auto : NON'; }\n    } catch (err) {}",
+"      var m = el('auraCerveauMiroirEtat'); if (m) m.textContent = st.miroir === 'en cours' ? 'le serveur prépare un backup (jusqu’à 2 min)…' : (st.miroir || '');\n    } catch (err) {}"
+],
+[
+"  // ── démarrage ──\n  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur, synchro: synchro, basculerSynchro: basculerSynchro, derniereSynchro: function () { return pSync; } });\n  if (role === 'tablette') {",
+"  // ── démarrage ──\n  window._auraCerveau = Object.freeze({ V: V, role: function () { return role; }, ecran: ecran, peutAgir: peutAgir, relire: lireAvis, afficherServeur: afficherServeur, lireServeur: lireServeur });\n  if (role === 'tablette') {"
+],
+[
+"    setInterval(function () { if (ecran()) { if (document.visibilityState === 'visible') lireServeur(); peindre(); } }, BANDEAU_MS);\n    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { lireAvis(); if (ecran()) { lireServeur(); synchro(); } } }); } catch (e) {}\n    if (st.ecran) lireServeur();",
+"    setInterval(function () { if (ecran()) { if (document.visibilityState === 'visible') lireServeur(); peindre(); } }, BANDEAU_MS);\n    try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { lireAvis(); if (ecran()) lireServeur(); } }); } catch (e) {}\n    if (st.ecran) lireServeur();"
+],
+[
+"    if (st.ecran) lireServeur();\n    // [GO TÉLÉCOMMANDE · 06/12/2026] au lancement : dès que l'état est prêt (09b2) et l'avis « écran » connu — une seule fois par chargement\n    var _sb = setInterval(function () { if (window._stateReady === true && st.avis !== null) { clearInterval(_sb); synchro(); } }, 1000);\n  } else { st.avis = 'serveur'; st.source = 'rôle de la page'; st.luAt = now(); }",
+"    if (st.ecran) lireServeur();\n  } else { st.avis = 'serveur'; st.source = 'rôle de la page'; st.luAt = now(); }"
+]
+]
+}
