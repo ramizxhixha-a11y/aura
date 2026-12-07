@@ -7,7 +7,7 @@
 //     AUTO / MAN et mode, TEXTE de l'en-tête et de la page affichée (ce que Rams lit, chiffres compris), dernières erreurs JS de l'écran ;
 //   • sur DEMANDE (« veux » du serveur : connecteur aura_voir_ecran, rejeu/pont.js voir) : la même fiche, plus les MESURES d'affichage de la vue
 //     (ce qui dépasse de l'écran, textes coupés, textes < 10 px — les règles de rejeu/sonde_ecrans.js) et le Guardian de l'écran ; avec capture :
-//     la vue REDESSINÉE en image (html2canvas 1.4.1, MIT, js/vendor, chargé à la première capture seulement, intégrité SHA-384 vérifiée), JPEG,
+//     la vue REDESSINÉE en image (html2canvas 1.4.1, MIT, vendor/ (hors de js/ : les bancs lisent js/), chargé à la première capture seulement, intégrité SHA-384 vérifiée), JPEG,
 //     envoyée en morceaux par le lien (trame ≤ 16 Ko, serveur/lien.js ENTREE_MAX). Les champs de saisie de mot de passe / PAT ne sont jamais dessinés.
 // Le serveur range fiches et captures dans aura-pont (ecrans/, dépôt PRIVÉ) ; Claude les lit par le connecteur. Rien ici ne touche à l'état,
 // à l'argent ni aux ordres : lecture du DOM et de la copie, envoi par 19c (types « fiche » et « capt » seulement).
@@ -15,7 +15,7 @@
   'use strict';
   var V = '20261207c';
   var FICHE_MS = 60000, TEXTE_MAX = 5000, ENTETE_MAX = 500, ERR_MAX = 12, MORCEAU = 11000, CAPT_MAX = 1400000, QUALITE = 0.6;
-  var H2C = { src: 'js/vendor/html2canvas.min.js', integrite: 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H' };
+  var H2C = { src: 'vendor/html2canvas.min.js', integrite: 'sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H' };
   var DOC = (function () { try { var cs = document.currentScript, m = cs && /[?&]v=([0-9]{8}[a-z])\b/.exec(cs.src || ''); return m ? m[1] : null; } catch (e) { return null; } })();
   var PAGES = ['Home', 'Agents', 'Marché', 'DAO', 'Chain', 'Fiscal'];
   var st = { v: V, fiches: 0, veux: 0, captures: 0, captureErr: null, derniere: 0, err: null };

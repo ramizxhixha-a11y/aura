@@ -110,13 +110,13 @@ T('capture : la vue redessinée (html2canvas) part en morceaux de 11 000 caract�
   assert.ok(P.envoyes.filter(x => x.t === 'capt').every(x => x.err && !x.d), 'PNG : erreur, pas d\'image');
 });
 
-T('html2canvas n\'est chargé qu\'à la première capture, depuis js/vendor avec son intégrité SHA-384 (celle du fichier livré), même version que la page', async () => {
+T('html2canvas n\'est chargé qu\'à la première capture, depuis vendor/ avec son intégrité SHA-384 (celle du fichier livré), même version que la page', async () => {
   const E = ecran(); assert.strictEqual(E.scripts.length, 0, 'rien chargé au démarrage');
   E.EV.veux({ t: 'veux', id: ID, capture: true }); assert.ok(await attendre(() => E.scripts.length === 1));
-  const s = E.scripts[0]; assert.strictEqual(s.src, 'js/vendor/html2canvas.min.js?v=20261207c'); assert.strictEqual(s.crossOrigin, 'anonymous');
-  const h = 'sha384-' + require('crypto').createHash('sha384').update(fs.readFileSync(path.join(ROOT, 'js/vendor/html2canvas.min.js'))).digest('base64');
+  const s = E.scripts[0]; assert.strictEqual(s.src, 'vendor/html2canvas.min.js?v=20261207c'); assert.strictEqual(s.crossOrigin, 'anonymous');
+  const h = 'sha384-' + require('crypto').createHash('sha384').update(fs.readFileSync(path.join(ROOT, 'vendor/html2canvas.min.js'))).digest('base64');
   assert.strictEqual(s.integrity, h, 'intégrité = empreinte du fichier livré');
-  assert.ok(/html2canvas 1\.4\.1/.test(rd('js/vendor/html2canvas.min.js').slice(0, 300)), 'version 1.4.1');
+  assert.ok(/html2canvas 1\.4\.1/.test(rd('vendor/html2canvas.min.js').slice(0, 300)), 'version 1.4.1');
   s.onerror(); assert.ok(await attendre(() => E.envoyes.some(x => x.t === 'capt' && x.err)), 'chargement refusé → erreur dite au serveur');
 });
 

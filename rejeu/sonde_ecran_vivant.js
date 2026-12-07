@@ -1,5 +1,5 @@
 // rejeu/sonde_ecran_vivant.js — [GO ÉCRAN VIVANT · 07/12/2026] la VRAIE page, en ÉCRAN du serveur (backup du jour), à la taille du téléphone ou de la tablette :
-// 19d construit sa fiche (texte affiché, mesures, Guardian de l'écran) et sa CAPTURE (html2canvas, vrai js/vendor, intégrité SHA-384) ; le lien direct est
+// 19d construit sa fiche (texte affiché, mesures, Guardian de l'écran) et sa CAPTURE (html2canvas, vrai vendor/, intégrité SHA-384) ; le lien direct est
 // remplacé par un témoin qui recueille ce que 19d envoie par 19c envoyerEcran (types fiche / capt). La capture est remontée des morceaux et écrite en JPEG.
 // Usage : node rejeu/sonde_ecran_vivant.js --root . --backup <b> [--out <dossier>] [--taille 412x915] [--page 0]   (un seul navigateur — CLAUDE.md 8)
 'use strict';
