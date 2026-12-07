@@ -178,7 +178,7 @@ T('lanceur · demande voir-<id>.json : relevée → lien.demander(id, capture, c
 T('lanceur · fiches et captures : fiche demandée écrite tout de suite ; fiche périodique au plus une par 5 min et par écran (témoin : un AUTRE écran passe) ; capture JPEG ou erreur écrite ; clé hors forme ignorée ; un 409 (sha périmé) est relu et réécrit', async () => {
   const P = fauxPont(), Lz = lanceur(P), f = id => JSON.stringify({ v: 1, t: Lz.H.t, voirId: id, affiche: 'Marché ' + Lz.H.t });
   await Lz.E.fiche(CLE, 'tablette', f(null), false);
-  const d = P.lire('ecrans/' + CLE + '.json'); assert.deepStrictEqual([d.cle, d.nom, d.recu, d.v, d.fiche.affiche], [CLE, 'tablette', Lz.H.t, '20261207c', 'Marché ' + Lz.H.t]);
+  const d = P.lire('ecrans/' + CLE + '.json'); assert.deepStrictEqual([d.cle, d.nom, d.recu, d.v, d.fiche.affiche], [CLE, 'tablette', Lz.H.t, require('./serveur/aura-serveur.js').V, 'Marché ' + Lz.H.t]);
   Lz.H.t += 60000; await Lz.E.fiche(CLE, 'tablette', f(null), false); assert.strictEqual(P.lire('ecrans/' + CLE + '.json').recu, Lz.H.t - 60000, 'fiche périodique 1 min après : pas écrite');
   await Lz.E.fiche(CLE2, 'téléphone', f(null), false); assert.ok(P.lire('ecrans/' + CLE2 + '.json'), 'témoin : un autre écran est écrit');
   await Lz.E.fiche(CLE, 'tablette', f(ID), true); assert.strictEqual(P.lire('ecrans/' + CLE + '.json').fiche.voirId, ID, 'demandée : écrite tout de suite');

@@ -208,6 +208,11 @@
         var tp = lu(tl, 'pos'), tt = lu(tl, 'tot'), ttOk = !!tt && typeof tt === 'object';
         return { ouvertes: (tp && typeof tp === 'object') ? Object.keys(tp).length : 0, net: ttOk ? num(lu(tt, 'net'), 4) : null, trades: ttOk ? ent(lu(tt, 'n')) : 0 };
       });
+      sur(o, 'reel', function () {   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo du lanceur (19e, serveur/reel.js) : lié, armé, positions, dernière erreur — aucun secret
+        var r = lu(S0, 'reelBitvavo'); if (!r || typeof r !== 'object') return undefined;
+        var rp = lu(r, 'pos'), re = lu(r, 'err');
+        return { lie: lu(r, 'lie') === true, arme: lu(r, 'arme') === true, pos: (rp && typeof rp === 'object') ? Object.keys(rp).slice(0, 12) : [], err: (re && typeof re === 'object') ? String(lu(re, 'm') || '').slice(0, 160) : null, t: ent(lu(r, 't')), v: String(lu(r, 'v') || '').slice(0, 12), ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(String(lu(r, 'ip'))) ? String(lu(r, 'ip')) : null };
+      });
       sur(o, 'perf', function () {   // le DERNIER de chaque journal (ces journaux sont plafonnés par l'app : leur longueur ne dit rien)
         var pl = lu(S0, 'perfLog'); if (!pl || typeof pl !== 'object') return undefined;
         var q = function (k) { return dernier(lu(pl, k)); }, g = q('gels');

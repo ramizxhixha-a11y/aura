@@ -1,3 +1,5 @@
+// [GO RÉEL · 07/12/2026] VERSION 20261207g · + L'EXÉCUTEUR BITVAVO (serveur/reel.js) : toutes les 5 s, la page lui remet les ordres « reel » signés (19b → 19e) et ce que
+//   tient la poche tendance ; il revérifie, agit sur le compte Bitvavo de Rams (appels en IPv4) et rend son statut à la page. La clé n'entre jamais dans la page.
 // [GO ÉCRAN VIVANT · 07/12/2026] VERSION 20261207c · + écrans dans aura-pont (ecransPont : fiches et captures des écrans reçues par le lien, demandes ecrans/voir-*.json)
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + lien : message « gdn » (analyse Guardian de la page, dep.gdn) · + ménage horaire d'aura-pont (demandes/ et reponses/ de plus de 2 h, rien d'autre)
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · + LIEN DIRECT avec les écrans (serveur/lien.js : tunnel sortant Cloudflare, WebSocket chiffré de bout en
@@ -30,7 +32,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261207c';
+const V = '20261207g';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -418,6 +420,19 @@ function ecransPont(dep) {   // dep : { pont, lien() → lien ou null, now, jour
 }
 
 // ── la boucle ──
+const REEL_MS = 5000;   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : une relève de la page toutes les 5 s
+// appel HTTPS en IPv4 (la liste blanche de la clé Bitvavo = l'IPv4 du serveur), borné à 15 s → { status, texte }
+function https4(methode, url, entetes, corps) {
+  return new Promise((ok, non) => {
+    const u = new URL(url); if (u.protocol !== 'https:') { non(new Error('https seulement')); return; }
+    const q = require('https').request({ host: u.hostname, path: u.pathname + u.search, method: methode, headers: Object.assign({}, entetes, corps ? { 'Content-Length': Buffer.byteLength(corps) } : {}), family: 4, timeout: 15000 }, r => {
+      const b = []; let n = 0; r.on('data', c => { n += c.length; if (n > 4000000) { q.destroy(new Error('réponse trop longue')); return; } b.push(c); }); r.on('end', () => ok({ status: r.statusCode, texte: Buffer.concat(b).toString('utf8') })); r.on('error', non);
+    });
+    q.on('timeout', () => q.destroy(new Error('plus de 15 s'))); q.on('error', non);
+    if (corps) q.write(corps); q.end();
+  });
+}
+let reel = null;   // [GO RÉEL · 07/12/2026] l'exécuteur : on attend son tic en cours (≤ 20 s) avant de quitter
 let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0, lien = null;
 const ecransP = ecransPont({ pont: (m, c, corps, brut, etag) => pont(m, c, corps, brut, etag), lien: () => lien, now: () => Date.now(), journal });   // [GO ÉCRAN VIVANT · 07/12/2026]
 async function demarrerPage(motif) {
@@ -479,6 +494,20 @@ async function principal() {
   }
   // [GO ÉCRAN VIVANT · 07/12/2026] demandes de Claude (ecrans/voir-*.json) toutes les 5 s, fiches et captures des écrans rangées dans aura-pont
   if (!ESSAI && RE_PAT.test(PAT) && lien) (async () => { while (!arret) { await dort(ECRANS_MS); if (arret) break; try { await ecransP.relever(); } catch (e) { journal('écrans :', e.message); } } })();
+  // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : la page lui remet les ordres « reel » vérifiés (texte signé) et la poche ; il rend son statut (aucun secret)
+  try {
+    const { creerReel } = require('./reel.js');
+    reel = creerReel({ ETAT, CODE, now: () => Date.now(), journal, signaler, http: https4,
+      clePrivee: () => crypto.createPrivateKey({ key: JSON.parse(fs.readFileSync(path.join(ETAT, 'lien-cle.json'), 'utf8')), format: 'jwk' }),
+      cles: () => { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return c && Array.isArray(c.cles) ? c.cles.slice(0, 8) : []; } });
+    (async () => { while (!arret) { await dort(REEL_MS); if (arret) break; if (!page) continue;
+      try {
+        const e = await borne(page.evaluate(() => (window._auraReel && typeof window._auraReel.pourLanceur === 'function') ? window._auraReel.pourLanceur() : null), 15000, 'réel');
+        if (arret) break;   // le lanceur s'arrête : aucun nouveau tic après occupe()
+        const st = await reel.tic(e);
+        if (page) await borne(page.evaluate(s => { if (window._auraReel && typeof window._auraReel.statut === 'function') window._auraReel.statut(s); }, st), 15000, 'réel statut');
+      } catch (err) { journal('réel :', err.message); } } })();
+  } catch (e) { await signaler('warning', 'exécuteur Bitvavo non démarré : ' + e.message); }
   let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0
   let menageAt = Date.now() - MENAGE_MS + 120000;   // [GO GUARDIAN · 06/12/2026] 1er ménage 2 min après le démarrage, puis toutes les heures
   while (!arret) {
@@ -490,7 +519,7 @@ async function principal() {
         majAt = Date.now();
         let quoi = await majCode();
         if (quoi === 'app' && (!!lien) !== lienVoulu()) quoi = 'lanceur';   // [GO SYNCHRONISATION · 06/12/2026] « lien » changé dans cerveau.json : le lanceur redémarre pour l'ouvrir ou le fermer
-        if (quoi === 'lanceur') { if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
+        if (quoi === 'lanceur') { arret = true; if (reel) await Promise.race([reel.occupe(), dort(20000)]); if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
         if (quoi === 'app') { await recharger('nouvelle version de l\'app'); await signaler('info', 'nouvelle version de l\'app chargée'); }
       }
       if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }
@@ -502,6 +531,7 @@ async function principal() {
 async function quitter(sig) {
   if (arret) return; arret = true;
   journal('signal', sig, ': sauvegarde puis arrêt');
+  if (reel) await Promise.race([reel.occupe(), dort(20000)]);   // [GO RÉEL · 07/12/2026] un ordre Bitvavo en cours finit d'abord
   if (lien) { try { await lien.arreter(); } catch (e) {} }   // [GO SYNCHRONISATION · 06/12/2026] écrans prévenus, tunnel fermé, lien.json → adresse nulle
   await sauver(); await fermer();
   try { serveur.close(); } catch (e) {}
