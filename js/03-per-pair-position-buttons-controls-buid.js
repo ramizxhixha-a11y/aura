@@ -6933,13 +6933,20 @@ function _thWalk(q, cost, now) {
 // recalcule dans une tâche à part (hors du chemin de trading), pour le pas de temps du mode qui l'a demandé (08 traite EV et RE à tour de
 // rôle), au plus toutes les 5 min après de nouveaux jugements et dès qu'il a plus d'une bougie ; une demande restée sans suite 60 s est refaite.
 var _thCtBusy = {}, TH_CT_T0 = 1700000000;   // origine de l'heure de la forme compacte contraire (s)
+// [GO RÉEL · 07/12/2026] Le coût d'un trade virtuel : au pas de temps du RE (10e6 _coutReTf), celui de Bitvavo pour SA paire (10e6 _coutRePct ;
+// null = pas de marché Bitvavo : le trade n'est pas jugé) ; aux autres pas de temps, le barème de l'app (cost), comme avant.
+function _thCout(q, cost) {
+  if (!(q && typeof _coutReTf === 'function' && typeof _coutRePct === 'function' && _coutReTf(q.tf))) return cost;
+  return _coutRePct(q.p);
+}
 function _thJudgeC(T) {
   const now = Date.now(), f0 = _thTfMs(_thTf()), fm = f0 / 60000, RC = T.rulesC[fm];
   if (T.pendC.length) {
     const cost = (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) || 0 : 0, keep = [];
     T.pendC.forEach(q => {
       if (!q || !(q.px > 0) || !Array.isArray(q.x) || !Array.isArray(q.n)) return;
-      const w = _thWalk(q, cost, now);
+      const cq = _thCout(q, cost); if (cq === null) return;   // [GO RÉEL] pas de marché Bitvavo : pas jugé
+      const w = _thWalk(q, cq, now);
       if (w.n > 0) T.dirtyC[Math.round(w.f / 60000)] = true;
       if (w.open) keep.push(q);
       else T.recC.push([Math.round(q.c * 1000), Math.round(q.t / 1000) - TH_CT_T0, Math.round(w.f / 60000)].concat(q.n.map(v => (typeof v === 'number' ? Math.round(v * 10000) : false))));
@@ -6968,7 +6975,8 @@ function _thJudge() {
     const now = Date.now(); let n = 0; const keep = [], dm = {};
     T.pend.forEach(q => {
       if (!q || !(q.px > 0) || !Array.isArray(q.x) || !Array.isArray(q.n)) return;
-      const w = _thWalk(q, cost, now), f = w.f;   // [SENS CONTRAIRE · 27/09/2026] chemin et horizons : _thWalk (mot pour mot l'ancien corps)
+      const cq = _thCout(q, cost); if (cq === null) return;   // [GO RÉEL] pas de marché Bitvavo : pas jugé
+      const w = _thWalk(q, cq, now), f = w.f;   // [SENS CONTRAIRE · 27/09/2026] chemin et horizons : _thWalk (mot pour mot l'ancien corps)
       n += w.n;
       if (w.n > 0) dm[Math.round(f / 60000)] = true;
       if (w.open) keep.push(q);
@@ -7024,7 +7032,7 @@ function _thRefresh() {
     if (T.rec.length > TH_REC_MAX) T.rec.splice(0, T.rec.length - TH_REC_MAX);
     const hz = TH_HZ.map((h, i) => _thEvalH(i, T, f)), op = hz.filter(x => x.open);
     const rule = { open: op.length > 0, level: op.length ? Math.min.apply(null, op.map(x => x.level)) : null, hz: hz, t: now, tfMs: f, alpha: TH_ALPHA,
-      cost: (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) || 0 : 0, n: T.rec.length + T.pend.length };
+      cost: (typeof _coutReTf === 'function' && _coutReTf(_thTf())) ? 'bitvavo' : ((typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) || 0 : 0), n: T.rec.length + T.pend.length };   // [GO RÉEL] 'bitvavo' : coût de chaque paire
     T.rules[fm] = rule; T.dirty[fm] = false;
     const same = !!(old && Array.isArray(old.hz) && old.hz.length === hz.length && hz.every((x, i) => x.open === old.hz[i].open && (!x.open || Math.abs(x.level - old.hz[i].level) < 0.02)));
     if (!same && S.chainLog) {

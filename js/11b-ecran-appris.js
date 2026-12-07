@@ -73,7 +73,7 @@ function _learnedPanelHtml() {
   if (!th || !Array.isArray(th.hz)) h += '<div style="color:#667;font-size:11px;">pas encore de trade virtuel jugé (' + thPend.length + ' en attente)</div>';
   else {
     h += row([{ t: th.open ? ('ouvert · conviction ≥ ' + Number(th.level).toFixed(2)) : 'marché fermé', w: '1.2fr', s: 'font-weight:600;color:' + (th.open ? '#00e87a' : '#ffd166') + ';' },
-      { t: thRec.length + ' décisions jugées · ' + thPend.length + ' en cours', w: '1.5fr' }, { t: 'coût ' + Number(th.cost || 0).toFixed(3) + ' % · preuve ≥ 20 créneaux', w: '1.3fr', s: 'color:#889;' }]);
+      { t: thRec.length + ' décisions jugées · ' + thPend.length + ' en cours', w: '1.5fr' }, { t: (th.cost === 'bitvavo' ? 'coût Bitvavo de chaque paire' : 'coût ' + Number(th.cost || 0).toFixed(3) + ' %') + ' · preuve ≥ 20 créneaux', w: '1.3fr', s: 'color:#889;' }   /* [GO RÉEL · 07/12/2026] */]);
     h += row([{ t: 'horizon', w: '.8fr' }, { t: 'état', w: '1fr' }, { t: 'meilleur / le plus proche', w: '1.8fr' }, { t: 'trades · créneaux', w: '.9fr' }], true);
     th.hz.forEach(function (x) {
       var bt = x.open ? x.best : x.near, lab = (typeof _thHzLab === 'function') ? _thHzLab(x.h, th.tfMs) : (x.h + ' bougie' + (x.h > 1 ? 's' : ''));

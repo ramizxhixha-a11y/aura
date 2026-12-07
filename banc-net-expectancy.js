@@ -69,7 +69,7 @@ T('_pairNetExpectancy(ps) : lit ps.trades du mode courant, null si ps absent / <
 console.log('━━ B · _learnedNetUsd (bases solides RÉEL) ━━');
 T('somme AA + EV des 20 dernières clôtures chacune, net = brut − mise × coût ; mode real IGNORÉ', () => {
   const ws = { sim: { pairStates: { 'X/USDT': { trades: closes(20, 1, 10) } } }, paperReal: { pairStates: { 'X/USDT': { trades: closes(5, -2, 10) } } }, real: { pairStates: { 'X/USDT': { trades: closes(20, 50, 10) } } } };
-  const c = mk({ walletStore: ws, tradingMode: 'real' });
+  const c = mk({ walletStore: ws, tradingMode: 'paperReal' });   // [GO RÉEL · 07/12/2026] en RE, le coût est celui de Bitvavo pour la paire (banc-cout-bitvavo.js B3) ; ici le barème de l'app
   const r = J(c._learnedNetUsd('X/USDT'));
   // brut = 20×0.10 + 5×(−0.20) = 1.0 ; coût = 25 × 10 × 0.275 % = 0.6875 → net 0.3125
   assert.deepStrictEqual(r, { n: 25, grossUsd: 1, netUsd: 0.313 });
@@ -96,7 +96,7 @@ T('10f : version ' + TOK_10F + ', ≤ 500 lignes de code hors commentaires ? non
 });
 T('10f : _netExp déclaré UNE fois (avant ses 3 usages), _pairNetExpectancy et _learnedNetUsd appelés UNE fois chacun', () => {
   const code = codeLines.join('\n');
-  assert.strictEqual(code.split('const _netExp     = _pairNetExpectancy(ps);').length - 1, 1);
+  assert.strictEqual(code.split('const _netExp     = _pairNetExpectancy(ps, pair);').length - 1, 1);   // [GO RÉEL · 07/12/2026] + la paire (coût Bitvavo en RE)
   assert.strictEqual(code.split('_learnedNetUsd(pair)').length - 1, 1);
   const iDecl = code.indexOf('const _netExp     =');
   ['(_netExp && _netExp.netPct < 0) ? 0.10 : 0', 'if (_netExp) {\n    _pairExp   = _netExp.netPct;', 'if (_netExp) _perfMult = Math.max(0.35, Math.min(1.0, 1 + _netExp.netPct * 0.5));']
