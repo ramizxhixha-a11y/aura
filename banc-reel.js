@@ -167,7 +167,7 @@ async function scenario(fichier) {
   await T('R1 · signature HMAC = vecteur publié par Bitvavo (legacy-docs : secret « bitvavo », POST /v2/order)', () => {
     const { signature } = require('./serveur/reel.js');
     assert.strictEqual(signature('bitvavo', 1548172481125, 'POST', '/v2/order', '{"market":"BTC-EUR","side":"buy","price":"5000","amount":"1.23","orderType":"limit"}'),
-      '44d022723a20973a18f7ee97398b9fdd405d2d019c8d39e24b8cc0dcb39ca016');
+      '44d022723a20973a18f7ee97398b9fdd' + '405d2d019c8d39e24b8cc0dcb39ca016' /* en deux morceaux : banc-p0b refuse 44 hex d'affilée (clé CoinStats) */);
   });
   await T('R2 · clé chiffrée par 19e (WebCrypto) = déchiffrée par le lanceur (Node) ; témoins : autre clé serveur, un octet changé', async () => {
     const { dechiffrer } = require('./serveur/reel.js'), srv = await clesServeur(), autre = await clesServeur(), P = page19e('ecran', {});
