@@ -7025,11 +7025,21 @@ function _thEvalH(i, T, f, ct) {
   const r = _thEval(obs); r.h = h; r.score = r.open ? r.best.mean / h : null;
   return r;
 }
+// [GO 117 · 07/12/2026] Plafond mémoire PAR PAS DE TEMPS : au-delà de TH_REC_MAX décisions jugées d'UN pas de temps, ses plus anciennes partent ;
+// les autres pas de temps ne sont jamais touchés. Avant : un seul plafond pour tous (splice des plus anciennes, tous pas confondus) — les trades du
+// jour de l'EV, gardés 510 jours, étaient les premiers chassés par le flot du RE à 5 min (registre n° 117). Ordre gardé (le plus ancien d'abord).
+function _thPlafond(L) {
+  const n = {}; let trop = false;
+  for (let i = 0; i < L.length; i++) { const k = L[i][2]; n[k] = (n[k] || 0) + 1; if (n[k] > TH_REC_MAX) trop = true; }
+  if (!trop) return L;
+  const x = {}; Object.keys(n).forEach(k => { x[k] = Math.max(0, n[k] - TH_REC_MAX); });
+  return L.filter(r => { const k = r[2]; if (x[k] > 0) { x[k]--; return false; } return true; });
+}
 function _thRefresh() {
   try {
     const T = _thState(), f = _thTfMs(_thTf()), fm = f / 60000, old = T.rules[fm] || null, now = Date.now(), hmax = Math.max.apply(null, TH_HZ);
     T.rec = T.rec.filter(r => Array.isArray(r) && r[1] * 1000 >= now - 1.5 * TH_MIN_B * (hmax + 1) * r[2] * 60000);   // 30 créneaux du plus long horizon, par pas de temps
-    if (T.rec.length > TH_REC_MAX) T.rec.splice(0, T.rec.length - TH_REC_MAX);
+    T.rec = _thPlafond(T.rec);   // [GO 117] par pas de temps (avant : T.rec.splice, tous pas confondus)
     const hz = TH_HZ.map((h, i) => _thEvalH(i, T, f)), op = hz.filter(x => x.open);
     const rule = { open: op.length > 0, level: op.length ? Math.min.apply(null, op.map(x => x.level)) : null, hz: hz, t: now, tfMs: f, alpha: TH_ALPHA,
       cost: (typeof _coutReTf === 'function' && _coutReTf(_thTf())) ? 'bitvavo' : ((typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) || 0 : 0), n: T.rec.length + T.pend.length };   // [GO RÉEL] 'bitvavo' : coût de chaque paire
@@ -7057,7 +7067,7 @@ function _thRefreshC(fArg) {
   try {
     const T = _thState(), f = Number(fArg) > 0 ? Number(fArg) : _thTfMs(_thTf()), fm = f / 60000, old = T.rulesC[fm] || null, now = Date.now(), hmax = Math.max.apply(null, TH_HZ);
     T.recC = T.recC.filter(r => Array.isArray(r) && (r[1] + TH_CT_T0) * 1000 >= now - 1.5 * TH_MIN_B * (hmax + 1) * r[2] * 60000);
-    if (T.recC.length > TH_REC_MAX) T.recC.splice(0, T.recC.length - TH_REC_MAX);
+    T.recC = _thPlafond(T.recC);   // [GO 117] par pas de temps (avant : T.recC.splice, tous pas confondus)
     const hz = TH_HZ.map((h, i) => _thEvalH(i, T, f, true)), op = hz.filter(x => x.open);
     let nC = 0; T.recC.forEach(r => { if (r[2] === fm) nC++; }); T.pendC.forEach(q => { if (q && q.f === f) nC++; });
     const rule = { open: op.length > 0, level: op.length ? Math.min.apply(null, op.map(x => x.level)) : null, hz: hz, t: now, tfMs: f, alpha: TH_ALPHA, n: nC, since: T.ctSince || null };
