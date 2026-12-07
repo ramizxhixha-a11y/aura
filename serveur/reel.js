@@ -17,7 +17,8 @@
 //     jamais plus que le solde disponible : les cryptos que Rams détenait avant ne sont jamais touchées ;
 //   • marchés de la liste MARCHES (= table COUT_RE_BITVAVO de js/10e6, banc-reel le vérifie) ; USDC-EUR pour la conversion de l'armement seulement ;
 //   • mise d'une paire = argent libre / places libres de sa monnaie (K/11 à l'armement, non composée : la mesure de la porte) ; jamais plus que le solde ;
-//   • une seule entrée achetée par entrée de la poche (3 essais au plus, 10 min d'écart) ; 40 ordres et 14 achats par jour au plus ;
+//   • une seule entrée achetée par entrée de la poche (3 essais au plus, 10 min d'écart) ; plus aucun ACHAT au-delà de 40 ordres ou 14 achats
+//     dans la journée (UTC) — une vente n'est jamais bloquée ;
 //   • AUCUN retrait : aucun appel de retrait n'existe dans ce fichier (banc-reel le vérifie) et la clé doit être créée SANS le droit « retrait ».
 // Bitvavo (docs.bitvavo.com, lu le 07/12/2026) : signature = HMAC-SHA256 hex du secret sur horodatage(ms) + méthode + chemin (/v2/…) + corps ;
 // POST /v2/order exige market, side, orderType, operatorId (sinon erreur 203, vu le 07/12 sur l'API publique) ; minimum d'ordre 5 (GET /v2/markets).
@@ -34,7 +35,8 @@ const MARCHES = Object.freeze({ 'BTC-USDC': 'USDC', 'ETH-USDC': 'USDC', 'SOL-USD
 const CONV = 'USDC-EUR', ESSAI_MARCHE = 'BTC-EUR', ESSAI_EUR = 6;   // essai : 6 € (minimum Bitvavo 5 €, marge pour revendre au-dessus du minimum)
 const PLACES = { USDC: 7, EUR: 4 };        // = nombre de marchés de chaque monnaie dans MARCHES
 const MISE_MIN = 5.5;                      // une mise sous 5,5 : une baisse de 10 % la mettrait sous le minimum de revente (5)
-const K_MIN = 61;                          // 11 × 5,5 arrondi : en dessous, armer est refusé
+const K_MIN = 61;
+const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même                          // 11 × 5,5 arrondi : en dessous, armer est refusé
 const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'];
 const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40;
 const MAX_ORDRES_JOUR = 40, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
@@ -131,8 +133,9 @@ function creerReel(dep) {
   // un ordre au marché ; achat : montant en monnaie de cotation ; vente : quantité de base. → { base, quote } nets reçus / dépensés
   async function ordre(m, side, montant, pourquoi) {
     const J = jour();
-    if (J.ordres >= MAX_ORDRES_JOUR) throw new Error('plafond du jour atteint (' + MAX_ORDRES_JOUR + ' ordres) : rien n\'est envoyé avant demain');
-    if (side === 'buy' && J.achats >= MAX_ACHATS_JOUR) throw new Error('plafond du jour atteint (' + MAX_ACHATS_JOUR + ' achats)');
+    // plafonds du jour sur les ACHATS (ils engagent l'argent) ; une vente n'est jamais bloquée (elle ne fait que rendre ce qu'AURA a acheté)
+    if (side === 'buy' && J.ordres >= MAX_ORDRES_JOUR) throw new Error('plafond du jour atteint (' + MAX_ORDRES_JOUR + ' ordres) : aucun achat avant demain');
+    if (side === 'buy' && J.achats >= MAX_ACHATS_JOUR) throw new Error('plafond du jour atteint (' + MAX_ACHATS_JOUR + ' achats) : aucun achat avant demain');
     if (!(m in MARCHES) && m !== CONV && m !== ESSAI_MARCHE) throw new Error('marché ' + m + ' hors de la liste permise');
     if (side !== 'buy' && side !== 'sell') throw new Error('sens hors forme');
     const R = await regles(m);
@@ -210,8 +213,8 @@ function creerReel(dep) {
       const K = dispo('EUR') + dispo('USDC') * px;
       if (nL > 0 && K / nL < MISE_MIN) return erreur('armer : ' + r2(K) + ' € libres pour ' + nL + ' places — il faut au moins ' + r2(MISE_MIN * nL) + ' € (' + MISE_MIN + ' par paire)');
       const cible = nL > 0 ? K * libres.USDC / nL : 0, manque = cible - dispo('USDC') * px;
-      if (manque >= 5) { await ordre(CONV, 'buy', Math.min(manque, dispo('EUR')), 'armer : euros → USDC'); await lireSoldes(true); }
-      E.mises = { USDC: libres.USDC > 0 ? dispo('USDC') / libres.USDC : 0, EUR: libres.EUR > 0 ? dispo('EUR') / libres.EUR : 0 };
+      if (manque >= 5) { await ordre(CONV, 'buy', Math.min(manque, dispo('EUR') * MARGE_FRAIS), 'armer : euros → USDC'); await lireSoldes(true); }
+      E.mises = { USDC: libres.USDC > 0 ? dispo('USDC') * MARGE_FRAIS / libres.USDC : 0, EUR: libres.EUR > 0 ? dispo('EUR') * MARGE_FRAIS / libres.EUR : 0 };
       E.K = { eur: r2(K), t: now() }; E.arme = true; E.armeAt = now(); E.poche = vuPoche; E.err = null;
       noter({ quoi: 'armé', ok: true, K: r2(K), mises: { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } }); garder(); return true;
     } catch (e) { return erreur('armer : ' + e.message); }
@@ -247,7 +250,7 @@ function creerReel(dep) {
       }
       if (T.n >= ESSAIS_MAX || now() - T.t < ESSAI_ECART_MS) continue;
       await lireSoldes(false);
-      const mise = Math.min(E.mises ? E.mises[q] : 0, dispo(q));
+      const mise = Math.min(E.mises ? E.mises[q] : 0, dispo(q) * MARGE_FRAIS);
       T.n++; T.t = now(); n++;
       if (!(mise >= 5)) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' : pas assez de ' + q + ' libre (' + r2(dispo(q)) + ')'); garder(); continue; }
       try { const b = await ordre(m, 'buy', mise, 'poche : entrée'); E.pos[m] = { base: b.base, cout: r2(b.quote), q, t0, t: now() }; garder(); }

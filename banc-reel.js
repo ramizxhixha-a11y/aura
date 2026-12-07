@@ -1,0 +1,230 @@
+// banc-reel.js — [GO RÉEL · 07/12/2026] VERSION 20261207g · l'exécuteur Bitvavo (serveur/reel.js), la page (js/19e-reel.js) et l'ordre signé « reel » (19b)
+// Rams (07/12 21:45 « Go reel ») : AURA passe de VRAIS ordres sur son compte Bitvavo en suivant la poche tendance, plafonné à son dépôt.
+// Ce banc fait tourner le VRAI serveur/reel.js contre un FAUX Bitvavo (même signature HMAC, mêmes champs que docs.bitvavo.com, frais AJOUTÉS au montant :
+// le cas le plus dur), avec de VRAIS ordres signés ECDSA (WebCrypto, comme la tablette) et la VRAIE clé chiffrée par js/19e-reel.js (WebCrypto) :
+//   R1 signature HMAC = vecteur publié par Bitvavo · R2 chiffrement 19e (WebCrypto) ↔ déchiffrement du lanceur (Node), témoins : autre clé, octet changé
+//   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
+//   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
+//   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
+//   R8 TÉMOINS : 7 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
+const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const subtle = crypto.webcrypto.subtle;
+let pass = 0, fail = 0;
+async function T(name, fn) { try { await fn(); pass++; console.log('  ✅ ' + name); } catch (e) { fail++; console.log('  ❌ ' + name + '\n     ' + String(e && e.stack || e).split('\n').slice(0, 6).join('\n     ')); } }
+const b64u = b => Buffer.from(b).toString('base64url'), utf8 = s => new TextEncoder().encode(s);
+const kidOf = j => crypto.createHash('sha256').update('{"crv":"P-256","kty":"EC","x":"' + j.x + '","y":"' + j.y + '"}').digest('hex').slice(0, 16);
+
+// ── le faux Bitvavo ──
+const PX = { 'BTC-USDC': 50000, 'ETH-USDC': 3000, 'SOL-USDC': 150, 'XRP-USDC': 2, 'ADA-USDC': 0.5, 'DOGE-USDC': 0.2, 'PEPE-USDC': 0.00001,
+  'AVAX-EUR': 30, 'LINK-EUR': 15, 'BNB-EUR': 600, 'DOT-EUR': 5, 'USDC-EUR': 0.9, 'BTC-EUR': 45000 };
+function fauxBitvavo(cle, secret, soldes) {
+  const B = Object.assign({}, soldes), st = { ordres: [], panne: null, coupe: false, B };
+  const fee = m => m.endsWith('-USDC') ? 0.0005 : m === 'USDC-EUR' ? 0.001 : 0.0025;
+  const rep = (status, j) => ({ status, texte: JSON.stringify(j) }), err = (status, code, m) => rep(status, { errorCode: code, error: m });
+  const liste = Object.keys(PX).map(m => { const [b, q] = m.split('-'); return { market: m, status: 'trading', base: b, quote: q, quantityDecimals: m === 'PEPE-USDC' ? 0 : m === 'USDC-EUR' ? 6 : 8,
+    notionalDecimals: q === 'EUR' ? 2 : 6, minOrderInQuoteAsset: '5', minOrderInBaseAsset: String(5 / PX[m]) }; });
+  st.http = async (methode, url, h, corps) => {
+    if (st.coupe) throw new Error('ECONNRESET');
+    const u = new URL(url), p = u.pathname + u.search;
+    if (u.hostname !== 'api.bitvavo.com') return err(404, 0, 'hôte');
+    if (p === '/v2/markets') return rep(200, liste);
+    if (u.pathname === '/v2/ticker/price') return rep(200, { market: u.searchParams.get('market'), price: String(PX[u.searchParams.get('market')]) });
+    if (h['Bitvavo-Access-Key'] !== cle) return err(403, 305, 'No active API key found.');
+    const sig = crypto.createHmac('sha256', secret).update(h['Bitvavo-Access-Timestamp'] + methode + p + (corps || '')).digest('hex');
+    if (sig !== h['Bitvavo-Access-Signature'] || !(+h['Bitvavo-Access-Window'] <= 60000)) return err(403, 309, 'The signature is invalid.');
+    if (p === '/v2/balance' && methode === 'GET') return rep(200, Object.keys(B).map(s => ({ symbol: s, available: String(B[s]), inOrder: '0' })));
+    if (p === '/v2/order' && methode === 'POST') {
+      const o = JSON.parse(corps);
+      if (!Number.isInteger(o.operatorId)) return err(400, 203, 'operatorId parameter is required.');
+      if (o.orderType !== 'market' || !PX[o.market]) return err(400, 205, 'hors forme');
+      st.ordres.push(o);
+      if (st.panne === '216') { st.panne = null; return err(400, 216, 'Insufficient balance.'); }
+      const [b, q] = o.market.split('-'), px = PX[o.market], f = fee(o.market);
+      let fa, fq, fe;
+      if (o.side === 'buy') { fq = +o.amountQuote; fe = fq * f; if (!(fq >= 5) || fq + fe > (B[q] || 0) + 1e-9) return err(400, 216, 'Insufficient balance.'); B[q] -= fq + fe; fa = fq / px; B[b] = (B[b] || 0) + fa; }
+      else { fa = +o.amount; if (!(fa > 0) || fa > (B[b] || 0) + 1e-12 || fa * px < 5) return err(400, 216, 'Insufficient balance.'); fq = fa * px; fe = fq * f; B[b] -= fa; B[q] = (B[q] || 0) + fq - fe; }
+      const r = rep(200, { orderId: 'o' + st.ordres.length, market: o.market, side: o.side, status: 'filled', filledAmount: String(fa), filledAmountQuote: String(fq), feePaid: String(fe), feeCurrency: q });
+      if (st.panne === 'perdue') { st.panne = null; throw new Error('plus de 15 s'); }   // exécuté chez Bitvavo, réponse perdue
+      return r;
+    }
+    return err(404, 0, 'route');
+  };
+  return st;
+}
+// ── la tablette : clé d'ordres ECDSA (WebCrypto) et ordres signés comme 19b ──
+async function tablette() { const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']); const j = await subtle.exportKey('jwk', kp.publicKey); const jwk = { kty: 'EC', crv: 'P-256', x: j.x, y: j.y }; return { kp, jwk, id: kidOf(jwk) }; }
+let seq = 0;
+async function signe(tab, args, o) {
+  o = o || {}; seq++;
+  const id = o.id || ('20261207-' + String(seq).padStart(6, '0') + '-' + crypto.randomBytes(3).toString('hex'));
+  const corps = JSON.stringify({ v: 1, id, cmd: o.cmd || 'reel', t: o.t, ttl: 180, args });
+  const sig = b64u(new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, (o.par || tab).kp.privateKey, utf8(corps))));
+  return { id, texte: JSON.stringify({ ordre: 1, corps, cle: tab.id, sig, jwk: tab.jwk }) };
+}
+// ── la page (19e) dans une vm : chiffrer() WebCrypto et pourLanceur() ──
+function page19e(role, S, pret) {
+  const s10 = rd('js/10e6-frais-slippage.js'), a = s10.indexOf('const COUT_RE_BITVAVO'), b = s10.indexOf('});', a) + 3;
+  const ctx = { window: { __AURA_ROLE: role, _stateReady: pret === true }, S, crypto: crypto.webcrypto, TextEncoder, btoa: s => Buffer.from(s, 'binary').toString('base64'), setInterval: () => 0, document: { getElementById: () => null, activeElement: null }, Object, JSON, String, Math, isFinite, parseFloat, Uint8Array, Promise };
+  vm.createContext(ctx); vm.runInContext(s10.slice(a, b), ctx); vm.runInContext(rd('js/19e-reel.js'), ctx);
+  return ctx.window._auraReel;
+}
+async function clesServeur() { const kp = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' }); const j = kp.publicKey.export({ format: 'jwk' }); return { priv: kp.privateKey, pub: { x: j.x, y: j.y } }; }
+
+// ── le scénario (rejoué sur chaque mutant) → [[nom, vrai/faux], …] ──
+async function scenario(fichier) {
+  delete require.cache[require.resolve(fichier)];
+  const M = require(fichier), C = [], ok = (n, v) => C.push([n, !!v]);
+  const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
+  const srv = await clesServeur(), tab = await tablette(), autre = await tablette();
+  const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
+  let NOW = Date.UTC(2026, 11, 7, 22, 0, 0);
+  try {
+  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+  const POCHE = Date.UTC(2026, 11, 7, 20, 31);
+  let auto = true, poche = POCHE, voulu = {};
+  const tic = async (ordres) => { NOW += 5000; return R.tic({ pret: true, auto, poche, voulu, ordres: ordres || [] }); };
+  const P = page19e('ecran', {});
+  const blob = await P.chiffrer(srv.pub, CLE, SECRET);
+  // lier : témoin d'abord (clé chiffrée pour un AUTRE serveur)
+  const autreSrv = await clesServeur();
+  let s = await tic([await signe(tab, Object.assign({ action: 'cle' }, await P.chiffrer(autreSrv.pub, CLE, SECRET)), { t: NOW })]);
+  ok('lier : clé chiffrée pour un autre serveur → refusée', !s.lie && /clé refusée/.test(s.err && s.err.m));
+  s = await tic([await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })]);
+  ok('lier : clé liée, solde lu (110 €)', s.lie && s.empreinte === 'a1b2c3' && s.soldes && s.soldes.EUR === 110);
+  const disque = fs.readFileSync(path.join(ETAT, 'reel', 'etat.json'), 'utf8');
+  ok('disque : ni la clé ni le secret en clair ; fichier 0600', disque.indexOf(CLE) < 0 && disque.indexOf(SECRET) < 0 && (fs.statSync(path.join(ETAT, 'reel', 'etat.json')).mode & 0o077) === 0);
+  ok('statut : aucun secret, aucune clé chiffrée', JSON.stringify(s).indexOf(CLE) < 0 && JSON.stringify(s).indexOf(SECRET) < 0 && JSON.stringify(s).indexOf(blob.c) < 0);
+  // ordres signés : témoins
+  const n0 = F.ordres.length;
+  s = await tic([await signe(tab, { action: 'essai' }, { t: NOW, par: autre })]); ok('signature d\'une autre clé → refusé', /signature fausse/.test(s.err.m) && F.ordres.length === n0);
+  s = await tic([await signe(autre, { action: 'essai' }, { t: NOW })]); ok('clé non épinglée → refusé', /non épinglée/.test(s.err.m) && F.ordres.length === n0);
+  s = await tic([await signe(tab, { action: 'essai' }, { t: NOW - 20 * 60000 })]); ok('ordre de 20 min → refusé (périmé)', /périmé/.test(s.err.m) && F.ordres.length === n0);
+  s = await tic([await signe(tab, { action: 'essai' }, { t: NOW, cmd: 'auto' })]); ok('autre commande signée → refusée', /corps hors forme/.test(s.err.m) && F.ordres.length === n0);
+  // essai 6 €
+  const e1 = await signe(tab, { action: 'essai' }, { t: NOW });
+  s = await tic([e1]);
+  ok('essai : achat 6 € BTC-EUR puis revente, coût de quelques centimes', s.essai && s.essai.ok && F.ordres.length === n0 + 2 && F.ordres[n0].amountQuote === '6.00' && s.essai.cout > 0 && s.essai.cout < 0.2);
+  ok('essai : les 0,01 BTC de Rams intacts (au reste de troncature près, < 1e-8)', Math.abs(F.B.BTC - 0.01) < 1e-8);
+  s = await tic([e1]); ok('rejeu du même ordre → refusé (jamais deux fois)', /jamais deux fois/.test(s.err.m) && F.ordres.length === n0 + 2);
+  // armer : entrées avant armement jamais achetées
+  voulu = { 'ETH-USDC': NOW - 3600000 };
+  s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]);
+  const conv = F.ordres[F.ordres.length - 1];
+  ok('armer : euros → USDC pour 7 places sur 11, mises ≈ K/11', s.arme && conv.market === 'USDC-EUR' && Math.abs(+conv.amountQuote - 109.9 * 7 / 11) < 1.5 && s.mises.EUR > 9.5 && s.mises.EUR < 10.1 && s.mises.USDC > 10.5 && s.mises.USDC < 11.3);
+  const nA = F.ordres.length;
+  s = await tic(); ok('entrée d\'avant l\'armement (ETH) : pas achetée', F.ordres.length === nA && !s.pos['ETH-USDC']);
+  // entrée après armement, MANU puis AUTO
+  voulu = { 'ETH-USDC': voulu['ETH-USDC'], 'BTC-USDC': NOW + 1000, 'AVAX-EUR': NOW + 1000 };
+  auto = false; s = await tic(); ok('MANU : aucune entrée achetée', F.ordres.length === nA);
+  auto = true; s = await tic();
+  const achats = F.ordres.slice(nA);
+  ok('AUTO : BTC-USDC et AVAX-EUR achetés à la mise de leur monnaie', achats.length === 2 && achats.every(o => o.side === 'buy') && s.pos['BTC-USDC'] && s.pos['AVAX-EUR'] && Math.abs(+achats.filter(o => o.market === 'AVAX-EUR')[0].amountQuote - s.mises.EUR) < 0.02);
+  s = await tic(); ok('même entrée : jamais rachetée', F.ordres.length === nA + 2);
+  // sortie : vend ce qu'AURA a acheté, pas les BTC de Rams
+  delete voulu['BTC-USDC']; s = await tic();
+  const v1 = F.ordres[F.ordres.length - 1];
+  ok('sortie BTC : vente de la quantité achetée seulement, les 0,01 BTC de Rams restent', v1.side === 'sell' && v1.market === 'BTC-USDC' && !s.pos['BTC-USDC'] && Math.abs(F.B.BTC - 0.01) < 2e-8 && +v1.amount < 0.001);
+  // désarmé : plus d'entrée, sorties suivies
+  s = await tic([await signe(tab, { action: 'desarmer' }, { t: NOW })]);
+  const nD = F.ordres.length;
+  voulu['SOL-USDC'] = NOW + 1000; s = await tic(); ok('désarmé : nouvelle entrée (SOL) pas achetée', F.ordres.length === nD && !s.pos['SOL-USDC']);
+  delete voulu['AVAX-EUR']; s = await tic(); ok('désarmé : la sortie AVAX est suivie (vendue)', !s.pos['AVAX-EUR'] && F.ordres[F.ordres.length - 1].side === 'sell');
+  // réarmer, achat à l'issue inconnue : retrouvé au solde, jamais un 2e achat
+  s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]);
+  voulu = { 'DOT-EUR': NOW + 1000 }; F.panne = 'perdue'; const nP = F.ordres.length;
+  s = await tic(); s = await tic(); s = await tic();
+  ok('réponse perdue : achat DOT retrouvé au solde, un seul ordre', F.ordres.slice(nP).filter(o => o.market === 'DOT-EUR' && o.side === 'buy').length === 1 && s.pos['DOT-EUR'] && s.pos['DOT-EUR'].base > 0);
+  // poche remise à zéro : désarmé, rien vendu
+  poche = POCHE + 1; voulu = {}; const nZ = F.ordres.length;
+  s = await tic(); ok('poche remise à zéro : désarmé, rien vendu', !s.arme && F.ordres.length === nZ && s.pos['DOT-EUR']);
+  // liste blanche : un marché hors liste dans voulu → rien
+  const t0DOT = s.pos['DOT-EUR'].t0; voulu = { 'DOT-EUR': t0DOT };   // la nouvelle poche tient DOT (même entrée) : réarmer ne vend rien
+  s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]); const nW = F.ordres.length;
+  ok('réarmé sur la nouvelle poche : DOT gardé', s.arme && s.pos['DOT-EUR'] && nW === nZ);
+  voulu = { 'DOT-EUR': t0DOT, 'XYZ-EUR': NOW + 1000 }; s = await tic(); ok('marché hors liste dans voulu : aucun ordre', F.ordres.length === nW);
+  // tout vendre
+  voulu = { 'DOT-EUR': t0DOT };
+  s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre : DOT vendu, désarmé', !s.arme && Object.keys(s.pos).length === 0);
+  // plafond du jour : 40 ordres
+  for (let i = 0; i < 20; i++) await tic([await signe(tab, { action: 'essai' }, { t: NOW })]);
+  const ach = F.ordres.filter(o => o.side === 'buy').length;
+  ok('plafond du jour : 14 achats au plus, chaque achat d\'essai revendu, les BTC de Rams intacts', ach <= 14 && /plafond du jour/.test(R.statut().err.m) && Math.abs(F.B.BTC - 0.01) < 1e-6);
+  // oublier
+  s = await tic([await signe(tab, { action: 'oublier' }, { t: NOW })]); ok('oublier : clé effacée, plus aucun appel signé', !s.lie && fs.readFileSync(path.join(ETAT, 'reel', 'etat.json'), 'utf8').indexOf(blob.c) < 0);
+  // armer sous le minimum (K < 61 €)
+  const F2 = fauxBitvavo(CLE, SECRET, { EUR: 50 }), ET2 = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
+  const R2 = M.creerReel({ ETAT: ET2, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F2.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+  await R2.tic({ pret: true, auto: true, poche: POCHE, voulu: {}, ordres: [await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })] });
+  const s2 = await R2.tic({ pret: true, auto: true, poche: POCHE, voulu: {}, ordres: [await signe(tab, { action: 'armer' }, { t: NOW })] });
+  ok('armer avec 50 € : refusé, aucun ordre', !s2.arme && F2.ordres.length === 0 && /au moins/.test(s2.err.m));
+  } catch (e) { ok('scénario sans plantage (' + String(e && e.message).slice(0, 120) + ')', false); }
+  return C;
+}
+
+(async () => {
+  await T('R1 · signature HMAC = vecteur publié par Bitvavo (legacy-docs : secret « bitvavo », POST /v2/order)', () => {
+    const { signature } = require('./serveur/reel.js');
+    assert.strictEqual(signature('bitvavo', 1548172481125, 'POST', '/v2/order', '{"market":"BTC-EUR","side":"buy","price":"5000","amount":"1.23","orderType":"limit"}'),
+      '44d022723a20973a18f7ee97398b9fdd405d2d019c8d39e24b8cc0dcb39ca016');
+  });
+  await T('R2 · clé chiffrée par 19e (WebCrypto) = déchiffrée par le lanceur (Node) ; témoins : autre clé serveur, un octet changé', async () => {
+    const { dechiffrer } = require('./serveur/reel.js'), srv = await clesServeur(), autre = await clesServeur(), P = page19e('ecran', {});
+    const k = 'K'.repeat(64), sct = 's'.repeat(128), b = await P.chiffrer(srv.pub, k, sct);
+    assert.deepStrictEqual(dechiffrer(srv.priv, b), { k, s: sct });
+    assert.throws(() => dechiffrer(autre.priv, b));
+    const c = Buffer.from(b.c, 'base64url'); c[3] ^= 1; assert.throws(() => dechiffrer(srv.priv, Object.assign({}, b, { c: b64u(c) })));
+    assert.ok(JSON.stringify(b).indexOf(k) < 0 && JSON.stringify(b).indexOf(sct) < 0);
+  });
+  const C = await scenario(path.join(ROOT, 'serveur', 'reel.js'));
+  for (const [n, v] of C) await T('R4 · ' + n, () => assert.ok(v));
+  await T('R5 · page : voulu = positions LONG de S.tendance au marché Bitvavo (SHORT, paire sans marché et EUR/USDT exclus) ; file vidée une fois', () => {
+    const S = { botAutoMode: true, tendance: { v: 1, depuis: 1796675460000, pos: { 'BTC/USDT': { side: 'long', t0: 11 }, 'AVAX/USDT': { side: 'long', t0: 12 }, 'ETH/USDT': { side: 'short', t0: 13 }, 'FOO/USDT': { side: 'long', t0: 14 }, 'EUR/USDT': { side: 'long', t0: 15 } } } };
+    const P = page19e('serveur', S, true);
+    assert.strictEqual(P.deposer('20261207-000001-aaaaaa', '{"x":1}', { action: 'lire' }).transmis, true);
+    const e = JSON.parse(JSON.stringify(P.pourLanceur()));
+    assert.strictEqual(e.pret, true); assert.strictEqual(e.auto, true); assert.strictEqual(e.poche, 1796675460000);
+    assert.deepStrictEqual(e.voulu, { 'BTC-USDC': 11, 'AVAX-EUR': 12 }); assert.strictEqual(e.ordres.length, 1); assert.strictEqual(P.pourLanceur().ordres.length, 0);
+    const P0 = page19e('serveur', S, false), e0 = P0.pourLanceur();   // page pas prête : ni voulu ni poche (le lanceur ne fait rien sur la poche)
+    assert.strictEqual(e0.pret, false); assert.strictEqual(e0.voulu, null); assert.strictEqual(e0.poche, null);
+    assert.ok(page19e('ecran', S, true).deposer('20261207-000002-aaaaaa', '{}', { action: 'lire' })._err);   // un écran ne garde aucun ordre
+  });
+  await T('R6 · listes cohérentes : marchés de serveur/reel.js = COUT_RE_BITVAVO de 10e6 (sans USDC-EUR), même monnaie ; 7 USDC + 4 EUR', () => {
+    const { MARCHES, CONV } = require('./serveur/reel.js'), s10 = rd('js/10e6-frais-slippage.js');
+    const L = [...s10.matchAll(/'([A-Z]+\/USDT)':\s*\['([A-Z]+-(?:USDC|EUR))'/g)].map(m => m[2]).filter(m => m !== CONV).sort();
+    assert.deepStrictEqual(Object.keys(MARCHES).sort(), L);
+    Object.keys(MARCHES).forEach(m => assert.strictEqual(MARCHES[m], m.split('-')[1]));
+    assert.strictEqual(Object.values(MARCHES).filter(q => q === 'USDC').length, 7); assert.strictEqual(Object.values(MARCHES).filter(q => q === 'EUR').length, 4);
+  });
+  await T('R7 · aucun retrait dans l\'exécuteur ; 19b « reel » en liste fermée, texte signé remis intact ; 19c vue + reelBitvavo ; HTML barre + script', () => {
+    const r = rd('serveur/reel.js'), b = rd('js/19b-ordres.js'), c = rd('js/19c-lien.js'), h = rd('AURA8_v118.html'), l = rd('serveur/aura-serveur.js');
+    assert.ok(!/withdraw/i.test(r) && !/withdraw/i.test(rd('js/19e-reel.js')));
+    assert.ok(/var CMDS = \[[^\]]*'reel'\]/.test(b) && /courant = \{ id: id, texte: texte \};\s*\/\/[^\n]*\n\s*try \{ r = avecToasts\(dit, function \(\) \{ return executer\(rep\.cmd, a\); \}\); \}/.test(b));
+    assert.ok(/case 'reel': return \(window\._auraReel[^\n]*deposer\(courant\.id, courant\.texte, a\)/.test(b));
+    assert.ok(/'learningHistory', 'reelBitvavo'\]/.test(c));
+    assert.ok(/id="reelBar"/.test(h) && /<script src="js\/19e-reel\.js\?v=/.test(h) && h.indexOf('<script src="js/19e-reel.js') > h.indexOf('<script src="js/19b-ordres.js') && h.indexOf('<script src="js/19e-reel.js') > h.indexOf('<script src="js/10e6-frais-slippage.js'));
+    assert.ok(/require\('\.\/reel\.js'\)/.test(l) && /family: 4/.test(l) && /lien-cle\.json/.test(l));
+    assert.ok(/kid\(p\)\.then|function kid\(pub\) \{ return crypto\.subtle\.digest\('SHA-256', utf8\('\{"crv":"P-256","kty":"EC","x":"' \+ pub\.x \+ '","y":"' \+ pub\.y \+ '"\}'\)\)/.test(b));   // même empreinte de clé que le lanceur
+  });
+  // R8 : témoins — chaque mutant retire UNE garde ; le scénario doit échouer
+  const src = rd('serveur/reel.js');
+  const MUTANTS = [
+    ['signature non vérifiée', "if (!bon) return 'signature fausse';", "if (false) return 'signature fausse';"],
+    ['rejeu permis', "if (E.faits.some(x => x[0] === id)) return 'ordre déjà exécuté : jamais deux fois';", ''],
+    ['entrées d\'avant l\'armement achetées', '|| t0 < E.armeAt) continue;', ') continue;'],
+    ['MANU ignoré', 'suivre(voulu, E.arme && vuAuto === true)', 'suivre(voulu, E.arme)'],
+    ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), dispo(R.base));', 'const q = dispo(R.base);'],
+    ['achat incertain racheté à l\'aveugle', 'if (e.inconnu) T.inconnu = true;', ''],
+    ['poche remise à zéro suivie', 'vuPoche === E.poche;', 'true;'],
+  ];
+  for (const [nom, a, b] of MUTANTS) {
+    await T('R8 · témoin tué : ' + nom, async () => {
+      assert.strictEqual(src.split(a).length, 2, 'motif introuvable ou multiple : ' + a);
+      const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mut-')), 'reel.js'); fs.writeFileSync(f, src.replace(a, b));
+      const C2 = await scenario(f); assert.ok(C2.some(x => !x[1]), 'le mutant passe le scénario : la garde n\'est pas mesurée');
+    });
+  }
+  console.log((fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');
+  process.exit(fail ? 1 : 0);
+})();
