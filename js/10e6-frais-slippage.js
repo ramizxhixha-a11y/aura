@@ -1,4 +1,5 @@
 // ▓▓▓ VERSION 20260906f ▓▓▓
+// [GO RÉEL · 07/12/2026] VERSION 20261207d · le RE juge au coût BITVAVO de la paire (COUT_RE_BITVAVO, _coutRePct) — avant : au barème Binance de l'app (0,275 % partout)
 // 10e6-frais-slippage.js — Coût aller-retour (frais taker + slippage + funding + intérêts levier)
 // → gain attendu NET et expectancy NETTE de la paire → décision 09c.
 // [NET · 06/09/2026] SOURCE UNIQUE de l'expectancy nette : 09c (veto RE, demi-mise) ET 10f (porte S3 +0.10,
@@ -65,12 +66,57 @@ function _netExpectancyPct(trades, costPct) {
 }
 // Coût aller-retour de la MISE PROPRE (levier 0 : le décideur 10f ne connaît pas encore l'emprunt).
 function _ownStakeCostPct() { return _roundTripCostPct(S.feeConfig, 0, S.leverageBorrowRate); }
-// Expectancy NETTE de la paire dans le mode courant (ps multiplexé) — lue par les 3 modulateurs 10f.
-function _pairNetExpectancy(ps) { return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct()); }
+// ═══ [GO RÉEL · 07/12/2026] LE COÛT DU RE = CELUI DE BITVAVO, PAIRE PAR PAIRE ═══
+// Pourquoi : Binance ne prend plus d'ordres de résidents UE depuis le 01/07/2026 (pas d'agrément MiCA) ; le RE passera ses ordres chez Bitvavo
+// (agréée MiCA, AFM). Sa porte juge « gagnant APRÈS frais » : les frais sont ceux de Bitvavo, et ils changent d'une paire à l'autre — l'app
+// supposait 0,275 % partout (barème Binance ci-dessus). SOURCES (CLAUDE.md 10 : aucun chiffre au feeling) :
+//   · taker : barème bitvavo.com/fees, palier 0 € (lu le 06/12/2026, relu le 07/12/2026) — marchés USDC 0,05 %, marchés EUR 0,25 %, paires
+//     stablecoin (USDC-EUR) 0,10 % ; on prend le marché USDC de la paire s'il existe (2 à 5 fois moins cher), sinon le marché EUR ;
+//   · écart (ask − bid) / milieu : MÉDIANE de 20 relevés du meilleur prix des carnets (GET /v2/{marché}/book?depth=1, public), mesurée par
+//     rejeu/mesure_bitvavo.py le dimanche 06/12/2026 ≈ 16:00 UTC et le lundi 07/12/2026 17:21–17:32 UTC — le PLUS GRAND des deux relevés (prudent).
+//   Un aller-retour au marché paie le taker deux fois et l'écart entier (achat à l'ask, vente au bid) : coût = 2 × taker + écart.
+//   EUR/USDT de l'app = l'euro contre le dollar → USDC-EUR chez Bitvavo. Une paire absente de la table : pas de marché Bitvavo → le RE ne la
+//   trade pas (_coutRePct rend null). Pas mesuré : la profondeur au-delà du meilleur prix (mises du RE petites devant le carnet).
+const COUT_RE_SOURCE = 'Bitvavo : bitvavo.com/fees (palier 0 €) + écart médian des carnets (rejeu/mesure_bitvavo.py, 06/12 et 07/12/2026)';
+//                   paire de l'app : [marché Bitvavo, taker %, écart médian % 06/12, écart médian % 07/12]
+const COUT_RE_BITVAVO = {
+  'BTC/USDT':  ['BTC-USDC',  0.05, 0.050, 0.050],
+  'ETH/USDT':  ['ETH-USDC',  0.05, 0.054, 0.050],
+  'SOL/USDT':  ['SOL-USDC',  0.05, 0.053, 0.052],
+  'XRP/USDT':  ['XRP-USDC',  0.05, 0.064, 0.053],
+  'ADA/USDT':  ['ADA-USDC',  0.05, 0.159, 0.109],
+  'DOGE/USDT': ['DOGE-USDC', 0.05, 0.358, 0.155],
+  'PEPE/USDT': ['PEPE-USDC', 0.05, 0.543, 0.310],
+  'AVAX/USDT': ['AVAX-EUR',  0.25, 0.037, 0.053],
+  'LINK/USDT': ['LINK-EUR',  0.25, 0.057, 0.047],
+  'BNB/USDT':  ['BNB-EUR',   0.25, 0.046, 0.053],
+  'DOT/USDT':  ['DOT-EUR',   0.25, 0.122, 0.127],
+  'EUR/USDT':  ['USDC-EUR',  0.10, 0.011, 0.011],
+};
+// Coût d'un aller-retour au marché chez Bitvavo pour la paire (% de la mise) ; null = pas de marché Bitvavo (le RE ne la trade pas).
+function _coutRePct(pair) {
+  const c = Object.prototype.hasOwnProperty.call(COUT_RE_BITVAVO, pair) ? COUT_RE_BITVAVO[pair] : null;
+  if (!c) return null;
+  return Math.round((2 * c[1] + Math.max(c[2], c[3])) * 10000) / 10000;
+}
+// Le pas de temps du RE : ses trades virtuels (03, seuil appris) se jugent au coût Bitvavo de leur paire ; les autres au barème de l'app.
+function _coutReTf(tf) { return (typeof S !== 'undefined' && S) ? tf === (S.realTimeframe || '15m') : false; }
+// Coût d'une paire dans le MODE COURANT : RE → Bitvavo (null : pas de marché) ; AA / EV → barème de l'app, inchangé.
+function _coutPairePct(pair) { return ('real' === S.tradingMode) ? _coutRePct(pair) : _ownStakeCostPct(); }
+// Expectancy NETTE de la paire dans le mode courant (ps multiplexé) — lue par les 3 modulateurs 10f. [GO RÉEL] en RE : au coût Bitvavo de la paire.
+function _pairNetExpectancy(ps) {
+  if ('real' === S.tradingMode) {
+    const pair = ps && S.pairStates ? Object.keys(S.pairStates).find(k => S.pairStates[k] === ps) : null, c = pair ? _coutRePct(pair) : null;
+    return (c === null) ? null : _netExpectancyPct(ps && ps.trades, c);
+  }
+  return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct());
+}
 // Bases solides RÉEL : net cumulé en $ des dernières clôtures AA + EV de la paire (walletStore sim + paperReal,
 // lu hors mode courant) ; net = brut − mise × coût. null si < COST_EXP_MIN_TRADES clôtures au total.
+// [GO RÉEL · 07/12/2026] lu par le RE seul (10f, 04) : en RE, net au coût Bitvavo de la paire ; pas de marché Bitvavo → null (pas de base).
 function _learnedNetUsd(pair) {
-  const costPct = _ownStakeCostPct();
+  const costPct = _coutPairePct(pair);
+  if (costPct === null) return null;
   const ws = S.walletStore || {};
   let n = 0, grossUsd = 0, netUsd = 0;
   ['sim', 'paperReal'].forEach(mk => {
@@ -108,7 +154,12 @@ function _costGateForOpen(pair, stakeUsdt, levBorrowed) {
   const ps = S.pairStates && S.pairStates[pair];
   const stake = Math.max(0, Number(stakeUsdt) || 0);
   const levRatio = stake > 0 ? Math.max(0, Number(levBorrowed) || 0) / stake : 0;
-  const costPct = _roundTripCostPct(S.feeConfig, levRatio, S.leverageBorrowRate);
+  let costPct = _roundTripCostPct(S.feeConfig, levRatio, S.leverageBorrowRate);
+  if ('real' === S.tradingMode) {   // [GO RÉEL · 07/12/2026] le coût Bitvavo de la paire (+ les intérêts du levier, comme avant)
+    const cr = _coutRePct(pair);
+    if (cr === null) return { veto: true, reason: 'pas de marché Bitvavo pour ' + pair + ' : le RE ne la trade pas en argent réel', costPct: null, gainPct: null, netGainPct: null, exp: null, stakeFactor: 1, stakeReason: null };
+    costPct = Math.round((cr + _roundTripCostPct({}, levRatio, S.leverageBorrowRate)) * 10000) / 10000;
+  }
   let volCV = null;
   try { const t = (typeof getTechSignals === 'function') ? getTechSignals(pair) : null; volCV = t && t.raw && t.raw.stddev ? t.raw.stddev.cv : null; } catch (e) { volCV = null; }
   const conviction = (ps && typeof lmsrP === 'function') ? Math.abs(lmsrP(ps) - 0.5) * 2 : 0;
@@ -124,3 +175,5 @@ window._pairNetExpectancy = _pairNetExpectancy;
 window._learnedNetUsd = _learnedNetUsd;
 window._costVerdict = _costVerdict;
 window._costGateForOpen = _costGateForOpen;
+window._coutRePct = _coutRePct; window._coutReTf = _coutReTf; window._coutPairePct = _coutPairePct;   // [GO RÉEL · 07/12/2026]
+window.COUT_RE_BITVAVO = COUT_RE_BITVAVO; window.COUT_RE_SOURCE = COUT_RE_SOURCE;

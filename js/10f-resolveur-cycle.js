@@ -394,7 +394,10 @@ function _resolvePairCycleCore(pair, ps) {
 
   const _fc      = S.feeConfig;
   const _reg     = S.taxConfig.regions[S.taxConfig.region];
-  const _feePct  = (_fc.takerRate + _fc.slippage) * 2 + _fc.fundingRate * 3;
+  // [GO RÉEL · 07/12/2026] en RE, le coût d'un aller-retour chez Bitvavo pour CETTE paire (10e6 _coutRePct, en %) ; pas de marché Bitvavo → aucune
+  // ouverture (coût infini : le gain net ne passe jamais ; 09c la refuse aussi). AA / EV : le barème de l'app, comme avant.
+  const _cRe     = ('real' === S.tradingMode && typeof _coutRePct === 'function') ? _coutRePct(pair) : undefined;
+  const _feePct  = (_cRe === undefined) ? (_fc.takerRate + _fc.slippage) * 2 + _fc.fundingRate * 3 : (_cRe === null ? Infinity : _cRe / 100);
   // Taux fiscal réellement applicable (régime normal/spéculatif détecté) — cohérent recordFees
   const _frBE = (typeof detectFiscalRegime === 'function') ? detectFiscalRegime() : { rate:(_reg?.rate||0), inclusion:(_reg?.inclusion||0) };
   const _taxPct  = (_frBE.inclusion||0) * (_frBE.rate||0);
