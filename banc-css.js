@@ -48,7 +48,7 @@ T('Z1 #page0 : sommaire collant (6 boutons → 6 zones), urgences, puis les 6 zo
 
 T('Z2 aucun bloc perdu : les ' + FIX.ids.length + ' id de #page0 (' + FIX.commit + ') présents une seule fois ; HTML sans id en double ; balises équilibrées', () => {
   const now = idsOf(p0);
-  const RETIRES = ['tlBar', 'tlBarLiveDot', 'tlBarCounter', 'tlBarPnl', 'tlGrid', 'tlReel'];   // [GO SANS VOIX · 21/11/2026] barre « Tendance longue » retirée sur demande de Rams (10:13 « Enlève les voix »)
+  const RETIRES = ['tlReel'];   // [GO SANS VOIX · 21/11/2026] barre « Tendance longue » retirée ; [GO TENDANCE RÉELLE 2 · 07/12/2026] revenue (Rams 20:31), sans #tlReel (15b débranché)
   const manque = FIX.ids.filter(i => !now.includes(i) && !RETIRES.includes(i)); assert.deepStrictEqual(manque, [], 'perdus');
   RETIRES.forEach(i => assert.ok(!now.includes(i), i + ' encore là'));
   const all = idsOf(html), dbl = [...new Set(all.filter((x, i) => all.indexOf(x) !== i))]; assert.deepStrictEqual(dbl, [], 'doublons');
