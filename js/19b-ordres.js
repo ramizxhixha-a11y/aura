@@ -540,7 +540,7 @@
     }).catch(function (e) { st.err = txt(e && e.message, 120); peindre(); });
   }
 
-  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, regler: regler, transferer: transferer, injecter: injecter, gardes: gardes, REGLAGES: Object.keys(REGLAGES), refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, joue: joue, bonjour: bonjour, suivreAuto: suivreAuto, bouton: bouton });
+  window._auraOrdres = Object.freeze({ V: V, CMDS: CMDS.slice(), ecran: ecran, recevoir: recevoir, envoyer: envoyer, auto: auto, play: play, fermer: fermer, ouvrir: ouvrir, regler: regler, transferer: transferer, injecter: injecter, gardes: gardes, REGLAGES: Object.keys(REGLAGES), refuse: refuse, appairer: appairer, rafraichir: rafraichir, kid: kid, monId: function () { return maCle(false).then(function (c) { return c ? c.id : null; }); }, joue: joue, bonjour: bonjour, suivreAuto: suivreAuto, bouton: bouton });
   gardes(); setTimeout(gardes, 2000);   // [GO TÉLÉCOMMANDE] les fonctions déclarées après ce module sont enveloppées à la seconde passe
   if (role === 'tablette') {
     setTimeout(rafraichir, 4000);

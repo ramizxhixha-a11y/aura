@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 15 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 16 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -91,10 +91,10 @@ async function scenario(fichier) {
   let auto = true, poche = POCHE, voulu = {};
   const tic = async (ordres) => { NOW += 5000; return R.tic({ pret: true, auto, poche, voulu, ordres: ordres || [] }); };
   const P = page19e('ecran', {});
-  const blob = await P.chiffrer(srv.pub, CLE, SECRET);
+  const blob = await P.chiffrer(srv.pub, CLE, SECRET, tab.id);
   // lier : témoin d'abord (clé chiffrée pour un AUTRE serveur)
   const autreSrv = await clesServeur();
-  let s = await tic([await signe(tab, Object.assign({ action: 'cle' }, await P.chiffrer(autreSrv.pub, CLE, SECRET)), { t: NOW })]);
+  let s = await tic([await signe(tab, Object.assign({ action: 'cle' }, await P.chiffrer(autreSrv.pub, CLE, SECRET, tab.id)), { t: NOW })]);
   ok('lier : clé chiffrée pour un autre serveur → refusée', !s.lie && /clé refusée/.test(s.err && s.err.m));
   s = await tic([await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })]);
   ok('lier : clé liée, solde lu (110 €)', s.lie && s.empreinte === 'a1b2c3' && s.soldes && s.soldes.EUR === 110);
@@ -108,6 +108,10 @@ async function scenario(fichier) {
   s = await tic([await signe(tab, { action: 'essai' }, { t: NOW - 20 * 60000 })]); ok('ordre de 20 min → refusé (périmé)', /périmé/.test(s.err.m) && F.ordres.length === n0);
   s = await tic([await signe(tab, { action: 'essai' }, { t: NOW, cmd: 'auto' })]); ok('autre commande signée → refusée', /corps hors forme/.test(s.err.m) && F.ordres.length === n0);
   s = await tic([await signe(tab2, { action: 'essai' }, { t: NOW })]); ok('autre tablette épinglée (un push) : refusée tant que la clé est liée par la 1re', /seule la tablette/.test(s.err.m) && F.ordres.length === n0);
+  const blobRams2 = await P.chiffrer(srv.pub, CLE, SECRET, tab.id);   // chiffré par la tablette de Rams, jamais envoyé : l'intrus le rejoue sous SA signature
+  s = await tic([await signe(tab2, Object.assign({ action: 'cle' }, blobRams2), { t: NOW })]);
+  ok('clé chiffrée de Rams rejouée par une autre tablette : refusée (liée à la tablette qui l\'a chiffrée)', /autre tablette/.test(s.err.m) && s.lie && F.ordres.length === n0);
+  s = await tic([await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })]); ok('même clé chiffrée renvoyée : refusée (jamais deux fois)', /déjà servi/.test(s.err.m));
   // essai 6 €
   const e1 = await signe(tab, { action: 'essai' }, { t: NOW });
   s = await tic([e1]);
@@ -186,10 +190,10 @@ async function scenario(fichier) {
   });
   await T('R2 · clé chiffrée par 19e (WebCrypto) = déchiffrée par le lanceur (Node) ; témoins : autre clé serveur, un octet changé', async () => {
     const { dechiffrer } = require('./serveur/reel.js'), srv = await clesServeur(), autre = await clesServeur(), P = page19e('ecran', {});
-    const k = 'K'.repeat(64), sct = 's'.repeat(128), b = await P.chiffrer(srv.pub, k, sct);
-    assert.deepStrictEqual(dechiffrer(srv.priv, b), { k, s: sct });
-    assert.throws(() => dechiffrer(autre.priv, b));
-    const c = Buffer.from(b.c, 'base64url'); c[3] ^= 1; assert.throws(() => dechiffrer(srv.priv, Object.assign({}, b, { c: b64u(c) })));
+    const k = 'K'.repeat(64), sct = 's'.repeat(128), kid = '0123456789abcdef', b = await P.chiffrer(srv.pub, k, sct, kid);
+    assert.deepStrictEqual(dechiffrer(srv.priv, b, kid), { k, s: sct });
+    assert.throws(() => dechiffrer(autre.priv, b, kid)); assert.throws(() => dechiffrer(srv.priv, b, 'fedcba9876543210'), /autre tablette|unable|auth/i);
+    const c = Buffer.from(b.c, 'base64url'); c[3] ^= 1; assert.throws(() => dechiffrer(srv.priv, Object.assign({}, b, { c: b64u(c) }), kid));
     assert.ok(JSON.stringify(b).indexOf(k) < 0 && JSON.stringify(b).indexOf(sct) < 0);
   });
   const C = await scenario(path.join(ROOT, 'serveur', 'reel.js'));
@@ -204,6 +208,22 @@ async function scenario(fichier) {
     const P0 = page19e('serveur', S, false), e0 = P0.pourLanceur();   // page pas prête : ni voulu ni poche (le lanceur ne fait rien sur la poche)
     assert.strictEqual(e0.pret, false); assert.strictEqual(e0.voulu, null); assert.strictEqual(e0.poche, null);
     assert.ok(page19e('ecran', S, true).deposer('20261207-000002-aaaaaa', '{}', { action: 'lire' })._err);   // un écran ne garde aucun ordre
+  });
+  await T('R5b · chaque geste montre son texte EN ENTIER (19b le coupe à 600 caractères) ; « Lier » dit que seule cette tablette commandera', () => {
+    const S = { reelBitvavo: { kMin: 88, essaiEur: 6, ip: '203.0.113.200', pos: { 'BTC-USDC': {}, 'ETH-USDC': {}, 'SOL-USDC': {}, 'XRP-USDC': {}, 'ADA-USDC': {}, 'DOGE-USDC': {}, 'PEPE-USDC': {}, 'AVAX-EUR': {}, 'LINK-EUR': {}, 'BNB-EUR': {}, 'DOT-EUR': {} } } };
+    const W = page19e('ecran', S), vus = [];
+    const ctxW = Object.getPrototypeOf(W) === null ? null : null; void ctxW;
+    // le module lit window._auraOrdres au moment du geste : on le pose dans la même vm
+    const s10 = rd('js/10e6-frais-slippage.js'), a = s10.indexOf('const COUT_RE_BITVAVO'), b = s10.indexOf('});', a) + 3;
+    const ctx = { window: { __AURA_ROLE: 'ecran', _auraOrdres: { ecran: () => true, envoyer: (cmd, x, quoi, detail) => { vus.push([x.action, detail]); return true; } } }, S, crypto: crypto.webcrypto, TextEncoder,
+      btoa: x => Buffer.from(x, 'binary').toString('base64'), setInterval: () => 0, document: { getElementById: () => null, activeElement: null }, Object, JSON, String, Math, isFinite, parseFloat, Uint8Array, Promise };
+    vm.createContext(ctx); vm.runInContext(s10.slice(a, b), ctx); vm.runInContext(rd('js/19e-reel.js'), ctx);
+    ['lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'].forEach(g => ctx.window._auraReel.faire(g));
+    assert.strictEqual(vus.length, 6);
+    vus.forEach(([g, d]) => assert.ok(typeof d === 'string' && d.length <= 600, g + ' : ' + (d && d.length) + ' caractères'));
+    assert.ok(/ne touche pas à la main/.test(vus[2][1]) && /TANT QUE l'EV est en play/.test(vus[2][1]));
+    const lier = rd('js/19e-reel.js').match(/'La clé part CHIFFRÉE[^']*(?:\\'[^']*)*'/);
+    assert.ok(lier && lier[0].length + 15 <= 600 && /Seule CETTE tablette/.test(lier[0]));
   });
   await T('R6 · listes cohérentes : marchés de serveur/reel.js = COUT_RE_BITVAVO de 10e6 (sans USDC-EUR), même monnaie ; 7 USDC + 4 EUR', () => {
     const { MARCHES, CONV } = require('./serveur/reel.js'), s10 = rd('js/10e6-frais-slippage.js');
@@ -232,7 +252,8 @@ async function scenario(fichier) {
     ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));', 'const q = dispo(R.base);'],
     ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
     ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false; else alerte(', 'catch (e) { T.inconnu = false; if (e.inconnu) alerte('],
-    ['autre tablette épinglée obéie', "if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid) return erreur(", "if (false) return erreur("],
+    ['autre tablette épinglée obéie', "if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid)) return erreur(", "if (false) return erreur("],
+    ['clé chiffrée non liée à sa tablette (ni données authentifiées, ni kid relu)', "if (j.kid !== kid) throw new Error('clé chiffrée par une autre tablette');", '', " d.setAAD(Buffer.from(INFO + '|' + kid, 'utf8'));", ''],
     ['deux entrées en moins de 6 jours', 'if (E.entrees[m] && now() - E.entrees[m] < ENTREE_ECART_MS) {', 'if (false) {'],
     ['« Tout vendre » attend 2 min', 'if (!force && p.venteAt', 'if (p.venteAt'],
     ['pas de drapeau pessimiste avant l\'envoi', 'T.avant = dispo(R.base); T.inconnu = true;', 'T.avant = dispo(R.base);'],
@@ -241,10 +262,11 @@ async function scenario(fichier) {
     ['vente refusée retentée toutes les 5 s', 'if (!force && p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;', ''],
     ['réarmer sur une poche neuve avec des positions', "if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur(", "if (false) return erreur("],
   ];
-  for (const [nom, a, b] of MUTANTS) {
+  for (const [nom, a, b, a2, b2] of MUTANTS) {
     await T('R8 · témoin tué : ' + nom, async () => {
       assert.strictEqual(src.split(a).length, 2, 'motif introuvable ou multiple : ' + a);
-      const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mut-')), 'reel.js'); fs.writeFileSync(f, src.replace(a, b));
+      if (a2) assert.strictEqual(src.split(a2).length, 2, 'motif introuvable ou multiple : ' + a2);
+      const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'mut-')), 'reel.js'); fs.writeFileSync(f, a2 ? src.replace(a, b).replace(a2, b2) : src.replace(a, b));
       const C2 = await scenario(f); assert.ok(C2.some(x => !x[1]), 'le mutant passe le scénario : la garde n\'est pas mesurée');
     });
   }

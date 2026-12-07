@@ -503,6 +503,7 @@ async function principal() {
     (async () => { while (!arret) { await dort(REEL_MS); if (arret) break; if (!page) continue;
       try {
         const e = await borne(page.evaluate(() => (window._auraReel && typeof window._auraReel.pourLanceur === 'function') ? window._auraReel.pourLanceur() : null), 15000, 'réel');
+        if (arret) break;   // le lanceur s'arrête : aucun nouveau tic après occupe()
         const st = await reel.tic(e);
         if (page) await borne(page.evaluate(s => { if (window._auraReel && typeof window._auraReel.statut === 'function') window._auraReel.statut(s); }, st), 15000, 'réel statut');
       } catch (err) { journal('réel :', err.message); } } })();

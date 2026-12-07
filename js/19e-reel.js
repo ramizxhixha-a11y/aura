@@ -45,14 +45,15 @@
   function b64u(u8) { var s = ''; for (var i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
   function utf8(s) { return new TextEncoder().encode(s); }
   // → { e: { x, y }, n, iv, c } : rien ne permet de relire la clé sans la clé privée du serveur (ETAT/lien-cle.json)
-  async function chiffrer(srv, k, s) {
+  // kid = la clé d'ordres de CETTE tablette : dans le clair ET en données authentifiées — le lanceur refuse le blob signé par une autre tablette (relecture N1)
+  async function chiffrer(srv, k, s, kid) {
     var pub = await crypto.subtle.importKey('jwk', { kty: 'EC', crv: 'P-256', x: srv.x, y: srv.y, ext: true }, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
     var eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
     var bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: pub }, eph.privateKey, 256);
     var sel = crypto.getRandomValues(new Uint8Array(32)), iv = crypto.getRandomValues(new Uint8Array(12));
     var hk = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
     var K = await crypto.subtle.deriveKey({ name: 'HKDF', hash: 'SHA-256', salt: sel, info: utf8(INFO) }, hk, { name: 'AES-GCM', length: 256 }, false, ['encrypt']);
-    var c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv }, K, utf8(JSON.stringify({ k: k, s: s }))));
+    var c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv, additionalData: utf8(INFO + '|' + kid) }, K, utf8(JSON.stringify({ k: k, s: s, kid: kid }))));
     var e = await crypto.subtle.exportKey('jwk', eph.publicKey);
     return { e: { x: e.x, y: e.y }, n: b64u(sel), iv: b64u(iv), c: b64u(c) };
   }
@@ -72,7 +73,7 @@
     essai: function () { var s = st(); envoyer({ action: 'essai' }, 'Bitvavo : essai ' + ((s && s.essaiEur) || 6) + ' €', 'VRAI ORDRE : achat de ' + ((s && s.essaiEur) || 6) + ' € de BTC (marché BTC-EUR) sur ton compte Bitvavo, puis revente aussitôt.\nCoût attendu : quelques centimes (frais 0,25 % × 2 + écart).'); },
     armer: function () {
       var s = st();
-      envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'AURA passera de VRAIS ordres sur ton compte Bitvavo :\n• il ACHÈTE quand la poche tendance entre (LONG), il REVEND quand elle sort ;\n• il prend TOUS les euros et USDC libres du compte (au moins ' + ((s && s.kMin) || 88) + ' €) ; une part des euros est d\'abord changée en USDC (7 paires sur 11 se traitent en USDC) ;\n• mise par paire = argent libre ÷ 11 places (7 en USDC, 4 en euros), jamais plus que le solde ;\n• seules les entrées de la poche APRÈS cet armement sont achetées, une par paire et par semaine au plus ;\n• achats seulement en AUTO. Désarmer arrête les achats ; les sorties de la poche restent suivies TANT QUE l\'EV est en play (c\'est elle qui décide) ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
+      envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo :\n• ACHAT quand la poche tendance entre (LONG), VENTE quand elle sort ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = argent libre ÷ 11, jamais plus que le solde ;\n• seulement les entrées APRÈS l\'armement, une par paire et par semaine ;\n• achats seulement en AUTO ; sorties suivies TANT QUE l\'EV est en play ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
     },
     desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
     vendre_tout: function () {
@@ -83,9 +84,10 @@
     lier: function () {
       var ik = el('reelCle'), is = el('reelSecret'), k = ik ? ik.value.trim() : '', s = is ? is.value.trim() : '';
       if (!/^[A-Za-z0-9]{32,128}$/.test(k) || !/^[A-Za-z0-9]{32,256}$/.test(s)) { toast('💶 colle la clé API et le secret de Bitvavo (lettres et chiffres)', 5000, 'warn'); return; }
-      cleServeur().then(function (srv) { return chiffrer(srv, k, s); }).then(function (blob) {
+      var O = window._auraOrdres; if (!O || typeof O.monId !== 'function') { toast('💶 module des ordres absent', 4000, 'warn'); return; }
+      Promise.all([cleServeur(), O.monId()]).then(function (r) { if (!r[1]) throw new Error('tablette pas appairée'); return chiffrer(r[0], k, s, r[1]); }).then(function (blob) {
         if (ik) ik.value = ''; if (is) is.value = '';
-        envoyer(Object.assign({ action: 'cle' }, blob), 'Bitvavo : lier la clé ' + k.slice(0, 6) + '…', 'La clé part CHIFFRÉE pour le serveur seul : ni la page du serveur, ni les backups, ni GitHub ne la voient en clair.\nAvant, dans Bitvavo : droits « Voir » + « Trader » seulement, « Retrait » DÉSACTIVÉ, liste blanche d\'IP = ' + IP() + '.');
+        envoyer(Object.assign({ action: 'cle' }, blob), 'Bitvavo : lier la clé ' + k.slice(0, 6) + '…', 'La clé part CHIFFRÉE pour le serveur seul : ni la page du serveur, ni les backups, ni GitHub ne la voient en clair. Seule CETTE tablette pourra ensuite armer, désarmer ou tout vendre.\nAvant, dans Bitvavo : droits « Voir » + « Trader » seulement, « Retrait » DÉSACTIVÉ, liste blanche d\'IP = ' + IP() + '.');
       }, function (e) { toast('💶 chiffrement impossible : ' + txt(e && e.message, 120), 6000, 'warn'); });
     }
   };
@@ -137,6 +139,6 @@
   // l'écran repeint toutes les 5 s, sauf pendant la saisie de la clé (le repeint viderait les champs)
   setInterval(function () { try { var a = document.activeElement; if (a && (a.id === 'reelCle' || a.id === 'reelSecret')) return; var i = el('reelCle'), j = el('reelSecret'); if ((i && i.value) || (j && j.value)) return; peindre(); } catch (e) {} }, 5000);
 
-  window._auraReel = Object.freeze({ V: V, role: role, deposer: deposer, pourLanceur: pourLanceur, statut: statut, chiffrer: chiffrer, voulu: voulu, peindre: peindre, toggle: toggle, GESTES: Object.keys(GESTES) });
+  window._auraReel = Object.freeze({ V: V, role: role, faire: function (g) { if (GESTES[g]) GESTES[g](); }, deposer: deposer, pourLanceur: pourLanceur, statut: statut, chiffrer: chiffrer, voulu: voulu, peindre: peindre, toggle: toggle, GESTES: Object.keys(GESTES) });
   window._reelToggle = toggle;
 })();

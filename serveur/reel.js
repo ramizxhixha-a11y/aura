@@ -66,15 +66,17 @@ function ipv4() {
   return null;
 }
 // déchiffre la clé envoyée par la tablette (fonction pure : banc-reel la croise avec le chiffrement WebCrypto de 19e)
-function dechiffrer(priv, blob) {
+function dechiffrer(priv, blob, kid) {
+  if (!RE_KID.test(String(kid))) throw new Error('tablette inconnue');
   if (!blob || !pubValide(Object.assign({ kty: 'EC', crv: 'P-256' }, blob.e)) || !RE_B64U.test(String(blob.n)) || !RE_IV.test(String(blob.iv)) || !RE_CHIFFRE.test(String(blob.c))) throw new Error('clé chiffrée hors forme');
   const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: blob.e.x, y: blob.e.y }, format: 'jwk' });
   const sec = crypto.diffieHellman({ privateKey: priv, publicKey: pub });
   const K = Buffer.from(crypto.hkdfSync('sha256', sec, deB64u(blob.n), Buffer.from(INFO, 'utf8'), 32));
   const c = deB64u(blob.c); if (c.length < 17) throw new Error('clé chiffrée trop courte');
-  const d = crypto.createDecipheriv('aes-256-gcm', K, deB64u(blob.iv)); d.setAuthTag(c.subarray(c.length - 16));
-  const j = JSON.parse(Buffer.concat([d.update(c.subarray(0, c.length - 16)), d.final()]).toString('utf8'));
+  const d = crypto.createDecipheriv('aes-256-gcm', K, deB64u(blob.iv)); d.setAuthTag(c.subarray(c.length - 16)); d.setAAD(Buffer.from(INFO + '|' + kid, 'utf8'));   // liée à la tablette qui l'a chiffrée (relecture N1)
+  let j; try { j = JSON.parse(Buffer.concat([d.update(c.subarray(0, c.length - 16)), d.final()]).toString('utf8')); } catch (e) { throw new Error('clé chiffrée illisible : chiffrée pour un autre serveur ou par une autre tablette'); }
   if (!j || !RE_CLE_API.test(String(j.k)) || !RE_SECRET.test(String(j.s))) throw new Error('clé ou secret hors forme (lettres et chiffres attendus)');
+  if (j.kid !== kid) throw new Error('clé chiffrée par une autre tablette');
   return { k: String(j.k), s: String(j.s) };
 }
 
@@ -116,7 +118,7 @@ function creerReel(dep) {
   }
   function cleEnClair() {
     if (!E.cle) throw new Error('aucune clé Bitvavo liée');
-    try { return dechiffrer(dep.clePrivee(), E.cle); }
+    try { return dechiffrer(dep.clePrivee(), E.cle, E.cle.kid); }
     catch (e) { alerte('cle', 'clé Bitvavo indéchiffrable (clé du serveur changée ?) : relie-la depuis la tablette'); throw new Error('clé Bitvavo indéchiffrable : relie-la depuis la tablette'); }
   }
   async function lireSoldes(force) {
@@ -208,15 +210,20 @@ function creerReel(dep) {
     return { a: c.args, kid: f.cle };
   }
   // une clé liée n'obéit qu'à la tablette qui l'a liée : une clé ajoutée plus tard à serveur/cerveau.json (un push) ne peut ni armer, ni essai, ni tout vendre (relecture I4)
+  function epinglee(id) { try { return (dep.cles() || []).some(c => c && c.id === id); } catch (e) { return true; } }
   async function agir(a, qui) {
-    if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid) return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel');
+    if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid)) return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel');
     switch (a.action) {
       case 'cle': {
-        let cle; try { cle = dechiffrer(dep.clePrivee(), a); } catch (e) { return erreur('clé refusée : ' + e.message); }
+        if (E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid) && Object.keys(E.pos).length) return erreur('lier refusé : des positions sont en cours, liées par la tablette ' + E.cle.kid + ' — elle seule peut relier, ou « Tout vendre » d\'abord');
+        if ((E.sels || []).indexOf(a.n) >= 0) return erreur('clé refusée : cette clé chiffrée a déjà servi (jamais deux fois)');
+        let cle; try { cle = dechiffrer(dep.clePrivee(), a, qui); } catch (e) { return erreur('clé refusée : ' + e.message); }
+        E.sels = (E.sels || []).concat([a.n]).slice(-50);
         const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c, kid: qui };
+        const enAttente = Object.keys(E.tentes).filter(m => E.tentes[m] && E.tentes[m].inconnu);
         try { await lireSoldes(true); }
         catch (e) { E.cle = ancien; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
-        if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && Object.keys(E.pos).length) { noter({ quoi: 'autre clé : positions de l\'ancienne clé oubliées (' + Object.keys(E.pos).join(', ') + ') — à vendre dans l\'appli Bitvavo', ok: false }); E.pos = {}; E.tentes = {}; E.arme = false; }
+        if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && Object.keys(E.pos).length) { noter({ quoi: 'autre clé : positions de l\'ancienne clé oubliées (' + Object.keys(E.pos).concat(enAttente).join(', ') + ') — à vendre dans l\'appli Bitvavo', ok: false }); alerte('cle', 'autre clé liée : positions de l\'ancienne oubliées'); E.pos = {}; E.tentes = {}; E.arme = false; }
         E.empreinte = cle.k.slice(0, 6); E.err = null; noter({ quoi: 'clé liée', ok: true, empreinte: E.empreinte }); garder(); return true;
       }
       case 'lire': try { await lireSoldes(true); E.err = null; return true; } catch (e) { return erreur(e.message); }
@@ -290,6 +297,7 @@ function creerReel(dep) {
       if (n >= PAR_TIC) return;
       const t0 = voulu[m], q = MARCHES[m];
       if (E.pos[m] || t0 < E.armeAt) continue;
+      if (E.tentes[m] && E.tentes[m].inconnu) continue;   // un achat encore à trancher n'est jamais écrasé par une nouvelle entrée (relecture N4)
       const T = E.tentes[m] && E.tentes[m].t0 === t0 ? E.tentes[m] : (E.tentes[m] = { t0, n: 0, t: 0 });
       if (T.inconnu) continue;   // tranché par trancher()
       if (E.entrees[m] && now() - E.entrees[m] < ENTREE_ECART_MS) { if (T.n < ESSAIS_MAX) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' refusée : déjà une entrée il y a moins de 6 jours (la poche décide une fois par semaine)'); garder(); } continue; }
@@ -330,7 +338,7 @@ function creerReel(dep) {
     }
     if (E.arme && E.poche !== null && vuPoche !== null && vuPoche !== E.poche) { E.arme = false; noter({ quoi: 'désarmé : la poche tendance a été remise à zéro (rien n\'est vendu)', ok: false }); erreur('poche tendance remise à zéro : désarmé, rien vendu'); garder(); }
     const voulu = e && e.pret === true ? voulValide(e.voulu) : null;
-    if (e && e.pret === true && e.voulu && !voulu && E.cle) erreur('poche tendance illisible (marché hors liste ou date impossible) : rien n\'est suivi, ni entrée ni sortie');
+    if (e && e.pret === true && e.voulu && !voulu && E.cle) { erreur('poche tendance illisible (marché hors liste ou date impossible) : rien n\'est suivi, ni entrée ni sortie'); alerte('poche', 'poche tendance illisible : sorties gelées'); }
     if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message); } }
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
     if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message); } }
