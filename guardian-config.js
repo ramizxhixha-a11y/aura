@@ -58,10 +58,12 @@ window.GUARDIAN_CONFIG = {
     {
       id: 'automanu',
       label: 'Mode AUTO/MANU',
-      stateRead: s => s ? (s.botAutoMode ? 'AUTO' : 'MANU') : null,
+      // [GO CORRECTION · 07/12/2026] l'en-tête écrit « MAN » (02, 04, 07, 09k depuis la refonte de l'en-tête) : Guardian attendait « MANU » → « INCOHÉRENCE »
+      // critique dès que Rams passe en MANU (*app* serveur 07/12 00:38 UTC), et sa réparation « affichage » échouait en boucle (le rendu était juste)
+      stateRead: s => s ? (s.botAutoMode === false ? 'MAN' : 'AUTO') : null,
       uiRead: () => {
         const t = document.getElementById('modeLabelText');
-        return t ? t.textContent.trim().toUpperCase() : null;
+        return t ? t.textContent.trim().toUpperCase().replace(/^MANU$/, 'MAN') : null;
       },
       file: '02-state-init.js',
       fix: "Le libellé du bouton AUTO/MANU doit refléter S.botAutoMode. Vérifier toggleMode() et le render du header."

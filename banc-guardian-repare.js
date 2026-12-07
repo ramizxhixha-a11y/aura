@@ -25,19 +25,19 @@ function page(o) {
     navigator: { onLine: true }, _stateReady: true,
     _isModeRunning: m => (o.joue === false ? false : m === 'paperReal'),
     renderAll: () => { appels.render++; }, _auraSentry: { signal: t => appels.signaux.push(t) },
-    document: { currentScript: { src: 'https://ramizxhixha-a11y.github.io/aura/guardian-core.js?v=' + TOK }, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] } };
+    document: { currentScript: { src: 'https://ramizxhixha-a11y.github.io/aura/guardian-core.js?v=' + TOK }, getElementById: id => (o.dom && Object.prototype.hasOwnProperty.call(o.dom, id) ? { textContent: o.dom[id] } : null), querySelector: () => null, querySelectorAll: () => [] } };
   if (o.role === 'serveur' || o.role === undefined) ctx.__AURA_ROLE = 'serveur';
   if (o.role === 'cerveau') ctx._auraCerveau = { ecran: () => false, peutAgir: () => true };
   if (o.role === 'ecran') ctx._auraCerveau = { ecran: () => true, peutAgir: () => false };
   ctx.window = ctx; ctx.globalThis = ctx; vm.createContext(ctx);
   const ageSauve = o.ageSauve || 0, agePrix = o.agePrix === undefined ? 10000 : o.agePrix;
-  vm.runInContext('var S = { cycle: 100, savedAt: new Date(Date.now() - ' + ageSauve + ').toISOString(), running: true, walletStore: { sim: {}, paperReal: {}, real: {} }, chainLog: [], perfLog: {}, agents: [], portfolio: 100, cashAccount: 10, tradingAccount: 90 };'
+  vm.runInContext('var S = { botAutoMode: ' + (o.auto === false ? 'false' : 'true') + ', cycle: 100, savedAt: new Date(Date.now() - ' + ageSauve + ').toISOString(), running: true, walletStore: { sim: {}, paperReal: {}, real: {} }, chainLog: [], perfLog: {}, agents: [], portfolio: 100, cashAccount: 10, tradingAccount: 90 };'
     + 'window.RT = { _lastRealPriceTs: Date.now() - ' + agePrix + ' }; let _fetchInProgress = ' + (o.pendue ? 'true' : 'false') + '; let _priceRetryDelay = 32000;', ctx);
   ctx.saveState = async () => { appels.save++; vm.runInContext('S.savedAt = new Date().toISOString();', ctx); ls.nexus_state_v2 = JSON.stringify({ cycle: 100 }); idb.cycle = 100; };
   ctx.fetchLivePrices = async () => { appels.prix++; appels.pendueAuMoment = vm.runInContext('_fetchInProgress', ctx); if (o.prixRevient !== false) ctx.RT._lastRealPriceTs = Date.now(); };
   ls.nexus_state_v2 = JSON.stringify({ cycle: 100 });
   ls.guardian_datadl_meta = JSON.stringify({ enabled: true, everyMin: 180, last: Date.now() });
-  vm.runInContext(rd('guardian-config.js'), ctx, { filename: 'guardian-config.js' });
+  vm.runInContext(o.config || rd('guardian-config.js'), ctx, { filename: 'guardian-config.js' });
   vm.runInContext(o.core || rd('guardian-core.js'), ctx, { filename: 'guardian-core.js' });
   return { ctx, G: ctx.GuardianCore, ls, appels, idb, S: () => vm.runInContext('S', ctx) };
 }
@@ -163,6 +163,16 @@ T('B11 veille ∞ (13) : la page du SERVEUR n\'entre jamais en veille (wake lock
   };
   let x = await jouer(true, true); assert.strictEqual(x.enfants, 0, 'serveur : pas de voile'); assert.strictEqual(x.rejets.length, 0);
   x = await jouer(false, true); assert.strictEqual(x.enfants, 1, 'tablette : la veille s\'ouvre'); assert.strictEqual(x.rejets.length, 0, 'refus du wake lock attrapé');
+});
+
+T('B12 Guardian CORRIGÉ : l\'en-tête écrit « MAN » en MANU — cohérent (plus de critique ni de réparation « affichage » en boucle) ; « AUTO » affiché alors que l\'état dit MANU → critique (la sonde voit toujours un vrai écart) ; témoin : la config d\'avant criait « INCOHÉRENCE » sur « MAN » (*app* serveur 07/12 00:38 UTC)', async () => {
+  const coh = r => de(r, 'Cohérence UI↔état').filter(x => /AUTO\/MANU/.test(x.title));
+  let P = page({ auto: false, dom: { modeLabelText: 'MAN' } }); let r = await P.G.runAll();
+  assert.ok(coh(r).length === 1 && coh(r)[0].level === 'ok', JSON.stringify(coh(r))); assert.strictEqual(await P.G.reparerAuto(r), null);
+  P = page({ auto: true, dom: { modeLabelText: 'AUTO' } }); r = await P.G.runAll(); assert.strictEqual(coh(r)[0].level, 'ok');
+  P = page({ auto: false, dom: { modeLabelText: 'AUTO' } }); r = await P.G.runAll(); assert.strictEqual(coh(r)[0].level, 'crit', 'un vrai écart reste vu');
+  const avantCfg = require('child_process').execFileSync('git', ['show', 'f811e36:guardian-config.js'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  P = page({ auto: false, dom: { modeLabelText: 'MAN' }, config: avantCfg }); r = await P.G.runAll(); assert.strictEqual(coh(r)[0].level, 'crit', 'le banc voit le défaut d\'avant');
 });
 
 (async () => {
