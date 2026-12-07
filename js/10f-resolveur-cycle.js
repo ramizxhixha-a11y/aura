@@ -264,7 +264,7 @@ function _resolvePairCycleCore(pair, ps) {
   // 10e6 : brut % de la mise − coût aller-retour taker+slippage×2 + funding×3) : expectancy nette < 0
   // → la paire doit prouver +0,10 de conviction en plus. Même déclencheur que la demi-mise 09c.
   // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.
-  const _netExp     = _pairNetExpectancy(ps);
+  const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire
   const _expPenalty = (_netExp && _netExp.netPct < 0) ? 0.10 : 0;
   // [P1 · 05/09/2026] BRIQUE 1 DU PONT — BONUS DE DIVERSIFICATION : si le pari candidat
   // (sens du signal) est anti-corrélé (< −0.80, corrélation effective = Pearson des

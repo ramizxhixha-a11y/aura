@@ -57,13 +57,15 @@ T('B3 · bases solides du RE (_learnedNetUsd, 10f / 04) : nettes au coût Bitvav
   t.S.tradingMode = 'paperReal'; const e = t.c._learnedNetUsd('BTC/USDT'); assert.ok(Math.abs(e.netUsd - 12 * (0.20 - 0.275)) < 1e-9 && e.netUsd < 0, 'témoin : ' + JSON.stringify(e));
 });
 
-T('B4 · espérance nette de la paire (10f) : en RE au coût Bitvavo de SA paire (retrouvée dans S.pairStates) ; TÉMOIN : en EV, barème de l\'app', () => {
+T('B4 · espérance nette de la paire (10f la passe avec la paire) : en RE au coût Bitvavo de CETTE paire ; TÉMOIN : en EV, barème de l\'app', () => {
   const t = mk(), cl = Array.from({ length: 10 }, () => ({ type: 'position', stakeUsdt: 50, pnlUsdt: 0.1 }));   // +0,20 % brut
-  const ps = { trades: cl }, pg = { trades: cl }; t.S.pairStates = { 'BTC/USDT': ps, 'GBP/USDT': pg };
-  const x = t.c._pairNetExpectancy(ps); assert.strictEqual(x.netPct, Math.round((0.2 - t.c._coutRePct('BTC/USDT')) * 1000) / 1000); assert.ok(x.netPct > 0);
-  assert.strictEqual(t.c._pairNetExpectancy(pg), null, 'pas de marché Bitvavo : neutre (la porte 09c refuse déjà la paire)');
-  assert.strictEqual(t.c._pairNetExpectancy({ trades: cl }), null, 'ps inconnu : neutre');
-  t.S.tradingMode = 'paperReal'; assert.strictEqual(t.c._pairNetExpectancy(ps).netPct, Math.round((0.2 - 0.275) * 1000) / 1000, 'témoin EV');
+  const ps = { trades: cl };
+  const x = t.c._pairNetExpectancy(ps, 'BTC/USDT'); assert.strictEqual(x.netPct, Math.round((0.2 - t.c._coutRePct('BTC/USDT')) * 1000) / 1000); assert.ok(x.netPct > 0);
+  assert.ok(t.c._pairNetExpectancy(ps, 'PEPE/USDT').netPct < 0, 'PEPE : négatif');
+  assert.strictEqual(t.c._pairNetExpectancy(ps, 'GBP/USDT'), null, 'pas de marché Bitvavo : neutre (la porte 09c refuse déjà la paire)');
+  assert.strictEqual(t.c._pairNetExpectancy(ps), null, 'sans paire : neutre');
+  t.S.tradingMode = 'paperReal'; assert.strictEqual(t.c._pairNetExpectancy(ps).netPct, Math.round((0.2 - 0.275) * 1000) / 1000, 'témoin EV (la paire n\'y change rien)');
+  assert.ok(/_pairNetExpectancy\(ps, pair\)/.test(rd('js/10f-resolveur-cycle.js')), '10f passe la paire');
 });
 
 // trades virtuels : entrée 100, toutes les bougies closes à 100,5 (+0,5 %), aucune perte max touchée
@@ -99,6 +101,18 @@ T('B8 · porte « gain net » de 10f (TP − frais − impôt ≥ 0,15 %) : en R
   assert.strictEqual(run('real', 'PEPE/USDT'), mk().c._coutRePct('PEPE/USDT') / 100);
   assert.strictEqual(run('real', 'GBP/USDT'), Infinity);
   assert.ok(Math.abs(run('paperReal', 'BTC/USDT') - 0.00275) < 1e-12, 'témoin EV'); assert.ok(Math.abs(run('sim', 'GBP/USDT') - 0.00275) < 1e-12, 'témoin AA');
+});
+
+T('B9 · veto « paire perdante » du RE (≥ 10 clôtures RE, net ≤ −2 × coût) : jamais plus lâche qu\'avant — coût du veto = le plus petit du coût Bitvavo et du barème de l\'app (relecture du 07/12) ; TÉMOIN : sans ce minimum, PEPE à −0,5 % brut passait', () => {
+  const t = mk(), cl = g => Array.from({ length: 10 }, () => ({ type: 'position', stakeUsdt: 100, pnlUsdt: g }));
+  t.S.pairStates = { 'PEPE/USDT': { trades: cl(-0.5) }, 'BTC/USDT': { trades: cl(-0.2) } };
+  t.c.lmsrP = () => 1;   // conviction pleine : le gain attendu passe, seul le veto « paire perdante » juge
+  const p = t.c._costGateForOpen('PEPE/USDT', 100, 0); assert.strictEqual(p.veto, true, JSON.stringify(p)); assert.ok(/≤ −2× le coût 0\.275 %/.test(p.reason), p.reason);
+  const pTemoin = t.c._costVerdict(p.costPct, p.gainPct, p.exp, 'real'); assert.strictEqual(pTemoin.veto, false, 'témoin : au seul coût Bitvavo (−2 × 0,643), PEPE passait');
+  const b = t.c._costGateForOpen('BTC/USDT', 100, 0); assert.strictEqual(b.veto, true, 'BTC à −0,2 % brut (net −0,35) : refusé (plus strict qu\'avant : −2 × 0,15)');
+  t.S.tradingMode = 'paperReal'; assert.strictEqual(t.c._costGateForOpen('BTC/USDT', 100, 0).veto, false, 'EV : pas de veto « paire perdante » (RE seul), comme avant');
+  assert.ok(Object.isFrozen(t.run('COUT_RE_BITVAVO')), 'table gelée');
+  assert.ok(/th\.cost === 'bitvavo' \? 'coût Bitvavo de chaque paire'/.test(rd('js/11b-ecran-appris.js')), '🧠 Appris : plus de « coût NaN % »');
 });
 
 T('B6 · sans 10e6 (ordre de chargement, bancs plus anciens) : 03 garde le barème passé en argument — rien ne casse', () => {

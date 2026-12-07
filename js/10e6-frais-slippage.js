@@ -79,7 +79,7 @@ function _ownStakeCostPct() { return _roundTripCostPct(S.feeConfig, 0, S.leverag
 //   trade pas (_coutRePct rend null). Pas mesuré : la profondeur au-delà du meilleur prix (mises du RE petites devant le carnet).
 const COUT_RE_SOURCE = 'Bitvavo : bitvavo.com/fees (palier 0 €) + écart médian des carnets (rejeu/mesure_bitvavo.py, 06/12 et 07/12/2026)';
 //                   paire de l'app : [marché Bitvavo, taker %, écart médian % 06/12, écart médian % 07/12]
-const COUT_RE_BITVAVO = {
+const COUT_RE_BITVAVO = Object.freeze({
   'BTC/USDT':  ['BTC-USDC',  0.05, 0.050, 0.050],
   'ETH/USDT':  ['ETH-USDC',  0.05, 0.054, 0.050],
   'SOL/USDT':  ['SOL-USDC',  0.05, 0.053, 0.052],
@@ -92,7 +92,7 @@ const COUT_RE_BITVAVO = {
   'BNB/USDT':  ['BNB-EUR',   0.25, 0.046, 0.053],
   'DOT/USDT':  ['DOT-EUR',   0.25, 0.122, 0.127],
   'EUR/USDT':  ['USDC-EUR',  0.10, 0.011, 0.011],
-};
+});   // gelée : rien ne la change depuis la page (relecture du 07/12)
 // Coût d'un aller-retour au marché chez Bitvavo pour la paire (% de la mise) ; null = pas de marché Bitvavo (le RE ne la trade pas).
 function _coutRePct(pair) {
   const c = Object.prototype.hasOwnProperty.call(COUT_RE_BITVAVO, pair) ? COUT_RE_BITVAVO[pair] : null;
@@ -103,10 +103,11 @@ function _coutRePct(pair) {
 function _coutReTf(tf) { return (typeof S !== 'undefined' && S) ? tf === (S.realTimeframe || '15m') : false; }
 // Coût d'une paire dans le MODE COURANT : RE → Bitvavo (null : pas de marché) ; AA / EV → barème de l'app, inchangé.
 function _coutPairePct(pair) { return ('real' === S.tradingMode) ? _coutRePct(pair) : _ownStakeCostPct(); }
-// Expectancy NETTE de la paire dans le mode courant (ps multiplexé) — lue par les 3 modulateurs 10f. [GO RÉEL] en RE : au coût Bitvavo de la paire.
-function _pairNetExpectancy(ps) {
+// Expectancy NETTE de la paire dans le mode courant (ps multiplexé) — lue par les 3 modulateurs 10f. [GO RÉEL] en RE : au coût Bitvavo de la paire
+// (pair, passée par 10f ; sans elle ou sans marché Bitvavo : null = neutre — la porte 09c refuse déjà une paire sans marché).
+function _pairNetExpectancy(ps, pair) {
   if ('real' === S.tradingMode) {
-    const pair = ps && S.pairStates ? Object.keys(S.pairStates).find(k => S.pairStates[k] === ps) : null, c = pair ? _coutRePct(pair) : null;
+    const c = pair ? _coutRePct(pair) : null;
     return (c === null) ? null : _netExpectancyPct(ps && ps.trades, c);
   }
   return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct());
@@ -127,7 +128,10 @@ function _learnedNetUsd(pair) {
   return { n: n, grossUsd: Math.round(grossUsd * 1000) / 1000, netUsd: Math.round(netUsd * 1000) / 1000 };
 }
 // Verdict pur : {veto, reason, costPct, gainPct, netGainPct, exp, stakeFactor, stakeReason}.
-function _costVerdict(costPct, gainPct, exp, mode) {
+// [GO RÉEL · 07/12/2026] vetoCostPct (facultatif, défaut costPct) : le coût du veto « paire perdante » du RE. 10e6 y passe le plus PETIT du coût Bitvavo
+// de la paire et du barème de l'app : jamais plus lâche qu'avant (relecture séparée du 07/12 : sinon PEPE à −0,5 %/trade brut ouvrait à demi-mise).
+function _costVerdict(costPct, gainPct, exp, mode, vetoCostPct) {
+  const vc = (typeof vetoCostPct === 'number' && isFinite(vetoCostPct)) ? vetoCostPct : costPct;
   const netGain = Math.round((gainPct - costPct) * 1000) / 1000;
   const out = { veto: false, reason: null, costPct: costPct, gainPct: gainPct, netGainPct: netGain, exp: exp, stakeFactor: 1, stakeReason: null };
   if (netGain < COST_MIN_NET_PCT) {
@@ -136,9 +140,9 @@ function _costVerdict(costPct, gainPct, exp, mode) {
     return out;
   }
   if (exp && typeof exp.netPct === 'number') {
-    if (mode === 'real' && exp.netPct <= -COST_RE_VETO_MULT * costPct) {
+    if (mode === 'real' && exp.netPct <= -COST_RE_VETO_MULT * vc) {
       out.veto = true;
-      out.reason = 'expectancy nette RE ' + exp.netPct.toFixed(2) + ' %/trade sur ' + exp.n + ' clôtures ≤ −' + COST_RE_VETO_MULT + '× le coût ' + costPct.toFixed(3) + ' % (paire perdante nette en Réel)';
+      out.reason = 'expectancy nette RE ' + exp.netPct.toFixed(2) + ' %/trade sur ' + exp.n + ' clôtures ≤ −' + COST_RE_VETO_MULT + '× le coût ' + vc.toFixed(3) + ' % (paire perdante nette en Réel)';
       return out;
     }
     if (exp.netPct < 0) {
@@ -165,7 +169,8 @@ function _costGateForOpen(pair, stakeUsdt, levBorrowed) {
   const conviction = (ps && typeof lmsrP === 'function') ? Math.abs(lmsrP(ps) - 0.5) * 2 : 0;
   const gainPct = _expectedGainPct(conviction, volCV, (typeof _modeTfScale === 'function') ? _modeTfScale() : 1);   // [GO JOUR · 06/12/2026]
   const exp = _netExpectancyPct(ps && ps.trades, costPct);
-  return _costVerdict(costPct, gainPct, exp, S.tradingMode);
+  const vc = ('real' === S.tradingMode) ? Math.min(costPct, _roundTripCostPct(S.feeConfig, levRatio, S.leverageBorrowRate)) : costPct;   // [GO RÉEL] jamais plus lâche qu'avant
+  return _costVerdict(costPct, gainPct, exp, S.tradingMode, vc);
 }
 window._roundTripCostPct = _roundTripCostPct;
 window._expectedGainPct = _expectedGainPct;

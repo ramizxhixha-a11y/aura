@@ -96,7 +96,7 @@ T('10f : version ' + TOK_10F + ', ≤ 500 lignes de code hors commentaires ? non
 });
 T('10f : _netExp déclaré UNE fois (avant ses 3 usages), _pairNetExpectancy et _learnedNetUsd appelés UNE fois chacun', () => {
   const code = codeLines.join('\n');
-  assert.strictEqual(code.split('const _netExp     = _pairNetExpectancy(ps);').length - 1, 1);
+  assert.strictEqual(code.split('const _netExp     = _pairNetExpectancy(ps, pair);').length - 1, 1);   // [GO RÉEL · 07/12/2026] + la paire (coût Bitvavo en RE)
   assert.strictEqual(code.split('_learnedNetUsd(pair)').length - 1, 1);
   const iDecl = code.indexOf('const _netExp     =');
   ['(_netExp && _netExp.netPct < 0) ? 0.10 : 0', 'if (_netExp) {\n    _pairExp   = _netExp.netPct;', 'if (_netExp) _perfMult = Math.max(0.35, Math.min(1.0, 1 + _netExp.netPct * 0.5));']
