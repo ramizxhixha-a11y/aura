@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 12 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 15 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -20,7 +20,7 @@ const kidOf = j => crypto.createHash('sha256').update('{"crv":"P-256","kty":"EC"
 const PX = { 'BTC-USDC': 50000, 'ETH-USDC': 3000, 'SOL-USDC': 150, 'XRP-USDC': 2, 'ADA-USDC': 0.5, 'DOGE-USDC': 0.2, 'PEPE-USDC': 0.00001,
   'AVAX-EUR': 30, 'LINK-EUR': 15, 'BNB-EUR': 600, 'DOT-EUR': 5, 'USDC-EUR': 0.9, 'BTC-EUR': 45000 };
 function fauxBitvavo(cle, secret, soldes) {
-  const B = Object.assign({}, soldes), st = { ordres: [], panne: null, coupe: false, B };
+  const B = Object.assign({}, soldes), st = { ordres: [], panne: null, coupe: false, B, parCid: {} };
   const fee = m => m.endsWith('-USDC') ? 0.0005 : m === 'USDC-EUR' ? 0.001 : 0.0025;
   const rep = (status, j) => ({ status, texte: JSON.stringify(j) }), err = (status, code, m) => rep(status, { errorCode: code, error: m });
   const liste = Object.keys(PX).map(m => { const [b, q] = m.split('-'); return { market: m, status: 'trading', base: b, quote: q, quantityDecimals: m === 'PEPE-USDC' ? 0 : m === 'USDC-EUR' ? 6 : 8,
@@ -35,6 +35,7 @@ function fauxBitvavo(cle, secret, soldes) {
     const sig = crypto.createHmac('sha256', secret).update(h['Bitvavo-Access-Timestamp'] + methode + p + (corps || '')).digest('hex');
     if (sig !== h['Bitvavo-Access-Signature'] || !(+h['Bitvavo-Access-Window'] <= 60000)) return err(403, 309, 'The signature is invalid.');
     if (p === '/v2/balance' && methode === 'GET') return rep(200, Object.keys(B).map(s => ({ symbol: s, available: String(B[s]), inOrder: '0' })));
+    if (u.pathname === '/v2/order' && methode === 'GET') { const o = st.parCid[u.searchParams.get('clientOrderId')]; return o && u.searchParams.get('market') === o.market ? rep(200, o) : err(404, 240, 'No order found.'); }
     if (p === '/v2/order' && methode === 'POST') {
       const o = JSON.parse(corps);
       if (!Number.isInteger(o.operatorId)) return err(400, 203, 'operatorId parameter is required.');
@@ -47,7 +48,8 @@ function fauxBitvavo(cle, secret, soldes) {
       if (o.side === 'buy') { fq = +o.amountQuote; fe = fq * f; if (!(fq >= 5) || fq + fe > (B[q] || 0) + 1e-9) return err(400, 216, 'Insufficient balance.'); B[q] -= fq + fe; fa = fq / px; B[b] = (B[b] || 0) + fa; }
       else { fa = +o.amount; if (!(fa > 0) || fa > (B[b] || 0) + 1e-12) return err(400, 216, 'Insufficient balance.'); if (fa * px < 5) return err(400, 212, 'amount is below the minimum allowed value.');
         if (st.panne === 'partiel') { st.panne = null; fa = fa * 0.3; st.statut = 'canceled'; } fq = fa * px; fe = fq * f; B[b] -= fa; B[q] = (B[q] || 0) + fq - fe; }
-      const r = rep(200, { orderId: 'o' + st.ordres.length, market: o.market, side: o.side, status: st.statut || 'filled', filledAmount: String(fa), filledAmountQuote: String(fq), feePaid: String(fe), feeCurrency: q });
+      const fait = { orderId: 'o' + st.ordres.length, clientOrderId: o.clientOrderId, market: o.market, side: o.side, status: st.statut || 'filled', filledAmount: String(fa), filledAmountQuote: String(fq), feePaid: String(fe), feeCurrency: q };
+      st.parCid[o.clientOrderId] = fait; const r = rep(200, fait);
       st.statut = null;
       if (st.panne === 'perdue') { st.panne = null; throw new Error('plus de 15 s'); }   // exécuté chez Bitvavo, réponse perdue
       return r;
@@ -80,11 +82,11 @@ async function scenario(fichier) {
   delete require.cache[require.resolve(fichier)];
   const M = require(fichier), C = [], ok = (n, v) => C.push([n, !!v]);
   const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
-  const srv = await clesServeur(), tab = await tablette(), autre = await tablette();
+  const srv = await clesServeur(), tab = await tablette(), autre = await tablette(), tab2 = await tablette();
   const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
   let NOW = Date.UTC(2026, 11, 7, 22, 0, 0);
   try {
-  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }, { id: tab2.id, jwk: tab2.jwk }] });
   const POCHE = Date.UTC(2026, 11, 7, 20, 31);
   let auto = true, poche = POCHE, voulu = {};
   const tic = async (ordres) => { NOW += 5000; return R.tic({ pret: true, auto, poche, voulu, ordres: ordres || [] }); };
@@ -105,6 +107,7 @@ async function scenario(fichier) {
   s = await tic([await signe(autre, { action: 'essai' }, { t: NOW })]); ok('clé non épinglée → refusé', /non épinglée/.test(s.err.m) && F.ordres.length === n0);
   s = await tic([await signe(tab, { action: 'essai' }, { t: NOW - 20 * 60000 })]); ok('ordre de 20 min → refusé (périmé)', /périmé/.test(s.err.m) && F.ordres.length === n0);
   s = await tic([await signe(tab, { action: 'essai' }, { t: NOW, cmd: 'auto' })]); ok('autre commande signée → refusée', /corps hors forme/.test(s.err.m) && F.ordres.length === n0);
+  s = await tic([await signe(tab2, { action: 'essai' }, { t: NOW })]); ok('autre tablette épinglée (un push) : refusée tant que la clé est liée par la 1re', /seule la tablette/.test(s.err.m) && F.ordres.length === n0);
   // essai 6 €
   const e1 = await signe(tab, { action: 'essai' }, { t: NOW });
   s = await tic([e1]);
@@ -129,6 +132,8 @@ async function scenario(fichier) {
   F.panne = 'perdue'; delete voulu['BTC-USDC']; s = await tic(); NOW += 130000; s = await tic();   // la réponse de la vente se perd : la 2e passe ne revend RIEN de plus
   const v1 = F.ordres[F.ordres.length - 1];
   ok('vente à la réponse perdue : un seul ordre de vente BTC', F.ordres.filter(o => o.market === 'BTC-USDC' && o.side === 'sell').length === 1);
+  voulu['BTC-USDC'] = NOW + 1000; s = await tic(); ok('nouvelle entrée BTC moins de 6 jours après la précédente : refusée, et c\'est dit', F.ordres.filter(o => o.market === 'BTC-USDC' && o.side === 'buy').length === 1 && /6 jours/.test(s.err.m));
+  delete voulu['BTC-USDC'];
   ok('sortie BTC : vente de la quantité achetée seulement, les 0,01 BTC de Rams restent', v1.side === 'sell' && v1.market === 'BTC-USDC' && !s.pos['BTC-USDC'] && Math.abs(F.B.BTC - 0.01) < 2e-8 && +v1.amount < 0.001);
   // désarmé : plus d'entrée, sorties suivies
   s = await tic([await signe(tab, { action: 'desarmer' }, { t: NOW })]);
@@ -156,7 +161,7 @@ async function scenario(fichier) {
   // tout vendre : la 1re vente n'est exécutée qu'à 30 % (protection de glissement) — le reste reste suivi, revendu au 2e geste
   voulu = { 'DOT-EUR': t0DOT }; F.panne = 'partiel';
   s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('vente exécutée à 30 % : le reste reste suivi', !s.arme && s.pos['DOT-EUR'] && s.pos['DOT-EUR'].base > 0);
-  NOW += 130000; s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre (2e geste) : DOT entièrement vendu', Object.keys(s.pos).length === 0 && F.B.DOT < 1e-9);
+  s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre (2e geste, sans attendre 2 min) : DOT entièrement vendu', Object.keys(s.pos).length === 0 && F.B.DOT < 1e-9);
   // plafond du jour : 40 ordres
   for (let i = 0; i < 20; i++) await tic([await signe(tab, { action: 'essai' }, { t: NOW })]);
   const ach = F.ordres.filter(o => o.side === 'buy').length;
@@ -226,11 +231,14 @@ async function scenario(fichier) {
     ['MANU ignoré', 'suivre(voulu, E.arme && vuAuto === true)', 'suivre(voulu, E.arme)'],
     ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));', 'const q = dispo(R.base);'],
     ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
-    ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false;', 'catch (e) { T.inconnu = false;'],
+    ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false; else alerte(', 'catch (e) { T.inconnu = false; if (e.inconnu) alerte('],
+    ['autre tablette épinglée obéie', "if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid) return erreur(", "if (false) return erreur("],
+    ['deux entrées en moins de 6 jours', 'if (E.entrees[m] && now() - E.entrees[m] < ENTREE_ECART_MS) {', 'if (false) {'],
+    ['« Tout vendre » attend 2 min', 'if (!force && p.venteAt', 'if (p.venteAt'],
     ['pas de drapeau pessimiste avant l\'envoi', 'T.avant = dispo(R.base); T.inconnu = true;', 'T.avant = dispo(R.base);'],
     ['poche remise à zéro suivie', 'vuPoche === E.poche;', 'true;'],
     ['vente partielle : le reste oublié', 'if (reste > 0 && R.minB > 0 && reste >= R.minB) {', 'if (false) {'],
-    ['vente refusée retentée toutes les 5 s', 'if (p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;', ''],
+    ['vente refusée retentée toutes les 5 s', 'if (!force && p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;', ''],
     ['réarmer sur une poche neuve avec des positions', "if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur(", "if (false) return erreur("],
   ];
   for (const [nom, a, b] of MUTANTS) {

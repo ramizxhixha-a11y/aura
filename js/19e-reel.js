@@ -72,12 +72,12 @@
     essai: function () { var s = st(); envoyer({ action: 'essai' }, 'Bitvavo : essai ' + ((s && s.essaiEur) || 6) + ' €', 'VRAI ORDRE : achat de ' + ((s && s.essaiEur) || 6) + ' € de BTC (marché BTC-EUR) sur ton compte Bitvavo, puis revente aussitôt.\nCoût attendu : quelques centimes (frais 0,25 % × 2 + écart).'); },
     armer: function () {
       var s = st();
-      envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'AURA passera de VRAIS ordres sur ton compte Bitvavo :\n• il ACHÈTE quand la poche tendance entre (LONG), il REVEND quand elle sort ;\n• il prend TOUS les euros et USDC libres du compte (au moins ' + ((s && s.kMin) || 88) + ' €) ; une part des euros est d\'abord changée en USDC (7 paires sur 11 se traitent en USDC) ;\n• mise par paire = argent libre ÷ 11, jamais plus que le solde ;\n• seules les entrées de la poche APRÈS cet armement sont achetées ;\n• achats seulement en AUTO. Désarmer arrête les achats ; les sorties restent suivies.');
+      envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'AURA passera de VRAIS ordres sur ton compte Bitvavo :\n• il ACHÈTE quand la poche tendance entre (LONG), il REVEND quand elle sort ;\n• il prend TOUS les euros et USDC libres du compte (au moins ' + ((s && s.kMin) || 88) + ' €) ; une part des euros est d\'abord changée en USDC (7 paires sur 11 se traitent en USDC) ;\n• mise par paire = argent libre ÷ 11 places (7 en USDC, 4 en euros), jamais plus que le solde ;\n• seules les entrées de la poche APRÈS cet armement sont achetées, une par paire et par semaine au plus ;\n• achats seulement en AUTO. Désarmer arrête les achats ; les sorties de la poche restent suivies TANT QUE l\'EV est en play (c\'est elle qui décide) ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
     },
-    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', 'Plus aucun achat. Les positions déjà achetées restent et leurs sorties (poche tendance) restent suivies.'); },
+    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
     vendre_tout: function () {
       var s = st(), L = s && s.pos ? Object.keys(s.pos) : [];
-      envoyer({ action: 'vendre_tout' }, 'Bitvavo : TOUT VENDRE', 'VRAIS ORDRES : vente au marché de tout ce qu\'AURA a acheté (' + (L.length ? L.join(', ') : 'rien pour l\'instant') + '), puis désarmé.\nTes autres cryptos ne sont pas touchées.');
+      envoyer({ action: 'vendre_tout' }, 'Bitvavo : TOUT VENDRE', 'VRAIS ORDRES : vente au marché de tout ce qu\'AURA a acheté (' + (L.length ? L.join(', ') : 'rien pour l\'instant') + '), puis désarmé.\nTes autres cryptos ne sont pas touchées. Les USDC changés à l\'armement restent en USDC (à revendre en euros dans l\'appli si tu veux).');
     },
     oublier: function () { envoyer({ action: 'oublier' }, 'Bitvavo : oublier la clé', 'Le serveur efface ta clé et désarme. Supprime-la aussi dans Bitvavo (Paramètres → API).\nLes positions restent sur ton compte (tu peux les vendre dans l\'appli Bitvavo).'); },
     lier: function () {
@@ -85,7 +85,7 @@
       if (!/^[A-Za-z0-9]{32,128}$/.test(k) || !/^[A-Za-z0-9]{32,256}$/.test(s)) { toast('💶 colle la clé API et le secret de Bitvavo (lettres et chiffres)', 5000, 'warn'); return; }
       cleServeur().then(function (srv) { return chiffrer(srv, k, s); }).then(function (blob) {
         if (ik) ik.value = ''; if (is) is.value = '';
-        envoyer(Object.assign({ action: 'cle' }, blob), 'Bitvavo : lier la clé ' + k.slice(0, 6) + '…', 'La clé part CHIFFRÉE pour le serveur seul (ni la page, ni les backups, ni GitHub ne la voient).\nAvant, dans Bitvavo : droits « Voir » + « Trader » seulement, « Retrait » DÉSACTIVÉ, liste blanche d\'IP = ' + IP() + '.');
+        envoyer(Object.assign({ action: 'cle' }, blob), 'Bitvavo : lier la clé ' + k.slice(0, 6) + '…', 'La clé part CHIFFRÉE pour le serveur seul : ni la page du serveur, ni les backups, ni GitHub ne la voient en clair.\nAvant, dans Bitvavo : droits « Voir » + « Trader » seulement, « Retrait » DÉSACTIVÉ, liste blanche d\'IP = ' + IP() + '.');
       }, function (e) { toast('💶 chiffrement impossible : ' + txt(e && e.message, 120), 6000, 'warn'); });
     }
   };

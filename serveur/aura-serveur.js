@@ -432,6 +432,7 @@ function https4(methode, url, entetes, corps) {
     if (corps) q.write(corps); q.end();
   });
 }
+let reel = null;   // [GO RÉEL · 07/12/2026] l'exécuteur : on attend son tic en cours (≤ 20 s) avant de quitter
 let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0, lien = null;
 const ecransP = ecransPont({ pont: (m, c, corps, brut, etag) => pont(m, c, corps, brut, etag), lien: () => lien, now: () => Date.now(), journal });   // [GO ÉCRAN VIVANT · 07/12/2026]
 async function demarrerPage(motif) {
@@ -496,7 +497,7 @@ async function principal() {
   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : la page lui remet les ordres « reel » vérifiés (texte signé) et la poche ; il rend son statut (aucun secret)
   try {
     const { creerReel } = require('./reel.js');
-    const reel = creerReel({ ETAT, CODE, now: () => Date.now(), journal, signaler, http: https4,
+    reel = creerReel({ ETAT, CODE, now: () => Date.now(), journal, signaler, http: https4,
       clePrivee: () => crypto.createPrivateKey({ key: JSON.parse(fs.readFileSync(path.join(ETAT, 'lien-cle.json'), 'utf8')), format: 'jwk' }),
       cles: () => { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return c && Array.isArray(c.cles) ? c.cles.slice(0, 8) : []; } });
     (async () => { while (!arret) { await dort(REEL_MS); if (arret) break; if (!page) continue;
@@ -517,7 +518,7 @@ async function principal() {
         majAt = Date.now();
         let quoi = await majCode();
         if (quoi === 'app' && (!!lien) !== lienVoulu()) quoi = 'lanceur';   // [GO SYNCHRONISATION · 06/12/2026] « lien » changé dans cerveau.json : le lanceur redémarre pour l'ouvrir ou le fermer
-        if (quoi === 'lanceur') { if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
+        if (quoi === 'lanceur') { arret = true; if (reel) await Promise.race([reel.occupe(), dort(20000)]); if (lien) { try { await lien.arreter(); } catch (e) {} } await sauver(); await signaler('info', 'nouveau lanceur : redémarrage'); await fermer(); process.exit(0); }   // [relecture N7] lien.json fermé avant la relance
         if (quoi === 'app') { await recharger('nouvelle version de l\'app'); await signaler('info', 'nouvelle version de l\'app chargée'); }
       }
       if (Date.now() - jourAt >= JOUR_MS) { jourAt = Date.now(); await recharger('rechargement du jour (tas JS neuf)'); }
@@ -529,6 +530,7 @@ async function principal() {
 async function quitter(sig) {
   if (arret) return; arret = true;
   journal('signal', sig, ': sauvegarde puis arrêt');
+  if (reel) await Promise.race([reel.occupe(), dort(20000)]);   // [GO RÉEL · 07/12/2026] un ordre Bitvavo en cours finit d'abord
   if (lien) { try { await lien.arreter(); } catch (e) {} }   // [GO SYNCHRONISATION · 06/12/2026] écrans prévenus, tunnel fermé, lien.json → adresse nulle
   await sauver(); await fermer();
   try { serveur.close(); } catch (e) {}
