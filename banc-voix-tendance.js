@@ -55,7 +55,8 @@ function makeCtx(o) {
 }
 const baseS = (pairs) => ({ feeConfig: { makerRate: 0.001, takerRate: 0.001, fundingRate: 0.00005, slippage: 0.0003 },
   paperRealActivePairs: pairs, chainLog: [], openPositions: [{ id: 'sentinelle', pair: 'BTC/USDT', side: 'long', stakeUsdt: 5 }],
-  walletStore: { paperReal: { tradingAccount: 77, cashAccount: 40 } }, tradingAccount: 77, cashAccount: 40, agents: [{ id: 1, fitness: 900 }] });
+  walletStore: { paperReal: { tradingAccount: 77, cashAccount: 40 } }, tradingAccount: 77, cashAccount: 40, agents: [{ id: 1, fitness: 900 }],
+  tendance: { v: 1, forme: 'deux', pos: {}, dec: {}, hist: [], tot: null } });   // [GO TENDANCE RÉELLE 2 · 07/12/2026] A et B rejouent la règle de la porte du 06/10 (deux sens) ; la forme LONG ou rien : partie L
 const run = (sb, code) => vm.runInContext(code, sb);
 const tick = (sb) => run(sb, 'window._tl.tick()');
 
@@ -229,7 +230,7 @@ const tick = (sb) => run(sb, 'window._tl.tick()');
     sb.__px.BTCUSDT = { px: 91, ts: sb.__clock.t };
     let release; sb.__hold = new Promise(r => { release = r; });
     const pending = run(sb, 'window._tl.tick()');
-    run(sb, 'S.tendance = { v: 1, depuis: 1, pos: {}, dec: {}, hist: [], tot: { net: 0, netL: 0, n: 0, win: 0, liq: 0 } }');
+    run(sb, 'S.tendance = { v: 1, forme: "deux", depuis: 1, pos: {}, dec: {}, hist: [], tot: { net: 0, netL: 0, n: 0, win: 0, liq: 0 } }');   // [GO TENDANCE RÉELLE 2] forme de la porte (deux sens)
     sb.__hold = null; release(); await pending;
     t('restauration en plein battement : la poche restaurée reste intacte', Object.keys(run(sb, 'S.tendance.pos')).length === 0 && Object.keys(run(sb, 'S.tendance.dec')).length === 0);
     await tick(sb);
@@ -265,9 +266,28 @@ const tick = (sb) => run(sb, 'window._tl.tick()');
     t('buildSnapshot (09b1) : tendance: S.tendance', /\btendance: S\.tendance \|\| null,/.test(b1));
     t('applySnap (09b2) : S.tendance = snap.tendance', /if \(snap\.tendance && typeof snap\.tendance === 'object'\)\s+S\.tendance\s+= snap\.tendance;/.test(b2));
     t('_APPLYSNAP_MANIFEST contient tendance', /window\._APPLYSNAP_MANIFEST = \[[^\]]*'tendance'/.test(b2));
-    t('HTML : [GO SANS VOIX · 21/11/2026] barre tlBar retirée (Rams 10:13 « Enlève les voix »)', ['id="tlBar"', 'id="tlBarCounter"', 'id="tlBarPnl"', 'id="tlGrid"', 'window._tlToggle'].every(x => !html.includes(x)));
+    // [GO TENDANCE RÉELLE 2 · 07/12/2026] la voix revient (Rams 20:31) : 15 chargé (poche à part, LONG ou rien), 15b NON (l'EV reste aux bots), barre sans #tlReel
+    t('HTML : [GO TENDANCE RÉELLE 2] barre tlBar revenue (« LONG ou rien »), sans #tlReel', ['id="tlBar"', 'id="tlBarCounter"', 'id="tlBarPnl"', 'id="tlGrid"', 'window._tlToggle', 'LONG ou rien</span>'].every(x => html.includes(x)) && !html.includes('id="tlReel"'));
     const i14 = html.indexOf('src="js/14-enregistreur.js'), i15 = html.indexOf('src="js/15-voix-tendance.js');
-    t('HTML : [GO SANS VOIX · 21/11/2026] js/15-voix-tendance.js plus chargé (le module reste éprouvé ici sur son texte)', i14 > 0 && i15 < 0);
+    t('HTML : [GO TENDANCE RÉELLE 2] js/15-voix-tendance.js chargé UNE fois après 14 ; js/15b-tendance-reelle.js toujours PAS chargé', i14 > 0 && i15 > i14 && html.split('src="js/15-voix-tendance.js').length === 2 && !html.includes('src="js/15b-tendance-reelle.js'));
+  }
+  console.log('▶ L. [GO TENDANCE RÉELLE 2 · 07/12/2026] forme LONG OU RIEN (défaut) au coût Bitvavo de la paire');
+  {
+    const w = FX.mondays[200], L = 28 * 86400000, kl = { SOLUSDT: {}, BTCUSDT: {} };
+    kl.SOLUSDT[w - L] = [200, 200, 200, 200]; kl.SOLUSDT[w] = [100, 100, 100, 100];   // 28 j −50 % → à plat (avant : SHORT)
+    kl.BTCUSDT[w - L] = [50, 50, 50, 50]; kl.BTCUSDT[w] = [60, 60, 60, 60];           // 28 j +20 % → LONG
+    const S0 = baseS({ 'SOL/USDT': true, 'BTC/USDT': true }); S0.tendance = { v: 1, depuis: 1, pos: { 'SOL/USDT': { side: 'short', w: w - 7 * 86400000, pW: 1, pL: 2, x0: 120, t0: 1, n: 2, cIn: 0.0013, liqChk: 0 } }, dec: {}, hist: [], tot: null };   // une poche d'avant (SHORT tenu)
+    const sb = makeCtx({ S: S0, kl, t0: w + 30000 });
+    sb._coutRePct = p => ({ 'BTC/USDT': 0.15, 'SOL/USDT': 0.153 })[p] ?? null;   // 10e6 (go réel, étape 2)
+    sb.__px.SOLUSDT = { px: 100, ts: sb.__clock.t }; sb.__px.BTCUSDT = { px: 60, ts: sb.__clock.t };
+    await tick(sb);
+    const pos = run(sb, 'S.tendance.pos'), hist = run(sb, 'S.tendance.hist'), dec = run(sb, 'S.tendance.dec');
+    t('tendance en baisse : PAS de SHORT ; le SHORT d\'avant est fermé (« à plat »), rien d\'ouvert', !pos['SOL/USDT'] && hist.length === 1 && hist[0].s === -1 && /tendance en baisse · à plat \(LONG ou rien\)/.test(hist[0].why) && /à plat/.test(dec['SOL/USDT'].why));
+    t('tendance en hausse : LONG ouvert, coût d\'entrée = ½ aller-retour Bitvavo de la paire (0,075 %)', pos['BTC/USDT'] && pos['BTC/USDT'].side === 'long' && Math.abs(pos['BTC/USDT'].cIn - 0.00075) < 1e-12);
+    t('sortie du SHORT d\'avant : coût de sortie Bitvavo de SOL (0,0765 %) + son entrée d\'avant (0,13 %)', Math.abs(hist[0].c - (0.0013 + 0.000765)) < 1e-12);
+    const S1 = baseS({ 'SOL/USDT': true }); const sb1 = makeCtx({ S: S1, kl, t0: w + 30000 }); sb1.__px.SOLUSDT = { px: 100, ts: sb1.__clock.t }; await tick(sb1);
+    t('TÉMOIN : forme « deux » → SHORT SOL ouvert', run(sb1, 'S.tendance.pos["SOL/USDT"].side') === 'short');
+    t('sans 10e6 (_coutRePct absent) : barème de l\'app (0,13 % le côté), comme avant', /var f = \(typeof S !== 'undefined' && S && S\.feeConfig\) \|\| \{\};/.test(SRC) && /function sideCost\(pair\)/.test(SRC));
   }
   console.log('\n' + (ko ? '❌ ' : '✅ ') + ok + '/' + (ok + ko) + ' tests passés');
   process.exit(ko ? 1 : 0);

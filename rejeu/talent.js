@@ -26,13 +26,17 @@
 //   ne servent qu'à rejouer le code d'avant (commit 7f7233a et plus ancien). Le code livré, rejoué sans option, rend les votes de R4 (porte_figures_2.js --livre).
 // --atscore-seul 1 (relecture de go figures 2, 14/11/2026) : n'écrit QUE FICHIER.at (+ .at.json) — une voix, « atScore » = getTechSignals(paire).atScore,
 //   le score technique que 10f mêle au composite (60 %), voix « composite » de la décision commune (03 _dcConsensus). Les voix ne sont pas rejouées.
-// usage : node rejeu/talent.js --data DIR --out FICHIER [--from i --to j] [--genome backup.json] [--encours 1] [--carnet DIR] [--figures 1] [--figures-decision 1] [--sans-figures 1] [--atscore-seul 1]
+// --jour 1 (go preuve, 07/12/2026) : les voix votent UNE fois par jour, à la clôture du jour UTC (dernière bougie 15 min du jour), et lisent ce que
+//   l'EV au pas 1j lit dans l'app (08 : ps.candles = bougies du pas du mode) : ps.candles = S.realCandles['1j'] = les 60 derniers jours (le
+//   dernier complet ; avec --encours 1, le jour qui s'ouvre, plat) ; 15 min / 1 h / 4 h et le flux restent ceux de l'instant. Sortie : une ligne
+//   par jour ; FICHIER.json porte `jour: true` et `idx` (indices 15 min des lignes). Sans l'option : rien ne change.
+// usage : node rejeu/talent.js --data DIR --out FICHIER [--from i --to j] [--genome backup.json] [--encours 1] [--carnet DIR] [--figures 1] [--figures-decision 1] [--sans-figures 1] [--atscore-seul 1] [--jour 1]
 'use strict';
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const A = {}; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
 const ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const PAIRS = ['BTC', 'ETH', 'XRP', 'SOL', 'DOGE', 'DOT', 'ADA', 'AVAX', 'LINK', 'BNB', 'PEPE', 'EUR'].map(s => s + '/USDT');
-const M15 = 900000, H1 = 3600000, H4 = 14400000, WIN = 60;
+const M15 = 900000, H1 = 3600000, H4 = 14400000, D1 = 86400000, WIN = 60;
 
 // ── code de l'app, par ancres (une ancre absente ou non unique arrête tout : le rejeu ne tourne jamais sur un code qu'il ne lit pas) ──
 function between(s, a, b, incl) {
@@ -82,12 +86,13 @@ const P = PAIRS.map(p => JSON.parse(fs.readFileSync(path.join(DATA, p.split('/')
 const N = P[0].k.length; P.forEach((d, j) => { if (d.k.length !== N || d.k[N - 1][0] !== P[0].k[N - 1][0]) throw new Error('grilles différentes : ' + PAIRS[j]); });
 const FNG = JSON.parse(fs.readFileSync(path.join(DATA, 'fng.json'), 'utf8'));
 const ENC = A.encours === '1';
-const FROM = Math.max(WIN * 16 + 1, Number(A.from || 0)), TO = Math.min(N, Number(A.to || N));   // 16 × 60 bougies : 60 bougies 4 h pleines dès le départ
+const JOUR = A.jour === '1';   // [GO PREUVE · 07/12/2026]
+const FROM = Math.max(WIN * (JOUR ? 96 : 16) + 1, Number(A.from || 0)), TO = Math.min(N, Number(A.to || N));   // 16 × 60 bougies : 60 bougies 4 h pleines dès le départ
 
 // ── le bac à sable de l'app ──
 let NOW = 0;
 class FDate extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
-const S = { pairStates: {}, realCandles: {}, tradingMode: 'paperReal', paperRealTimeframe: '15m', genome: {}, pairGenome: null, positioning: {}, flowStats: {},
+const S = { pairStates: {}, realCandles: {}, tradingMode: 'paperReal', paperRealTimeframe: JOUR ? '1j' : '15m', genome: {}, pairGenome: null, positioning: {}, flowStats: {},
   adaptiveState: {}, agents: [], mutedAgents: [], resonanceHistory: [], activePair: 'BTC/USDT' };
 if (A.genome) { const b = JSON.parse(fs.readFileSync(A.genome, 'utf8')); const a = b.aura || b; const st = a.state || a; if (st.genome) S.genome = st.genome; if (st.pairGenome) S.pairGenome = st.pairGenome; }
 const ctx = { S, window: {}, Date: FDate, Math, JSON, Number, String, Array, Object, isFinite, isNaN, parseFloat, parseInt, console,
@@ -122,14 +127,16 @@ if (A.carnet) {
   COB = PAIRS.map(p => { const f = path.join(A.carnet, p.split('/')[0] + '.ob.npy'); return fs.existsSync(f) ? readNpy(f) : null; });
 }
 let fi = 0;
-const nV = VOICES.length, nP = PAIRS.length, rows = TO - FROM;
+const IDX = []; for (let i = FROM; i < TO; i++) if (!JOUR || (P[0].k[i][0] + M15) % D1 === 0) IDX.push(i);   // [GO PREUVE] --jour : la clôture de chaque jour UTC
+const nV = VOICES.length, nP = PAIRS.length, rows = IDX.length;
 const buf = new Float32Array(rows * nP * nV);
 const FIG = A.figures === '1', figBuf = FIG ? new Float32Array(rows * nP * 2) : null;
 const AT = A['atscore-seul'] === '1', atBuf = AT ? new Float32Array(rows * nP) : null, gtsR = vm.runInContext('getTechSignals', ctx);
 const dp = vm.runInContext('_detectPatterns', ctx), dcp = vm.runInContext('_detectCandlePatterns', ctx), cl = vm.runInContext('_closes', ctx);
 const best = r => (r && r.length && r[0].signal !== 'neu') ? (r[0].signal === 'bull' ? r[0].conf : -r[0].conf) : 0;   // comme getTechSignals (08 signals.pattern)
 const t0 = Date.now();
-for (let i = FROM; i < TO; i++) {
+for (let ri = 0; ri < rows; ri++) {
+  const i = IDX[ri];
   NOW = P[0].k[i][0] + M15 + 1000;                        // une seconde après la clôture
   while (fi + 1 < FNG.length && FNG[fi + 1][0] <= NOW) fi++;
   S.macroFeed = (FNG[fi] && FNG[fi][0] <= NOW) ? { fng: FNG[fi][1], fngLabel: '', t: NOW, tFng: NOW } : null;
@@ -141,7 +148,9 @@ for (let i = FROM; i < TO; i++) {
     const a1 = agg(K, i, H1), a4 = agg(K, i, H4);
     if (ENC) { c15.push(flat()); [[a1, H1], [a4, H4]].forEach(([a, tf]) => { if (tc % tf === 0) { a.shift(); a.push(flat()); } }); }
     S.realCandles[p] = { '15m': c15, '1h': a1, '4h': a4 };
-    const cs = c15.map(c => Object.assign({}, c)); cs._real = true; cs._srcTs = c15[c15.length - 1].ts;
+    let cs = c15.map(c => Object.assign({}, c));
+    if (JOUR) { const cj = agg(K, i, D1); if (ENC) { cj.shift(); cj.push(flat()); } S.realCandles[p]['1j'] = cj; cs = cj.map(c => Object.assign({}, c)); }   // [GO PREUVE] l'EV au pas du jour
+    cs._real = true; cs._srcTs = cs[cs.length - 1].ts;
     S.pairStates[p] = { candles: cs, price: K[i][4], qYes: 50, qNo: 50 };
     const fb = Math.floor(NOW / 60000) * 60000;
     S.flowStats[p] = (x.flow !== undefined) ? [1, 2, 3, 4].map(m => ({ t: fb - m * 60000, n: x.fn / 4, buyQ: (1 + x.flow) / 8, sellQ: (1 - x.flow) / 8, bigBuy: 0, bigSell: 0, bigBuyUsd: 0, bigSellUsd: 0 })) : [];   // 5 min en 4 seaux d'une minute : même déséquilibre, même nombre de trades
@@ -154,10 +163,10 @@ for (let i = FROM; i < TO; i++) {
     S.positioning[p] = (x.fund !== undefined || x.oi2h !== undefined || x.ls !== undefined) ? { funding: x.fund ?? null, oiChg2h: x.oi2h ?? null, lsRatio: x.ls ?? null, t: NOW } : undefined;
   });
   PAIRS.forEach((p, j) => {
-    const sr = {}, base = ((i - FROM) * nP + j) * nV;
-    if (AT) { const t = gtsR(p); atBuf[(i - FROM) * nP + j] = (t && isFinite(t.atScore)) ? t.atScore : 0; return; }
+    const sr = {}, base = (ri * nP + j) * nV;
+    if (AT) { const t = gtsR(p); atBuf[ri * nP + j] = (t && isFinite(t.atScore)) ? t.atScore : 0; return; }
     vm.runInContext('ROSTER_TIERS.scouts', ctx).forEach(id => { sr[id] = scoutAnalysis(id, p); });
-    if (FIG) { const cs = S.pairStates[p].candles, fb = ((i - FROM) * nP + j) * 2; figBuf[fb] = best(dp(cl(cs))); figBuf[fb + 1] = best(dcp(cs)); }
+    if (FIG) { const cs = S.pairStates[p].candles, fb = (ri * nP + j) * 2; figBuf[fb] = best(dp(cl(cs))); figBuf[fb + 1] = best(dcp(cs)); }
     VOICES.forEach((id, v) => {
       let val;
       if (id in sr) val = (sr[id] && typeof sr[id].score === 'number') ? sr[id].score : 0;
@@ -165,7 +174,7 @@ for (let i = FROM; i < TO; i++) {
       buf[base + v] = isFinite(val) ? val : 0;
     });
   });
-  if ((i - FROM) % 5000 === 0) process.stderr.write(`  ${new Date(NOW).toISOString().slice(0, 10)} · ${i - FROM}/${rows} · ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
+  if (ri % (JOUR ? 100 : 5000) === 0) process.stderr.write(`  ${new Date(NOW).toISOString().slice(0, 10)} · ${ri}/${rows} · ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
 }
 if (AT) {
   fs.writeFileSync(A.out + '.at', Buffer.from(atBuf.buffer));
@@ -174,7 +183,7 @@ if (AT) {
 }
 fs.writeFileSync(A.out, Buffer.from(buf.buffer));
 const FD = A['figures-decision'] === '1', SF = A['sans-figures'] === '1';
-fs.writeFileSync(A.out + '.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: VOICES, ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA }));
+fs.writeFileSync(A.out + '.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: VOICES, ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA, jour: JOUR, idx: JOUR ? IDX : undefined }));
 if (FIG) {
   fs.writeFileSync(A.out + '.fig', Buffer.from(figBuf.buffer));
   fs.writeFileSync(A.out + '.fig.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: ['figures_avant', 'figures_ohlc'], ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA }));

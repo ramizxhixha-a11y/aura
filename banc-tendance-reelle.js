@@ -262,10 +262,10 @@ await T('D4 · rapports, résumé hebdo et historique comptent les fermetures de
   assert.ok(/t\.type === 'urgence' \|\| t\.type === 'tendance';/.test(s07) && /'TENDANCE'/.test(s07), 'historique (07)');
   assert.ok(/i\.voix \? '📈 tendance longue'/.test(s06), 'Telegram');
 });
-await T('D5 · HTML : [GO SANS VOIX · 21/11/2026] 15 et 15b ne sont PLUS chargés, la barre Tendance longue (#tlBar, #tlReel) est retirée (Rams 10:13 « Enlève les voix ») ; le texte de 15 reste', () => {
-  assert.ok(!html.includes('src="js/15-voix-tendance.js') && !html.includes('src="js/15b-tendance-reelle.js'));
-  assert.ok(!html.includes('id="tlReel"') && !html.includes('id="tlBar"'));
-  assert.ok(/ton argent EV la suit avec de vraies positions/.test(rd('js/15-voix-tendance.js')));
+await T('D5 · HTML : [GO TENDANCE RÉELLE 2 · 07/12/2026] 15 de nouveau chargé (poche LONG ou rien), 15b TOUJOURS PAS (le compte EV ne suit pas la poche : l\'EV reste aux bots) ; barre sans #tlReel ; 15 ne promet plus que l\'EV la suit', () => {
+  assert.ok(html.includes('src="js/15-voix-tendance.js') && !html.includes('src="js/15b-tendance-reelle.js'));
+  assert.ok(!html.includes('id="tlReel"') && html.includes('id="tlBar"'));
+  assert.ok(/aucune position de ton compte EV ne la suit/.test(rd('js/15-voix-tendance.js')) && !/ton argent EV la suit avec de vraies positions/.test(rd('js/15-voix-tendance.js')));
 });
 
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés' + (fail ? ' — ' + fail + ' ÉCHEC(S)' : ''));

@@ -1,3 +1,4 @@
+// [GO TENDANCE RÉELLE 2 · 07/12/2026] VERSION 20261207f · Rams (20:31 « Go tendance réel ») : rebranchée en EV (poche à part, comme avant), sous la forme que le RE pourra jouer au comptant chez Bitvavo — LONG OU RIEN (tendance en baisse → à plat, plus de SHORT) et coût d'un côté = ½ aller-retour Bitvavo de la paire (10e6 _coutRePct). Porte rejeu/tendance_bitvavo.py (07/12) : PASSE. 15b (le compte EV qui suit la poche) reste débranché : l'EV reste aux bots.
 // ═══ [VOIX TENDANCE LONGUE · 07/10/2026] VERSION 20261007a · « Go voix tendance longue » (Rams, 06/10 23:48) ═══
 // POURQUOI : la porte TENDANCE LONGUE (06/10, rejeu/tendance_longue.py, règles figées avant les données) est la première idée qui
 // ENTRE depuis le 02/10 : la tendance des 28 derniers jours, revue chaque lundi, tenue jusqu'à ce qu'elle se retourne (z 2,83 sur
@@ -38,7 +39,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._tl) return;
 
-  var TL_V = '20261007a';
+  var TL_V = '20261207f';
   var DAY = 86400000, WEEK = 7 * DAY, HOUR = 3600000;
   var MON0 = 4 * DAY;                  // lundi 05/01/1970 00:00 UTC
   var LOOK = 28 * DAY;                 // recul figé par la porte (en-tête de rejeu/tendance_longue.py)
@@ -54,7 +55,8 @@
   function now() { return Date.now(); }
   function mondayOf(t) { return MON0 + Math.floor((t - MON0) / WEEK) * WEEK; }
   function sym(pair) { return String(pair).replace('/', ''); }
-  function sideCost() {
+  function sideCost(pair) {   // [GO TENDANCE RÉELLE 2] un côté chez Bitvavo pour la paire = ½ aller-retour (10e6 _coutRePct) ; sans table : barème de l'app
+    try { if (pair && typeof _coutRePct === 'function') { var rb = _coutRePct(pair); if (rb !== null && isFinite(rb) && rb >= 0) return rb / 200; } } catch (e) {}
     var f = (typeof S !== 'undefined' && S && S.feeConfig) || {};
     var c = (Number(f.takerRate) || 0) + (Number(f.slippage) || 0);
     return (isFinite(c) && c >= 0) ? c : 0;
@@ -140,7 +142,7 @@
 
   // ── positions de la poche ──
   function openPos(t, pair, side, px, w, pW, pL, n) {
-    t.pos[pair] = { side: side, w: w, pW: pW, pL: pL, x0: px, t0: now(), n: n, cIn: sideCost(), liqChk: Math.ceil(now() / HOUR) * HOUR };
+    t.pos[pair] = { side: side, w: w, pW: pW, pL: pL, x0: px, t0: now(), n: n, cIn: sideCost(pair), liqChk: Math.ceil(now() / HOUR) * HOUR };
     journal(side === 'long' ? '📈' : '📉', 'Tendance longue · ' + pair + ' ' + side.toUpperCase() + ' ouvert @' + fpx(px) +
       ' · 28 j : ' + pc(pW / pL - 1) + ' · tenu jusqu\'au retournement (poche à part, EV)');
   }
@@ -148,7 +150,7 @@
     var p = t.pos[pair]; if (!p) return null;
     var d = p.side === 'long' ? 1 : -1;
     var r = liq ? -1 : Math.max(-1, d * (px / p.x0 - 1));
-    var c = liq ? 0 : (Number(p.cIn) || 0) + sideCost();
+    var c = liq ? 0 : (Number(p.cIn) || 0) + sideCost(pair);
     var net = Math.max(-1, r - c);
     var n = Math.max(1, Number(p.n) || 1);
     var h = { p: pair, s: d, w0: p.w, t0: p.t0, x0: p.x0, t1: ts, x1: px, r: r, c: c, net: net, n: n, why: why };
@@ -213,14 +215,16 @@
         return;
       }
       var s = Math.sign(pW / pL - 1);
-      var want = s > 0 ? 'long' : (s < 0 ? 'short' : null);
+      var lo = t.forme !== 'deux';         // [GO TENDANCE RÉELLE 2] LONG OU RIEN par défaut ; S.tendance.forme = 'deux' = la règle de la porte du 06/10 (deux sens), gardée pour le banc de fidélité
+      var want = s > 0 ? 'long' : (s < 0 && !lo ? 'short' : null);
+      var bas = (s < 0 && lo) ? 'tendance en baisse · à plat (LONG ou rien)' : 'signal nul';
       if (cur && cur.side === want) { t.dec[pair] = { w: w, s: s, pW: pW, pL: pL, at: now(), why: 'tenue' }; return; }
-      if (!cur && !want) { t.dec[pair] = { w: w, s: 0, pW: pW, pL: pL, at: now(), why: 'signal nul' }; return; }
+      if (!cur && !want) { t.dec[pair] = { w: w, s: s, pW: pW, pL: pL, at: now(), why: bas }; return; }
       return pxNow(pair).then(function (px) {
         if (!alive(t, g) || t.pos[pair] !== cur) return;   // changé pendant l'attente (liquidation, restauration) : décision reprise au battement suivant
-        if (cur) closePos(t, pair, px, now(), want ? 'retournement' : 'signal nul');
+        if (cur) closePos(t, pair, px, now(), want ? 'retournement' : bas);
         if (want) openPos(t, pair, want, px, w, pW, pL, n);
-        t.dec[pair] = { w: w, s: s, pW: pW, pL: pL, at: now(), px: px, why: cur ? (want ? 'retournement' : 'signal nul') : 'ouverture' };
+        t.dec[pair] = { w: w, s: s, pW: pW, pL: pL, at: now(), px: px, why: cur ? (want ? 'retournement' : bas) : 'ouverture' };
       });
     });
   }
@@ -345,7 +349,7 @@
     }
     h += '<div style="padding:4px 14px 10px;font-size:var(--fs-10);color:var(--t3);line-height:1.45">Règle figée par la porte TENDANCE LONGUE (06/10) : ' +
       'signe du prix du lundi 00:00 UTC contre 28 jours avant, tenu jusqu\'au retournement ; pas de stop, pas d\'objectif ; un SHORT est liquidé si le prix double. ' +
-      'Une mise = 1/' + (s.nU || '—') + ' de la poche, non composée : c\'est la mesure de la porte. Depuis le 12/11, ton argent EV la suit avec de vraies positions (cadre ci-dessous, js/15b). Preuve fragile : sans 2020-21, la porte ne passait plus.</div>';   // [GO TENDANCE RÉELLE · 12/11/2026]
+      'Une mise = 1/' + (s.nU || '—') + ' de la poche, non composée : c\'est la mesure de la porte. Depuis le 07/12 : LONG ou rien, au coût Bitvavo de chaque paire (porte du 07/12 : passée, pire baisse −49 %) ; aucune position de ton compte EV ne la suit. Preuve fragile : sans 2020-21, la porte ne passait plus.</div>';   // [GO TENDANCE RÉELLE 2 · 07/12/2026]
     if (lastHtml !== h || !g.firstChild) { g.innerHTML = h; lastHtml = h; }
   }
   function toggle() {
