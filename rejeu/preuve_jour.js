@@ -11,7 +11,12 @@
 // Variantes : LONG + SHORT (ce que décide l'app), LONG seul (au comptant chez Bitvavo, un SHORT ne se joue pas), par année.
 // Contrôles : « toujours LONG » (la dérive du marché, à battre), « hasard » (graine fixe : la porte doit rester fermée), « oracle » (connaît le
 // lendemain : la porte doit s'ouvrir) — règle 10 : la porte montre qu'elle VOIT une différence.
-// usage : node rejeu/preuve_jour.js --data DIR_PREP --votes FICHIER_TALENT [--out rapport.json]
+// --voix 1 (go voix jour, Rams 07/12 19:59 « Go voix ») : chaque voix SEULE (sens = signe de son vote, conviction = |vote|), LONG + SHORT et LONG
+//   seul. RÈGLE ÉCRITE AVANT LE CALCUL (07/12 ≈ 20:05, rien n'a été regardé voix par voix) : 20 voix × 2 variantes = 40 essais ; la porte du RE
+//   seule laisserait passer ≈ 40 × 2,3 % ≈ 0,9 voix par chance. Une voix PASSE si (1) la porte du RE (03 _thEval) PROUVE un horizon sur toute la
+//   période ET (2) la même queue (même niveau de conviction, même horizon) est NETTE > 0 sur chacune des deux moitiés (avant / après le
+//   01/03/2025, ≈ 600 jours chacune). Une voix « à l'envers » (moyenne < 0 et z ≤ −seuil sur toute la période) est dite, jamais retournée ici.
+// usage : node rejeu/preuve_jour.js --data DIR_PREP --votes FICHIER_TALENT [--out rapport.json] [--voix 1]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const A = {}; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
@@ -68,12 +73,44 @@ function juger(nom, decide, filtre) {
   const hz = HZ.map((h, i) => { const e = thEval(obs[i]), m = a => a.length ? a.reduce((s, x) => s + x, 0) / a.length : null;
     const t = e.best || e.near; return { h, n: obs[i].length, netMoyen: m(obs[i].map(o => o.n)), brutMoyen: m(brut[i]), ouvert: e.open, niveau: e.level,
       queue: t ? { niveau: t.level, n: t.n, creneaux: t.blocks, moyenne: t.mean, se: t.se, crit: t.crit, z: t.se > 0 ? t.mean / t.se : null } : null }; });
-  return { nom, ouvert: hz.some(x => x.ouvert), hz };
+  const queueA = (i, niveau) => { const a = obs[i].filter(o => o.c >= niveau); return a.length ? a.reduce((s, o) => s + o.n, 0) / a.length : null; };
+  return { nom, ouvert: hz.some(x => x.ouvert), hz, queueA };
 }
+const MOITIE = Date.UTC(2025, 2, 1);   // [go voix jour] les deux moitiés de la règle
 const vote = (r, j) => { let s = 0, n = 0; const b = (r * nP + j) * nV; for (let v = 0; v < nV; v++) { const x = Math.max(-1, Math.min(1, V[b + v])); s += x; n++; } return n ? s / n : 0; };
 const decAura = (r, j) => { const m = vote(r, j); return m ? { d: m > 0 ? 1 : -1, c: Math.abs(m) } : null; };
 const annee = r => new Date(tClose[r]).getUTCFullYear();
 const res = [];
+if (A.voix === '1') {   // [go voix jour] chaque voix seule, règle en tête
+  const lignes = [];
+  meta.voices.forEach((id, v) => {
+    const dec = (r, j) => { const x = Math.max(-1, Math.min(1, V[(r * nP + j) * nV + v])); return x ? { d: x > 0 ? 1 : -1, c: Math.abs(x) } : null; };
+    [['LONG + SHORT', null], ['LONG seul', dc => dc.d > 0]].forEach(([nom, f]) => {
+      const tout = juger(id + ' · ' + nom, dec, f ? (r, dc) => f(dc) : null);
+      const moit = [r => tClose[r] < MOITIE, r => tClose[r] >= MOITIE].map(m => juger(id + ' · ' + nom + ' · moitié', dec, (r, dc) => m(r) && (!f || f(dc))));
+      let passe = false, quoi = null;
+      tout.hz.forEach((x, i) => {
+        if (!x.ouvert) return;
+        // même queue = même horizon, même niveau de conviction : moyenne nette des trades de chaque moitié dont la conviction ≥ ce niveau
+        const m2 = moit.map(M => M.queueA(i, x.niveau));
+        if (m2.every(q => q !== null && q > 0) && !passe) { passe = true; quoi = { h: x.h, niveau: x.niveau, moyenne: x.queue.moyenne, z: x.queue.z, moities: m2 }; }
+      });
+      const envers = tout.hz.find(x => x.queue && x.queue.niveau !== undefined && x.queue.z !== null && x.queue.z <= -x.queue.crit && x.netMoyen < 0);
+      lignes.push({ voix: id, variante: nom, passe, quoi, envers: envers ? { h: envers.h, z: envers.queue.z, net: envers.netMoyen } : null,
+        hz: tout.hz.map(x => ({ h: x.h, n: x.n, net: x.netMoyen, ouvert: x.ouvert, z: x.queue ? x.queue.z : null, crit: x.queue ? x.queue.crit : null, c: x.queue ? x.queue.niveau : null })) });
+    });
+  });
+  const out = { t: new Date().toISOString(), regle: 'porte du RE prouvée sur toute la période ET même queue nette > 0 sur les deux moitiés (01/03/2025)', jours: rows, lignes };
+  if (A.out) fs.writeFileSync(A.out, JSON.stringify(out, null, 1));
+  const f = x => (x === null || x === undefined) ? '—' : (x >= 0 ? '+' : '') + x.toFixed(2);
+  for (const l of lignes) {
+    const b = l.hz.reduce((a, x) => (x.z !== null && (a === null || x.z / x.crit > a.z / a.crit)) ? x : a, null);
+    console.log((l.passe ? '🟢 PASSE ' : (l.hz.some(x => x.ouvert) ? '🟡 porte seule ' : '⚪ ')) + l.voix.padEnd(15) + l.variante.padEnd(13) +
+      ' net 1/2/4/8/16 j : ' + l.hz.map(x => f(x.net)).join(' ') + (b ? ` · meilleure z ${b.z.toFixed(2)}/${b.crit.toFixed(2)} (${b.h} j, c≥${b.c})` : '') + (l.envers ? ` · À L'ENVERS ${l.envers.h} j z ${l.envers.z.toFixed(2)}` : '') + (l.passe ? ' · ' + JSON.stringify(l.quoi) : ''));
+  }
+  console.log(lignes.filter(l => l.passe).length + ' voix passent sur ' + lignes.length + ' essais (' + rows + ' jours)');
+  process.exit(0);
+}
 res.push(juger('AURA (moyenne des voix) · LONG + SHORT', decAura));
 res.push(juger('AURA · LONG seul (comptant)', decAura, (r, dc) => dc.d > 0));
 const ans = [...new Set(tClose.map(t => new Date(t).getUTCFullYear()))];
