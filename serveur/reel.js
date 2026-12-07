@@ -1,0 +1,290 @@
+// [GO RÉEL · 07/12/2026] VERSION 20261207g · serveur/reel.js — L'EXÉCUTEUR BITVAVO : le seul code d'AURA qui passe de VRAIS ordres
+// Rams (07/12 21:45 « Go reel ») : AURA achète et vend sur SON compte Bitvavo, en suivant la poche tendance (js/15, LONG ou rien, porte du 07/12 passée :
+// rejeu/tendance_bitvavo.py), plafonné à ce qu'il a déposé. Ce module vit dans le LANCEUR (Node), jamais dans la page : la clé API n'entre ni dans la page,
+// ni dans un backup, ni dans aura-pont.
+// QUI PEUT FAIRE QUOI
+//   • La CLÉ arrive CHIFFRÉE par la tablette pour ce serveur seul : ECDH P-256 (clé éphémère de la tablette × clé STATIQUE du serveur, celle du lien direct,
+//     ETAT/lien-cle.json 0600, partie publique épinglée dans serveur/cerveau.json « lien_cle ») → HKDF-SHA256 (sel 32 octets, « aura8-bitvavo-cle-1 », autre
+//     usage que « aura8-lien-1 ») → AES-256-GCM. Gardée chiffrée (ETAT/reel/etat.json, 0600) ; déchiffrée en mémoire à chaque appel.
+//   • Les ORDRES de Rams (lier, lire, essai, armer, désarmer, tout vendre, oublier) sont des ordres SIGNÉS de sa tablette (19b, commande « reel ») : la page
+//     les vérifie, puis remet le TEXTE signé au lanceur, qui les REVÉRIFIE ici (clé épinglée dans serveur/cerveau.json du dépôt, signature ECDSA, id, date,
+//     jamais deux fois) : un bug ou un script de la page ne peut ni armer, ni lier une clé, ni lancer un essai.
+//   • La PAGE ne fait que dire ce que la poche tendance tient (« voulu » : marché → date d'entrée). ENTRÉES : seulement ARMÉ (geste de Rams) et en AUTO.
+//     SORTIES : suivies même désarmé ou en MANU (réduire le risque) — mais seulement si la poche est celle de l'armement : poche remise à zéro = désarmé,
+//     rien vendu automatiquement (Rams garde « tout vendre »).
+// PLAFONDS DURS (ici, pas dans la page)
+//   • ordres au MARCHÉ seulement ; ACHAT seulement pour ouvrir (le comptant ne peut pas vendre à découvert) ; VENTE seulement de ce qu'AURA a acheté (registre),
+//     jamais plus que le solde disponible : les cryptos que Rams détenait avant ne sont jamais touchées ;
+//   • marchés de la liste MARCHES (= table COUT_RE_BITVAVO de js/10e6, banc-reel le vérifie) ; USDC-EUR pour la conversion de l'armement seulement ;
+//   • mise d'une paire = argent libre / places libres de sa monnaie (K/11 à l'armement, non composée : la mesure de la porte) ; jamais plus que le solde ;
+//   • une seule entrée achetée par entrée de la poche (3 essais au plus, 10 min d'écart) ; 40 ordres et 14 achats par jour au plus ;
+//   • AUCUN retrait : aucun appel de retrait n'existe dans ce fichier (banc-reel le vérifie) et la clé doit être créée SANS le droit « retrait ».
+// Bitvavo (docs.bitvavo.com, lu le 07/12/2026) : signature = HMAC-SHA256 hex du secret sur horodatage(ms) + méthode + chemin (/v2/…) + corps ;
+// POST /v2/order exige market, side, orderType, operatorId (sinon erreur 203, vu le 07/12 sur l'API publique) ; minimum d'ordre 5 (GET /v2/markets).
+// Les appels sortent en IPv4 (la liste blanche d'IP de la clé = l'IPv4 du serveur, montrée à Rams dans le statut).
+'use strict';
+const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
+
+const V = '20261207g';
+const HOTE = 'https://api.bitvavo.com';
+const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
+const INFO = 'aura8-bitvavo-cle-1';
+const MARCHES = Object.freeze({ 'BTC-USDC': 'USDC', 'ETH-USDC': 'USDC', 'SOL-USDC': 'USDC', 'XRP-USDC': 'USDC', 'ADA-USDC': 'USDC', 'DOGE-USDC': 'USDC',
+  'PEPE-USDC': 'USDC', 'AVAX-EUR': 'EUR', 'LINK-EUR': 'EUR', 'BNB-EUR': 'EUR', 'DOT-EUR': 'EUR' });
+const CONV = 'USDC-EUR', ESSAI_MARCHE = 'BTC-EUR', ESSAI_EUR = 6;   // essai : 6 € (minimum Bitvavo 5 €, marge pour revendre au-dessus du minimum)
+const PLACES = { USDC: 7, EUR: 4 };        // = nombre de marchés de chaque monnaie dans MARCHES
+const MISE_MIN = 5.5;                      // une mise sous 5,5 : une baisse de 10 % la mettrait sous le minimum de revente (5)
+const K_MIN = 61;                          // 11 × 5,5 arrondi : en dessous, armer est refusé
+const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'];
+const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40;
+const MAX_ORDRES_JOUR = 40, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
+const SOLDE_MS = 60000, MARCHES_MS = 6 * 3600000, T0_MIN = Date.UTC(2026, 0, 1);
+const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/;
+const RE_IV = /^[A-Za-z0-9_-]{16}$/, RE_CHIFFRE = /^[A-Za-z0-9_-]{40,800}$/, RE_CLE_API = /^[A-Za-z0-9]{32,128}$/, RE_SECRET = /^[A-Za-z0-9]{32,256}$/;
+
+const b64u = b => Buffer.from(b).toString('base64url');
+const deB64u = s => Buffer.from(String(s), 'base64url');
+const txt = (x, n) => String(x === undefined || x === null ? '' : x).replace(/\s+/g, ' ').slice(0, n || 200);
+const num = x => { const v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
+const r2 = x => Math.round(x * 100) / 100;
+// tronque (jamais arrondi vers le haut : on ne dépense ni ne vend plus que ce qu'on a) à d décimales → texte
+function tronque(x, d) {
+  const v = num(x); if (!(v > 0)) return null;
+  const s = v.toFixed(Math.min(d + 6, 20)), i = s.indexOf('.');
+  const o = d > 0 ? s.slice(0, i + 1 + d) : s.slice(0, i);
+  return num(o) > 0 ? o : null;
+}
+function signature(secret, t, methode, chemin, corps) {
+  return crypto.createHmac('sha256', String(secret)).update(String(t) + methode + chemin + (corps || '')).digest('hex');
+}
+function kid(jwk) { return crypto.createHash('sha256').update('{"crv":"P-256","kty":"EC","x":"' + jwk.x + '","y":"' + jwk.y + '"}').digest('hex').slice(0, 16); }
+function pubValide(j) { return (j && typeof j === 'object' && j.kty === 'EC' && j.crv === 'P-256' && RE_B64U.test(String(j.x)) && RE_B64U.test(String(j.y))) ? { kty: 'EC', crv: 'P-256', x: String(j.x), y: String(j.y) } : null; }
+function ipv4() {
+  try { const I = os.networkInterfaces(); for (const k of Object.keys(I)) for (const a of I[k] || []) if (a && (a.family === 'IPv4' || a.family === 4) && !a.internal && !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(a.address)) return a.address; } catch (e) {}
+  return null;
+}
+// déchiffre la clé envoyée par la tablette (fonction pure : banc-reel la croise avec le chiffrement WebCrypto de 19e)
+function dechiffrer(priv, blob) {
+  if (!blob || !pubValide(Object.assign({ kty: 'EC', crv: 'P-256' }, blob.e)) || !RE_B64U.test(String(blob.n)) || !RE_IV.test(String(blob.iv)) || !RE_CHIFFRE.test(String(blob.c))) throw new Error('clé chiffrée hors forme');
+  const pub = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: blob.e.x, y: blob.e.y }, format: 'jwk' });
+  const sec = crypto.diffieHellman({ privateKey: priv, publicKey: pub });
+  const K = Buffer.from(crypto.hkdfSync('sha256', sec, deB64u(blob.n), Buffer.from(INFO, 'utf8'), 32));
+  const c = deB64u(blob.c); if (c.length < 17) throw new Error('clé chiffrée trop courte');
+  const d = crypto.createDecipheriv('aes-256-gcm', K, deB64u(blob.iv)); d.setAuthTag(c.subarray(c.length - 16));
+  const j = JSON.parse(Buffer.concat([d.update(c.subarray(0, c.length - 16)), d.final()]).toString('utf8'));
+  if (!j || !RE_CLE_API.test(String(j.k)) || !RE_SECRET.test(String(j.s))) throw new Error('clé ou secret hors forme (lettres et chiffres attendus)');
+  return { k: String(j.k), s: String(j.s) };
+}
+
+// dep : { ETAT, CODE, now(), journal(...), signaler(niv, msg), http(methode, url, entetes, corps) → { status, texte } (IPv4, borné),
+//         clePrivee() → KeyObject (clé statique du lien), cles() → [{ id, jwk }] épinglées (serveur/cerveau.json) }
+function creerReel(dep) {
+  const now = dep.now || (() => Date.now());
+  const DOS = path.join(dep.ETAT, 'reel'), F = path.join(DOS, 'etat.json');
+  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null });
+  let E = vide();
+  try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
+  let soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4();
+  function garder() {
+    try { fs.mkdirSync(DOS, { recursive: true, mode: 0o700 }); fs.writeFileSync(F + '.tmp', JSON.stringify(E), { mode: 0o600 }); fs.renameSync(F + '.tmp', F); return true; }
+    catch (e) { dep.journal('réel : état non gardé —', e.message); return false; }
+  }
+  function noter(o) { o.t = now(); E.journal.push(o); if (E.journal.length > JOURNAL_MAX) E.journal.splice(0, E.journal.length - JOURNAL_MAX); }
+  function erreur(m) { E.err = { t: now(), m: txt(m, 240) }; dep.journal('réel :', m); return false; }
+  function jour() { const d = new Date(now()).toISOString().slice(0, 10); if (E.jour.d !== d) E.jour = { d, ordres: 0, achats: 0 }; return E.jour; }
+
+  // ── Bitvavo ──
+  async function appel(methode, chemin, corps, cle) {
+    const url = '/v2' + chemin, t = String(now()), b = corps ? JSON.stringify(corps) : '';
+    const h = { 'Content-Type': 'application/json' };
+    if (cle) Object.assign(h, { 'Bitvavo-Access-Key': cle.k, 'Bitvavo-Access-Signature': signature(cle.s, t, methode, url, b), 'Bitvavo-Access-Timestamp': t, 'Bitvavo-Access-Window': '10000' });
+    let r;
+    try { r = await dep.http(methode, HOTE + url, h, b || null); }
+    catch (e) { const x = new Error('Bitvavo injoignable : ' + txt(e && e.message, 120)); x.inconnu = true; throw x; }
+    let j = null; try { j = JSON.parse(r.texte); } catch (e) {}
+    if (r.status >= 500) { const x = new Error('Bitvavo HTTP ' + r.status); x.inconnu = true; throw x; }
+    if (r.status !== 200 || (j && j.errorCode !== undefined)) { const x = new Error('Bitvavo ' + (j && j.errorCode !== undefined ? 'erreur ' + j.errorCode : 'HTTP ' + r.status) + (j && j.error ? ' : ' + txt(j.error, 160) : '')); x.code = j && j.errorCode; throw x; }
+    return j;
+  }
+  function cleEnClair() {
+    if (!E.cle) throw new Error('aucune clé Bitvavo liée');
+    return dechiffrer(dep.clePrivee(), E.cle);
+  }
+  async function lireSoldes(force) {
+    if (!force && soldes && now() - soldesAt < SOLDE_MS) return soldes;
+    const L = await appel('GET', '/balance', null, cleEnClair());
+    const o = {}; (Array.isArray(L) ? L : []).forEach(x => { if (x && typeof x.symbol === 'string') o[x.symbol] = { dispo: num(x.available) || 0, bloque: num(x.inOrder) || 0 }; });
+    soldes = o; soldesAt = now(); return o;
+  }
+  const dispo = s => (soldes && soldes[s] ? soldes[s].dispo : 0);
+  async function regles(m) {
+    if (!marches || now() - marchesAt > MARCHES_MS) {
+      const L = await appel('GET', '/markets', null, null), o = {};
+      (Array.isArray(L) ? L : []).forEach(x => { if (x && typeof x.market === 'string') o[x.market] = x; });
+      marches = o; marchesAt = now();
+    }
+    const x = marches[m];
+    if (!x || x.status !== 'trading') throw new Error('marché ' + m + ' fermé ou inconnu chez Bitvavo');
+    return { qd: Number(x.quantityDecimals) || 0, nd: Number(x.notionalDecimals) || 2, minQ: Math.max(5, num(x.minOrderInQuoteAsset) || 5), minB: num(x.minOrderInBaseAsset) || 0, base: x.base, quote: x.quote };
+  }
+  async function prix(m) { const j = await appel('GET', '/ticker/price?market=' + encodeURIComponent(m), null, null); const p = num(j && j.price); if (!(p > 0)) throw new Error('prix de ' + m + ' illisible'); return p; }
+  // un ordre au marché ; achat : montant en monnaie de cotation ; vente : quantité de base. → { base, quote } nets reçus / dépensés
+  async function ordre(m, side, montant, pourquoi) {
+    const J = jour();
+    if (J.ordres >= MAX_ORDRES_JOUR) throw new Error('plafond du jour atteint (' + MAX_ORDRES_JOUR + ' ordres) : rien n\'est envoyé avant demain');
+    if (side === 'buy' && J.achats >= MAX_ACHATS_JOUR) throw new Error('plafond du jour atteint (' + MAX_ACHATS_JOUR + ' achats)');
+    if (!(m in MARCHES) && m !== CONV && m !== ESSAI_MARCHE) throw new Error('marché ' + m + ' hors de la liste permise');
+    if (side !== 'buy' && side !== 'sell') throw new Error('sens hors forme');
+    const R = await regles(m);
+    const corps = { market: m, side, orderType: 'market', operatorId: OPERATEUR, clientOrderId: crypto.randomUUID() };
+    if (side === 'buy') { const q = tronque(montant, R.nd); if (!q || num(q) < R.minQ) throw new Error('achat ' + m + ' : ' + r2(montant) + ' ' + R.quote + ' sous le minimum (' + R.minQ + ')'); corps.amountQuote = q; }
+    else { const a = tronque(montant, R.qd); if (!a || (R.minB > 0 && num(a) < R.minB)) throw new Error('vente ' + m + ' : quantité sous le minimum de Bitvavo'); corps.amount = a; }
+    J.ordres++; if (side === 'buy') J.achats++; garder();   // compté AVANT l'envoi : un ordre dont on ne sait pas s'il est passé compte quand même
+    let j;
+    try { j = await appel('POST', '/order', corps, cleEnClair()); }
+    catch (e) { noter({ quoi: pourquoi, m, side, montant: corps.amountQuote || corps.amount, ok: false, err: txt(e.message, 160), inconnu: !!e.inconnu }); soldesAt = 0; throw e; }
+    const fa = num(j.filledAmount) || 0, fq = num(j.filledAmountQuote) || 0, fee = num(j.feePaid) || 0, fc = String(j.feeCurrency || '');
+    const base = fa - (fc === R.base ? fee : 0), quote = side === 'buy' ? fq + (fc === R.quote ? fee : 0) : fq - (fc === R.quote ? fee : 0);
+    noter({ quoi: pourquoi, m, side, montant: corps.amountQuote || corps.amount, ok: true, base: base, quote: r2(quote), frais: fee + ' ' + fc, statut: txt(j.status, 20), id: txt(j.orderId, 40) });
+    soldesAt = 0;
+    if (!(fa > 0)) throw new Error('ordre ' + m + ' accepté mais rien d\'exécuté (statut ' + txt(j.status, 20) + ')');
+    return { base, quote };
+  }
+
+  // ── ordres signés de Rams (revérifiés ici) ──
+  function verifier(id, texte) {
+    if (!RE_ID.test(String(id)) || typeof texte !== 'string' || texte.length > 4096) return 'ordre hors forme';
+    let f = null; try { f = JSON.parse(texte); } catch (e) { return 'ordre illisible'; }
+    if (!f || f.ordre !== 1 || typeof f.corps !== 'string' || f.corps.length > 1500 || !RE_KID.test(String(f.cle)) || !RE_SIG.test(String(f.sig))) return 'ordre hors forme';
+    let cles = []; try { cles = dep.cles() || []; } catch (e) { return 'clés épinglées illisibles'; }
+    const k = cles.map(c => ({ id: c && c.id, jwk: pubValide(c && c.jwk) })).filter(c => c.jwk && c.id === f.cle && kid(c.jwk) === c.id)[0];
+    if (!k) return 'clé ' + f.cle + ' non épinglée';
+    let bon = false;
+    try { bon = crypto.verify('sha256', Buffer.from(f.corps, 'utf8'), { key: crypto.createPublicKey({ key: k.jwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' }, deB64u(f.sig)); } catch (e) { bon = false; }
+    if (!bon) return 'signature fausse';
+    let c = null; try { c = JSON.parse(f.corps); } catch (e) {}
+    if (!c || c.v !== 1 || c.id !== id || c.cmd !== 'reel' || !c.args || ACTIONS.indexOf(c.args.action) < 0) return 'corps hors forme';
+    const t = now();
+    if (typeof c.t !== 'number' || t - c.t > ORDRE_AGE_MAX || c.t - t > ORDRE_FUTUR_MAX) return 'ordre périmé ou daté du futur';
+    if (E.faits.some(x => x[0] === id)) return 'ordre déjà exécuté : jamais deux fois';
+    E.faits.push([id, t]); if (E.faits.length > FAITS_MAX) E.faits.splice(0, E.faits.length - FAITS_MAX);
+    if (!garder()) return 'état non gardé : ordre non exécuté';   // AVANT d'agir
+    return c.args;
+  }
+  async function agir(a) {
+    switch (a.action) {
+      case 'cle': {
+        let cle; try { cle = dechiffrer(dep.clePrivee(), a); } catch (e) { return erreur('clé refusée : ' + e.message); }
+        const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c };
+        try { await lireSoldes(true); }
+        catch (e) { E.cle = ancien; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
+        E.empreinte = cle.k.slice(0, 6); E.err = null; noter({ quoi: 'clé liée', ok: true, empreinte: E.empreinte }); garder(); return true;
+      }
+      case 'lire': try { await lireSoldes(true); E.err = null; return true; } catch (e) { return erreur(e.message); }
+      case 'essai': {
+        try {
+          const b = await ordre(ESSAI_MARCHE, 'buy', ESSAI_EUR, 'essai : achat');
+          const s = await ordre(ESSAI_MARCHE, 'sell', b.base, 'essai : revente');
+          E.essai = { t: now(), ok: true, achat: r2(b.quote), revente: r2(s.quote), cout: r2(b.quote - s.quote) }; E.err = null; garder(); return true;
+        } catch (e) { E.essai = { t: now(), ok: false, err: txt(e.message, 160) }; garder(); return erreur('essai : ' + e.message); }
+      }
+      case 'armer': return armer(a);
+      case 'desarmer': E.arme = false; noter({ quoi: 'désarmé', ok: true }); garder(); return true;
+      case 'vendre_tout': {
+        E.arme = false; garder();
+        for (const m of Object.keys(E.pos)) { try { await vendre(m, 'tout vendre'); } catch (e) { erreur('vente ' + m + ' : ' + e.message); } }
+        noter({ quoi: 'tout vendu et désarmé', ok: Object.keys(E.pos).length === 0 }); garder(); return true;
+      }
+      case 'oublier': E.cle = null; E.empreinte = null; E.arme = false; soldes = null; noter({ quoi: 'clé oubliée', ok: true }); garder(); return true;
+    }
+    return false;
+  }
+  async function armer() {
+    if (!E.cle) return erreur('armer : lie d\'abord ta clé Bitvavo');
+    if (vuPoche === null) return erreur('armer : la poche tendance n\'est pas lisible sur la page du serveur');
+    try {
+      await lireSoldes(true);
+      const px = await prix(CONV);
+      const ouv = { USDC: 0, EUR: 0 }; Object.keys(E.pos).forEach(m => { ouv[MARCHES[m]]++; });
+      const libres = { USDC: PLACES.USDC - ouv.USDC, EUR: PLACES.EUR - ouv.EUR }, nL = libres.USDC + libres.EUR;
+      const K = dispo('EUR') + dispo('USDC') * px;
+      if (nL > 0 && K / nL < MISE_MIN) return erreur('armer : ' + r2(K) + ' € libres pour ' + nL + ' places — il faut au moins ' + r2(MISE_MIN * nL) + ' € (' + MISE_MIN + ' par paire)');
+      const cible = nL > 0 ? K * libres.USDC / nL : 0, manque = cible - dispo('USDC') * px;
+      if (manque >= 5) { await ordre(CONV, 'buy', Math.min(manque, dispo('EUR')), 'armer : euros → USDC'); await lireSoldes(true); }
+      E.mises = { USDC: libres.USDC > 0 ? dispo('USDC') / libres.USDC : 0, EUR: libres.EUR > 0 ? dispo('EUR') / libres.EUR : 0 };
+      E.K = { eur: r2(K), t: now() }; E.arme = true; E.armeAt = now(); E.poche = vuPoche; E.err = null;
+      noter({ quoi: 'armé', ok: true, K: r2(K), mises: { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } }); garder(); return true;
+    } catch (e) { return erreur('armer : ' + e.message); }
+  }
+  async function vendre(m, pourquoi) {
+    const p = E.pos[m]; if (!p) return;
+    const R = await regles(m); await lireSoldes(true);
+    const q = Math.min(num(p.base), dispo(R.base));
+    if (!(q > 0) || (R.minB > 0 && q < R.minB)) { delete E.pos[m]; noter({ quoi: pourquoi + ' : plus rien à vendre (déjà vendu à la main ?)', m, ok: true }); garder(); return; }
+    const s = await ordre(m, 'sell', q, pourquoi);
+    delete E.pos[m]; garder(); return s;
+  }
+  // ── suivre la poche tendance ──
+  // SORTIES : toujours suivies tant qu'une clé est liée et que la poche est celle de l'armement (réduire le risque ne demande aucun interrupteur) ;
+  // ENTRÉES : seulement ARMÉ et en AUTO (les deux gestes de Rams).
+  async function suivre(voulu, entrees) {
+    let n = 0;
+    for (const m of Object.keys(E.pos)) {   // sorties d'abord (elles libèrent l'argent)
+      if (n >= PAR_TIC) return;
+      if (voulu[m] === E.pos[m].t0) continue;
+      n++; try { await vendre(m, 'poche : sortie'); } catch (e) { erreur('sortie ' + m + ' : ' + e.message); }
+    }
+    if (!entrees) return;
+    for (const m of Object.keys(voulu)) {
+      if (n >= PAR_TIC) return;
+      const t0 = voulu[m], q = MARCHES[m];
+      if (E.pos[m] || t0 < E.armeAt) continue;
+      const T = E.tentes[m] && E.tentes[m].t0 === t0 ? E.tentes[m] : (E.tentes[m] = { t0, n: 0, t: 0 });
+      if (T.inconnu) {   // achat dont on ne sait pas s'il est passé : le solde tranche, jamais un 2e achat à l'aveugle
+        const R = await regles(m); await lireSoldes(true);
+        if (dispo(R.base) >= Math.max(R.minB, 1e-12)) { E.pos[m] = { base: dispo(R.base), cout: r2(E.mises[q]), q, t0, t: now(), adopte: true }; noter({ quoi: 'poche : achat retrouvé au solde', m, ok: true }); }
+        T.inconnu = false; garder(); continue;
+      }
+      if (T.n >= ESSAIS_MAX || now() - T.t < ESSAI_ECART_MS) continue;
+      await lireSoldes(false);
+      const mise = Math.min(E.mises ? E.mises[q] : 0, dispo(q));
+      T.n++; T.t = now(); n++;
+      if (!(mise >= 5)) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' : pas assez de ' + q + ' libre (' + r2(dispo(q)) + ')'); garder(); continue; }
+      try { const b = await ordre(m, 'buy', mise, 'poche : entrée'); E.pos[m] = { base: b.base, cout: r2(b.quote), q, t0, t: now() }; garder(); }
+      catch (e) { if (e.inconnu) T.inconnu = true; garder(); erreur('entrée ' + m + ' : ' + e.message); }
+    }
+  }
+  function voulValide(v) {
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    const o = {}, ks = Object.keys(v); if (ks.length > Object.keys(MARCHES).length) return null;
+    for (const m of ks) { const t = v[m]; if (!(m in MARCHES) || typeof t !== 'number' || !isFinite(t) || t < T0_MIN || t > now() + 300000) return null; o[m] = t; }
+    return o;
+  }
+  function statut() {
+    const s = {};
+    if (soldes) ['EUR', 'USDC'].concat(Object.keys(E.pos).map(m => m.split('-')[0])).forEach(k => { if (soldes[k]) s[k] = soldes[k].dispo; });
+    const pos = {}; Object.keys(E.pos).forEach(m => { const p = E.pos[m]; pos[m] = { base: p.base, cout: p.cout, q: p.q, t0: p.t0, t: p.t }; });
+    return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
+      soldes: soldes ? s : null, soldesAt, pos, journal: E.journal.slice(-15), err: E.err, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
+  }
+  // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
+  async function tic(entree) {
+    const e = entree && typeof entree === 'object' ? entree : null;
+    vuAuto = e ? e.auto === true : null;
+    vuPoche = e && e.pret === true && typeof e.poche === 'number' && isFinite(e.poche) ? e.poche : null;
+    for (const o of (e && Array.isArray(e.ordres) ? e.ordres.slice(0, 8) : [])) {
+      const a = verifier(o && o.id, o && o.texte);
+      if (typeof a === 'string') { noter({ quoi: 'ordre refusé', ok: false, err: a }); erreur('ordre refusé : ' + a); garder(); continue; }
+      try { await agir(a); } catch (x) { erreur(a.action + ' : ' + x.message); }
+    }
+    if (E.arme && E.poche !== null && vuPoche !== null && vuPoche !== E.poche) { E.arme = false; noter({ quoi: 'désarmé : la poche tendance a été remise à zéro (rien n\'est vendu)', ok: false }); erreur('poche tendance remise à zéro : désarmé, rien vendu'); garder(); }
+    const voulu = e && e.pret === true ? voulValide(e.voulu) : null;
+    const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
+    if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message); } }
+    if (E.cle && now() - soldesAt >= SOLDE_MS) { try { await lireSoldes(true); } catch (x) { erreur(x.message); } }
+    return statut();
+  }
+  return { tic, statut, V };
+}
+
+module.exports = { creerReel, dechiffrer, signature, kid, tronque, MARCHES, CONV, ESSAI_MARCHE, ACTIONS, INFO, V, K_MIN, MISE_MIN };

@@ -1,3 +1,5 @@
+// [GO RÉEL · 07/12/2026] VERSION 20261207g · + ordre « reel » (argent réel Bitvavo : lier une clé CHIFFRÉE pour le lanceur, lire, essai, armer, désarmer, tout vendre, oublier) : la page le
+//   vérifie comme les autres puis remet le TEXTE signé à 19e ; le lanceur (serveur/reel.js) le revérifie et agit — la page ne voit jamais la clé en clair.
 // [BOUTON ▶ / ⏸ · 06/12/2026 21:00] VERSION 20261206i · bouton() : serveur pas encore lu → le drapeau de la copie (plus « rien ») ; appelé aussi par 01 startSim et 19
 // (Rams : « le bouton play ou pause est instable quand il y a une synchronisation » — 28 bascules ▶/⏸ et 16 toasts en 8 s après une synchro, rejeu/sonde_lien.js).
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · un ordre part d'abord par le LIEN DIRECT (19c, ≈ 1 s) ; sans réponse, le MÊME ordre (même id, même
@@ -47,8 +49,8 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261206i';
-  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
+  var V = '20261207g';
+  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter', 'reel'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
   var PAS_MS = 5000, REP_MS = 1500, EPINGLE_MS = 300000, ATTENTE_MS = 200000, T_RESEAU = 20000, REFUS_MS = 30000;   // REP_MS : relève de la réponse d'un ordre ; EPINGLE_MS : « ma clé est épinglée » relu au plus toutes les 5 min (le SERVEUR vérifie à chaque ordre)
@@ -156,6 +158,12 @@
         var mi = num(a.montant); if (!(mi > 0 && mi <= MONTANT_MAX)) return 'injection : montant (> 0) attendu';
         return { mode: a.mode, devise: a.devise, montant: mi };
       }
+      case 'reel': {   // [GO RÉEL · 07/12/2026] argent réel Bitvavo : liste fermée d'actions ; la clé n'arrive que CHIFFRÉE pour le lanceur (19e, serveur/reel.js)
+        if (['lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'].indexOf(a.action) >= 0) return { action: a.action };
+        if (a.action !== 'cle') return 'reel : action inconnue';
+        if (!a.e || !RE_B64U.test(String(a.e.x)) || !RE_B64U.test(String(a.e.y)) || !RE_B64U.test(String(a.n)) || !/^[A-Za-z0-9_-]{16}$/.test(String(a.iv)) || !/^[A-Za-z0-9_-]{40,800}$/.test(String(a.c))) return 'reel : clé chiffrée hors forme';
+        return { action: 'cle', e: { x: String(a.e.x), y: String(a.e.y) }, n: String(a.n), iv: String(a.iv), c: String(a.c) };
+      }
       case 'auto': return typeof a.on === 'boolean' ? { on: a.on } : 'auto : on (vrai / faux) attendu';
       case 'play': return (mode() && typeof a.on === 'boolean') ? { mode: a.mode, on: a.on } : 'play : mode (sim, paperReal, real) et on attendus';
       case 'fermer': return (mode() && RE_POS.test(String(a.id))) ? { mode: a.mode, id: String(a.id), bot: a.bot === true } : 'fermer : mode et id de position attendus';
@@ -193,8 +201,10 @@
     sauver();
     return { mode: m, play: enJeu(m), moteur: bat() };
   }
+  var courant = { id: null, texte: null };
   function executer(cmd, a) {
     switch (cmd) {
+      case 'reel': return (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
       case 'appairer': return { appairee: true };
       case 'auto': setBotMode(a.on); return { auto: S.botAutoMode !== false };   // setBotMode sauve l'état
       case 'play': return jouer(a);
@@ -272,6 +282,7 @@
     if (window._stateReady !== true || typeof S === 'undefined' || !S) return { attendre: true, err: 'état du serveur pas prêt' };
     if (!marquer(id)) return fin('le stockage du serveur refuse d\'écrire : ordre non exécuté (il ne pourrait pas être gardé contre un 2e passage)');   // AVANT d'agir
     var dit = [], r;
+    courant = { id: id, texte: texte };   // [GO RÉEL · 07/12/2026] pour « reel » : le lanceur revérifie l'ordre signé tel quel
     try { r = avecToasts(dit, function () { return executer(rep.cmd, a); }); }
     catch (e) { r = { _err: 'erreur du serveur : ' + txt(e && e.message, 160) }; }
     rep.dit = dit;
