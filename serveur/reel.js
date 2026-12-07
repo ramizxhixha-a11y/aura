@@ -17,8 +17,8 @@
 //     jamais plus que le solde disponible : les cryptos que Rams détenait avant ne sont jamais touchées ;
 //   • marchés de la liste MARCHES (= table COUT_RE_BITVAVO de js/10e6, banc-reel le vérifie) ; USDC-EUR pour la conversion de l'armement seulement ;
 //   • mise d'une paire = argent libre / places libres de sa monnaie (K/11 à l'armement, non composée : la mesure de la porte) ; jamais plus que le solde ;
-//   • une seule entrée achetée par entrée de la poche (3 essais au plus, 10 min d'écart) ; plus aucun ACHAT au-delà de 40 ordres ou 14 achats
-//     dans la journée (UTC) — une vente n'est jamais bloquée ;
+//   • une seule entrée achetée par entrée de la poche (3 essais au plus, 10 min d'écart) ; plus aucun ACHAT au-delà de 14 dans la journée (UTC) —
+//     une vente n'est jamais bloquée (refusée : retentée toutes les 2 min) ;
 //   • AUCUN retrait : aucun appel de retrait n'existe dans ce fichier (banc-reel le vérifie) et la clé doit être créée SANS le droit « retrait ».
 // Bitvavo (docs.bitvavo.com, lu le 07/12/2026) : signature = HMAC-SHA256 hex du secret sur horodatage(ms) + méthode + chemin (/v2/…) + corps ;
 // POST /v2/order exige market, side, orderType, operatorId (sinon erreur 203, vu le 07/12 sur l'API publique) ; minimum d'ordre 5 (GET /v2/markets).
@@ -34,13 +34,13 @@ const MARCHES = Object.freeze({ 'BTC-USDC': 'USDC', 'ETH-USDC': 'USDC', 'SOL-USD
   'PEPE-USDC': 'USDC', 'AVAX-EUR': 'EUR', 'LINK-EUR': 'EUR', 'BNB-EUR': 'EUR', 'DOT-EUR': 'EUR' });
 const CONV = 'USDC-EUR', ESSAI_MARCHE = 'BTC-EUR', ESSAI_EUR = 6;   // essai : 6 € (minimum Bitvavo 5 €, marge pour revendre au-dessus du minimum)
 const PLACES = { USDC: 7, EUR: 4 };        // = nombre de marchés de chaque monnaie dans MARCHES
-const MISE_MIN = 5.5;                      // une mise sous 5,5 : une baisse de 10 % la mettrait sous le minimum de revente (5)
-const K_MIN = 61;
-const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même                          // 11 × 5,5 arrondi : en dessous, armer est refusé
+const MISE_MIN = 8;                        // une mise de 8 supporte une baisse de 37 % avant de passer sous le minimum de revente de Bitvavo (5) ; en dessous : vente à la main seulement
+const K_MIN = 88;                          // 11 × 8 : en dessous, armer est refusé
+const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même
 const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'];
 const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40;
-const MAX_ORDRES_JOUR = 40, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
-const SOLDE_MS = 60000, MARCHES_MS = 6 * 3600000, T0_MIN = Date.UTC(2026, 0, 1);
+const MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
+const SOLDE_MS = 60000, MARCHES_MS = 600000, VENTE_ECART_MS = 120000, T0_MIN = Date.UTC(2026, 0, 1);
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/;
 const RE_IV = /^[A-Za-z0-9_-]{16}$/, RE_CHIFFRE = /^[A-Za-z0-9_-]{40,800}$/, RE_CLE_API = /^[A-Za-z0-9]{32,128}$/, RE_SECRET = /^[A-Za-z0-9]{32,256}$/;
 
@@ -134,7 +134,6 @@ function creerReel(dep) {
   async function ordre(m, side, montant, pourquoi) {
     const J = jour();
     // plafonds du jour sur les ACHATS (ils engagent l'argent) ; une vente n'est jamais bloquée (elle ne fait que rendre ce qu'AURA a acheté)
-    if (side === 'buy' && J.ordres >= MAX_ORDRES_JOUR) throw new Error('plafond du jour atteint (' + MAX_ORDRES_JOUR + ' ordres) : aucun achat avant demain');
     if (side === 'buy' && J.achats >= MAX_ACHATS_JOUR) throw new Error('plafond du jour atteint (' + MAX_ACHATS_JOUR + ' achats) : aucun achat avant demain');
     if (!(m in MARCHES) && m !== CONV && m !== ESSAI_MARCHE) throw new Error('marché ' + m + ' hors de la liste permise');
     if (side !== 'buy' && side !== 'sell') throw new Error('sens hors forme');
@@ -145,7 +144,7 @@ function creerReel(dep) {
     J.ordres++; if (side === 'buy') J.achats++; garder();   // compté AVANT l'envoi : un ordre dont on ne sait pas s'il est passé compte quand même
     let j;
     try { j = await appel('POST', '/order', corps, cleEnClair()); }
-    catch (e) { noter({ quoi: pourquoi, m, side, montant: corps.amountQuote || corps.amount, ok: false, err: txt(e.message, 160), inconnu: !!e.inconnu }); soldesAt = 0; throw e; }
+    catch (e) { noter({ quoi: pourquoi, m, side, montant: corps.amountQuote || corps.amount, ok: false, err: txt(e.message, 160), inconnu: !!e.inconnu }); soldesAt = 0; if ([212, 217, 429].indexOf(e.code) >= 0) marchesAt = 0; throw e; }   // minimum ou décimales refusés : règles relues
     const fa = num(j.filledAmount) || 0, fq = num(j.filledAmountQuote) || 0, fee = num(j.feePaid) || 0, fc = String(j.feeCurrency || '');
     const base = fa - (fc === R.base ? fee : 0), quote = side === 'buy' ? fq + (fc === R.quote ? fee : 0) : fq - (fc === R.quote ? fee : 0);
     noter({ quoi: pourquoi, m, side, montant: corps.amountQuote || corps.amount, ok: true, base: base, quote: r2(quote), frais: fee + ' ' + fc, statut: txt(j.status, 20), id: txt(j.orderId, 40) });
@@ -205,6 +204,7 @@ function creerReel(dep) {
   async function armer() {
     if (!E.cle) return erreur('armer : lie d\'abord ta clé Bitvavo');
     if (vuPoche === null) return erreur('armer : la poche tendance n\'est pas lisible sur la page du serveur');
+    if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur('armer : la poche tendance a été remise à zéro et ' + Object.keys(E.pos).join(', ') + ' reste(nt) acheté(s) — « Tout vendre » d\'abord (sinon la nouvelle poche les revendrait)');
     try {
       await lireSoldes(true);
       const px = await prix(CONV);
@@ -223,6 +223,8 @@ function creerReel(dep) {
   // après une vente dont la réponse s'est perdue, ou un achat de Rams à la main, les cryptos de Rams ne sont jamais vendues (relecture du 07/12).
   async function vendre(m, pourquoi) {
     const p = E.pos[m]; if (!p) return;
+    if (p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;   // une vente refusée n'est retentée que 2 min plus tard (jamais toutes les 5 s)
+    p.venteAt = now();
     const R = await regles(m); await lireSoldes(true);
     const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));
     if (!(q > 0) || (R.minB > 0 && q < R.minB)) {
@@ -294,6 +296,7 @@ function creerReel(dep) {
     }
     if (E.arme && E.poche !== null && vuPoche !== null && vuPoche !== E.poche) { E.arme = false; noter({ quoi: 'désarmé : la poche tendance a été remise à zéro (rien n\'est vendu)', ok: false }); erreur('poche tendance remise à zéro : désarmé, rien vendu'); garder(); }
     const voulu = e && e.pret === true ? voulValide(e.voulu) : null;
+    if (e && e.pret === true && e.voulu && !voulu && E.cle) erreur('poche tendance illisible (marché hors liste ou date impossible) : rien n\'est suivi, ni entrée ni sortie');
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
     if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message); } }
     if (E.cle && now() - soldesAt >= SOLDE_MS) { try { await lireSoldes(true); } catch (x) { erreur(x.message); } }

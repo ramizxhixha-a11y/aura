@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 9 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 12 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -41,11 +41,14 @@ function fauxBitvavo(cle, secret, soldes) {
       if (o.orderType !== 'market' || !PX[o.market]) return err(400, 205, 'hors forme');
       st.ordres.push(o);
       if (st.panne === '216') { st.panne = null; return err(400, 216, 'Insufficient balance.'); }
+      if (st.refus === o.market && o.side === 'sell') return err(400, 212, 'amount is below the minimum allowed value.');
       const [b, q] = o.market.split('-'), px = PX[o.market], f = fee(o.market);
       let fa, fq, fe;
       if (o.side === 'buy') { fq = +o.amountQuote; fe = fq * f; if (!(fq >= 5) || fq + fe > (B[q] || 0) + 1e-9) return err(400, 216, 'Insufficient balance.'); B[q] -= fq + fe; fa = fq / px; B[b] = (B[b] || 0) + fa; }
-      else { fa = +o.amount; if (!(fa > 0) || fa > (B[b] || 0) + 1e-12 || fa * px < 5) return err(400, 216, 'Insufficient balance.'); fq = fa * px; fe = fq * f; B[b] -= fa; B[q] = (B[q] || 0) + fq - fe; }
-      const r = rep(200, { orderId: 'o' + st.ordres.length, market: o.market, side: o.side, status: 'filled', filledAmount: String(fa), filledAmountQuote: String(fq), feePaid: String(fe), feeCurrency: q });
+      else { fa = +o.amount; if (!(fa > 0) || fa > (B[b] || 0) + 1e-12) return err(400, 216, 'Insufficient balance.'); if (fa * px < 5) return err(400, 212, 'amount is below the minimum allowed value.');
+        if (st.panne === 'partiel') { st.panne = null; fa = fa * 0.3; st.statut = 'canceled'; } fq = fa * px; fe = fq * f; B[b] -= fa; B[q] = (B[q] || 0) + fq - fe; }
+      const r = rep(200, { orderId: 'o' + st.ordres.length, market: o.market, side: o.side, status: st.statut || 'filled', filledAmount: String(fa), filledAmountQuote: String(fq), feePaid: String(fe), feeCurrency: q });
+      st.statut = null;
       if (st.panne === 'perdue') { st.panne = null; throw new Error('plus de 15 s'); }   // exécuté chez Bitvavo, réponse perdue
       return r;
     }
@@ -123,7 +126,7 @@ async function scenario(fichier) {
   ok('AUTO : BTC-USDC et AVAX-EUR achetés à la mise de leur monnaie', achats.length === 2 && achats.every(o => o.side === 'buy') && s.pos['BTC-USDC'] && s.pos['AVAX-EUR'] && Math.abs(+achats.filter(o => o.market === 'AVAX-EUR')[0].amountQuote - s.mises.EUR) < 0.02);
   s = await tic(); ok('même entrée : jamais rachetée', F.ordres.length === nA + 2);
   // sortie : vend ce qu'AURA a acheté, pas les BTC de Rams
-  F.panne = 'perdue'; delete voulu['BTC-USDC']; s = await tic(); s = await tic();   // la réponse de la vente se perd : la 2e passe ne revend RIEN de plus
+  F.panne = 'perdue'; delete voulu['BTC-USDC']; s = await tic(); NOW += 130000; s = await tic();   // la réponse de la vente se perd : la 2e passe ne revend RIEN de plus
   const v1 = F.ordres[F.ordres.length - 1];
   ok('vente à la réponse perdue : un seul ordre de vente BTC', F.ordres.filter(o => o.market === 'BTC-USDC' && o.side === 'sell').length === 1);
   ok('sortie BTC : vente de la quantité achetée seulement, les 0,01 BTC de Rams restent', v1.side === 'sell' && v1.market === 'BTC-USDC' && !s.pos['BTC-USDC'] && Math.abs(F.B.BTC - 0.01) < 2e-8 && +v1.amount < 0.001);
@@ -131,7 +134,10 @@ async function scenario(fichier) {
   s = await tic([await signe(tab, { action: 'desarmer' }, { t: NOW })]);
   const nD = F.ordres.length;
   voulu['SOL-USDC'] = NOW + 1000; s = await tic(); ok('désarmé : nouvelle entrée (SOL) pas achetée', F.ordres.length === nD && !s.pos['SOL-USDC']);
-  delete voulu['AVAX-EUR']; s = await tic(); ok('désarmé : la sortie AVAX est suivie (vendue)', !s.pos['AVAX-EUR'] && F.ordres[F.ordres.length - 1].side === 'sell');
+  F.refus = 'AVAX-EUR'; delete voulu['AVAX-EUR']; for (let i = 0; i < 4; i++) s = await tic();
+  ok('vente refusée (212) : retentée 2 min plus tard, jamais toutes les 5 s', F.ordres.filter(o => o.market === 'AVAX-EUR' && o.side === 'sell').length === 1 && s.pos['AVAX-EUR']);
+  F.refus = null; NOW += 130000; s = await tic();
+  ok('désarmé : la sortie AVAX est suivie (vendue)', !s.pos['AVAX-EUR'] && F.ordres[F.ordres.length - 1].side === 'sell');
   // réarmer, achat à l'issue inconnue : retrouvé au solde, jamais un 2e achat
   s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]);
   voulu = { 'DOT-EUR': NOW + 1000 }; F.panne = 'perdue'; const nP = F.ordres.length;
@@ -143,13 +149,14 @@ async function scenario(fichier) {
   poche = POCHE + 1; voulu = {}; const nZ = F.ordres.length;
   s = await tic(); ok('poche remise à zéro : désarmé, rien vendu', !s.arme && F.ordres.length === nZ && s.pos['DOT-EUR']);
   // liste blanche : un marché hors liste dans voulu → rien
-  const t0DOT = s.pos['DOT-EUR'].t0; voulu = { 'DOT-EUR': t0DOT };   // la nouvelle poche tient DOT (même entrée) : réarmer ne vend rien
-  s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]); const nW = F.ordres.length;
-  ok('réarmé sur la nouvelle poche : DOT gardé', s.arme && s.pos['DOT-EUR'] && nW === nZ);
-  voulu = { 'DOT-EUR': t0DOT, 'XYZ-EUR': NOW + 1000 }; s = await tic(); ok('marché hors liste dans voulu : aucun ordre', F.ordres.length === nW);
-  // tout vendre
-  voulu = { 'DOT-EUR': t0DOT };
-  s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre : DOT vendu, désarmé', !s.arme && Object.keys(s.pos).length === 0);
+  const t0DOT = s.pos['DOT-EUR'].t0; voulu = { 'DOT-EUR': t0DOT };
+  s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]);
+  ok('réarmer sur une poche neuve avec DOT encore acheté : refusé (« Tout vendre » d\'abord), rien vendu', !s.arme && /Tout vendre/.test(s.err.m) && F.ordres.length === nZ && s.pos['DOT-EUR']);
+  voulu = { 'DOT-EUR': t0DOT, 'XYZ-EUR': NOW + 1000 }; s = await tic(); ok('marché hors liste dans voulu : aucun ordre, et c\'est dit', F.ordres.length === nZ && /illisible/.test(s.err.m));
+  // tout vendre : la 1re vente n'est exécutée qu'à 30 % (protection de glissement) — le reste reste suivi, revendu au 2e geste
+  voulu = { 'DOT-EUR': t0DOT }; F.panne = 'partiel';
+  s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('vente exécutée à 30 % : le reste reste suivi', !s.arme && s.pos['DOT-EUR'] && s.pos['DOT-EUR'].base > 0);
+  NOW += 130000; s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre (2e geste) : DOT entièrement vendu', Object.keys(s.pos).length === 0 && F.B.DOT < 1e-9);
   // plafond du jour : 40 ordres
   for (let i = 0; i < 20; i++) await tic([await signe(tab, { action: 'essai' }, { t: NOW })]);
   const ach = F.ordres.filter(o => o.side === 'buy').length;
@@ -157,11 +164,11 @@ async function scenario(fichier) {
   // oublier
   s = await tic([await signe(tab, { action: 'oublier' }, { t: NOW })]); ok('oublier : clé effacée, plus aucun appel signé', !s.lie && fs.readFileSync(path.join(ETAT, 'reel', 'etat.json'), 'utf8').indexOf(blob.c) < 0);
   // armer sous le minimum (K < 61 €)
-  const F2 = fauxBitvavo(CLE, SECRET, { EUR: 50 }), ET2 = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
+  const F2 = fauxBitvavo(CLE, SECRET, { EUR: 80 }), ET2 = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-'));
   const R2 = M.creerReel({ ETAT: ET2, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F2.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
   await R2.tic({ pret: true, auto: true, poche: POCHE, voulu: {}, ordres: [await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })] });
   const s2 = await R2.tic({ pret: true, auto: true, poche: POCHE, voulu: {}, ordres: [await signe(tab, { action: 'armer' }, { t: NOW })] });
-  ok('armer avec 50 € : refusé, aucun ordre', !s2.arme && F2.ordres.length === 0 && /au moins/.test(s2.err.m));
+  ok('armer avec 80 € (< 11 × 8) : refusé, aucun ordre', !s2.arme && F2.ordres.length === 0 && /au moins/.test(s2.err.m));
   } catch (e) { ok('scénario sans plantage (' + String(e && e.message).slice(0, 120) + ')', false); }
   return C;
 }
@@ -222,6 +229,9 @@ async function scenario(fichier) {
     ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false;', 'catch (e) { T.inconnu = false;'],
     ['pas de drapeau pessimiste avant l\'envoi', 'T.avant = dispo(R.base); T.inconnu = true;', 'T.avant = dispo(R.base);'],
     ['poche remise à zéro suivie', 'vuPoche === E.poche;', 'true;'],
+    ['vente partielle : le reste oublié', 'if (reste > 0 && R.minB > 0 && reste >= R.minB) {', 'if (false) {'],
+    ['vente refusée retentée toutes les 5 s', 'if (p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;', ''],
+    ['réarmer sur une poche neuve avec des positions', "if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur(", "if (false) return erreur("],
   ];
   for (const [nom, a, b] of MUTANTS) {
     await T('R8 · témoin tué : ' + nom, async () => {
