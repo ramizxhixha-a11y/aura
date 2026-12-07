@@ -12,9 +12,9 @@ Méthode (aucun code de l'app touché) :
 - Témoin (règle 10) : la même porte s'ouvre sur une décision qui connaît le futur ; reste fermée sur une décision au hasard.
 
 ## Étapes
-- [ ] 1. Données : `sh rejeu/talent_get.sh /home/claude/data-preuve 2023-01 2026-11` puis `python3 -I rejeu/talent_prep.py …`
-- [ ] 2. `rejeu/talent.js --jour 1` (votes à la clôture de chaque jour UTC, 60 bougies du jour)
-- [ ] 3. `rejeu/preuve_jour.js` : trades virtuels + porte du RE, par horizon, par année, LONG seul, témoins
+- [x] 1. Données : `sh rejeu/talent_get.sh /home/claude/data-preuve 2023-01 2026-11` puis `python3 -I rejeu/talent_prep.py …`
+- [x] 2. `rejeu/talent.js --jour 1` (votes à la clôture de chaque jour UTC, 60 bougies du jour)
+- [x] 3. `rejeu/preuve_jour.js` : trades virtuels + porte du RE, par horizon, par année, LONG seul, témoins
 - [ ] 4. Rapport à Rams (+ PASSATION / ETAT, commit sur main des outils seulement)
 
 ## Reprendre
