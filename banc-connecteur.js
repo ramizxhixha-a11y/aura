@@ -85,15 +85,15 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
 (async () => {
   console.log('banc-connecteur — AURA en connecteur MCP lecture seule');
 
-  await t('C1 MCP : initialize (version reprise / repli), tools/list (9 outils : 8 en lecture, aura_reparer non destructif), notification, méthode et outil inconnus, requête invalide', async () => {
+  await t('C1 MCP : initialize (version reprise / repli), tools/list (11 outils : 9 en lecture, aura_reparer et aura_voir_ecran non destructifs), notification, méthode et outil inconnus, requête invalide', async () => {
     const i = await aura.rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
     assert.strictEqual(i.result.protocolVersion, '2025-03-26'); assert.strictEqual(i.result.serverInfo.name, 'aura8'); assert.ok(i.result.capabilities.tools); assert.ok(/AUCUN geste d'argent/.test(i.result.instructions) && /aura_reparer/.test(i.result.instructions));   // [GO CORRECTION · 06/12/2026] avant : « LECTURE SEULE »
     const i2 = await aura.rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
     assert.strictEqual(i2.result.protocolVersion, '2025-06-18');
     const l = await aura.rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_reparer', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian · [GO CORRECTION] + aura_reparer
+    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_reparer', 'aura_ecrans', 'aura_voir_ecran', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian · [GO CORRECTION] + aura_reparer · [GO ÉCRAN VIVANT · 07/12] + aura_ecrans, aura_voir_ecran
     assert.ok(l.result.tools.every(x => x.annotations.destructiveHint === false && x.inputSchema.type === 'object'));
-    assert.deepStrictEqual(l.result.tools.filter(x => x.annotations.readOnlyHint !== true).map(x => x.name), ['aura_reparer'], 'seul aura_reparer agit (et jamais sur l\'argent)');
+    assert.deepStrictEqual(l.result.tools.filter(x => x.annotations.readOnlyHint !== true).map(x => x.name), ['aura_reparer', 'aura_voir_ecran'], 'seuls aura_reparer et aura_voir_ecran agissent (et jamais sur l\'argent)');
     assert.strictEqual(await aura.rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
     assert.strictEqual((await aura.rpc({ jsonrpc: '2.0', id: 4, method: 'outils/inventes' })).error.code, -32601);
     assert.strictEqual((await aura.rpc({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'aura_backup' } })).error.code, -32602);
@@ -272,9 +272,67 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const g2 = fauxGitHub(); g2.poser('etat.json', ETAT); const s2 = (await appel(g2, 'aura_etat')).content[0].text;
     assert.ok(/Guardian : pas dans etat\.json/.test(s2), s2);
   });
-  await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
+  // ── [GO ÉCRAN VIVANT · 07/12/2026] aura_ecrans / aura_voir_ecran contre le VRAI ecransPont du lanceur (serveur/aura-serveur.js) branché sur le même faux aura-pont ──
+  const { ecransPont } = require('./serveur/aura-serveur.js');
+  const CLE = 'b2c95ff8a0a98d05', CLE2 = 'c3c7d3e3b6cdc310', JPG = n => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 5)]).toString('base64');
+  const pontSur = g => { const rep = (st, j) => ({ status: st, ok: st >= 200 && st < 300, json: async () => j, text: async () => (typeof j === 'string' ? j : JSON.stringify(j)), headers: { get: () => null } });
+    return async (m, chemin, corps, brut) => { const c = chemin.replace(/^\/contents\/?/, '');
+      if (m === 'GET' && c === 'ecrans') { const L = [...g.fichiers.keys()].filter(k => /^ecrans\/[^/]+$/.test(k)).map(k => ({ type: 'file', name: k.slice(7), sha: g.fichiers.get(k).sha, size: g.fichiers.get(k).b.length })); return L.length ? rep(200, L) : rep(404, {}); }
+      const f = g.fichiers.get(c);
+      if (m === 'GET') return f ? rep(200, brut ? f.b.toString('utf8') : { sha: f.sha }) : rep(404, {});
+      if (m === 'PUT') { if (f && corps.sha !== f.sha) return rep(409, {}); g.poser(c, Buffer.from(corps.content, 'base64')); return rep(f ? 200 : 201, { content: { sha: g.fichiers.get(c).sha } }); }
+      if (m === 'DELETE') { if (!f || corps.sha !== f.sha) return rep(409, {}); g.fichiers.delete(c); return rep(200, {}); } }; };
+  const fiche = (g, id, x) => JSON.stringify(Object.assign({ v: 1, t: g.maintenant(), lecteur: '20261207c', doc: '20261207c', voirId: id, appareil: { w: 800, h: 1280, dpr: 1.5, orient: 'portrait', modele: 'SM-X200', natif: true, visible: true },
+    lien: { etat: 'vivant', vueAt: g.maintenant() - 1000, desync: 0, synchroAuto: 'oui' }, vue: { nom: 'Marché', page: 2, mode: 'paperReal', autoMan: 'AUTO', defilement: 0 }, entete: 'EV · AUTO\n2 307,58 $',
+    affiche: 'Marché\nBTC/USDT +7,52 %', erreurs: [{ t: g.maintenant(), m: 'TypeError: x', ou: '09f2-bricks-man.js:42' }] }, x || {}));
+  // lanceur + écrans simulés : chaque « dort » du connecteur = un tour du lanceur (relève) puis la réponse des écrans demandés
+  const monde = (g, o) => { o = o || {}; const att = [], lien = o.sansLien ? null : { branches: () => [{ cle: CLE, nom: 'tablette', vue: true }], demander: (id, cap, cible) => { const q = o.aucun ? [] : [{ cle: CLE, nom: 'tablette' }]; q.forEach(x => att.push([x, id, cap, o.lent || 0])); return q; } };
+    const E = ecransPont({ pont: pontSur(g), lien: () => lien, now: g.maintenant, journal: () => {} });
+    const client = aura.client({ fetch: g.fetch, pat: PAT, maintenant: g.maintenant, dort: async ms => { g.avancer(ms); if (o.muet) return; await E.relever();
+      while (att.length && att[0][3]-- <= 0) { const [x, id, cap] = att.shift(); await E.fiche(x.cle, x.nom, fiche(g, id), true); if (cap) await E.capture(x.cle, x.nom, o.png ? { id, w: 1, h: 1, jpeg: Buffer.from('89504e47', 'hex').toString('base64') } : { id, w: 800, h: 1280, jpeg: JPG(5000) }); } } });
+    return { E, client }; };
+  await t('C18 [GO ÉCRAN VIVANT · 07/12/2026] aura_ecrans : écrans branchés (ecrans/etat.json), dernière fiche de chaque écran (texte affiché, appareil, lien, erreurs JS) et dernière capture en IMAGE ; une « capture » qui n\'est pas un JPEG n\'est jamais montrée (témoin : la JPEG l\'est) ; sans etat.json : dit pourquoi', async () => {
+    const g = fauxGitHub(), M = monde(g);
+    await M.E.ecrireEtat(true); await M.E.fiche(CLE, 'tablette', fiche(g, null), false); await M.E.capture(CLE, 'tablette', { id: 'x', w: 800, h: 1280, jpeg: JPG(3000) });
+    await M.E.fiche(CLE2, 'téléphone', fiche(g, null, { vue: { nom: 'Home', mode: 'real', autoMan: 'MAN' }, affiche: 'Home\nRE 1 145,42 $' }), false); await M.E.capture(CLE2, 'téléphone', { id: 'x', w: 1, h: 1, jpeg: Buffer.from('<svg onload=x>').toString('base64') });
+    const r = await appel(g, 'aura_ecrans'); assert.strictEqual(r.isError, false);
+    const s = r.content[0].text;
+    assert.ok(/écrans branchés au lien direct .* tablette \(b2c95ff8a0a98d05\) · regardé/.test(s), s);
+    assert.ok(/ÉCRAN tablette \(clé b2c95ff8a0a98d05\) · fiche reçue il y a 0 s · version 20261207c · 800×1280 px \(portrait, dpr 1.5\) · SM-X200 · app native/.test(s), s);
+    assert.ok(/affiché : Marché · mode EV · AUTO/.test(s) && /TEXTE DE L'ÉCRAN \(ce que Rams lit\) :\n    Marché\n    BTC\/USDT \+7,52 %/.test(s) && /TypeError: x @09f2-bricks-man\.js:42/.test(s), s);
+    assert.ok(/affiché : Home · mode RE · MAN/.test(s) && /RE 1 145,42 \$/.test(s), s);
+    const im = r.content.filter(x => x.type === 'image'); assert.strictEqual(im.length, 1, 'une seule image : la JPEG'); assert.deepStrictEqual([im[0].mimeType, im[0].data], ['image/jpeg', JPG(3000)]);
+    assert.ok(r.content.some(x => x.type === 'text' && /capture de c3c7d3e3b6cdc310 hors forme \(pas un JPEG\) : non montrée/.test(x.text)), 'la non-JPEG est dite, pas montrée');
+    const s0 = (await appel(fauxGitHub(), 'aura_ecrans')).content[0].text; assert.ok(/ecrans\/etat\.json absent/.test(s0) && /aucune fiche d'écran/.test(s0), s0);
+  });
+  await t('C19 [GO ÉCRAN VIVANT · 07/12/2026] aura_voir_ecran : demande ecrans/voir-<id>.json → le VRAI lanceur la relève et la retire → fiche FRAÎCHE (réponse à CETTE demande) + capture en image ; aucun écran ouvert → dit tout de suite ; lanceur muet → « pas de réponse » et demande retirée par le connecteur ; une demande de moins de 2 min bloque (témoin : une de 3 min non) ; ecran : « tous » ou une clé', async () => {
+    const g = fauxGitHub(), M = monde(g);
+    const r = await appel(g, 'aura_voir_ecran', {}, { client: M.client, pas: 1000 }); assert.strictEqual(r.isError, false, JSON.stringify(r));
+    const s = r.content[0].text, id = (/demande (\d{8}-\d{6}-[a-z0-9]+) · 1 écran\(s\) : tablette/.exec(s) || [])[1]; assert.ok(id, s);
+    assert.ok(new RegExp('réponse à la demande ' + id).test(s) && /TEXTE DE L'ÉCRAN/.test(s), s);
+    const im = r.content.filter(x => x.type === 'image'); assert.deepStrictEqual(im.map(x => x.data), [JPG(5000)], 'la capture de CETTE demande');
+    assert.ok(![...g.fichiers.keys()].some(k => /voir-/.test(k)), 'demande retirée (par le lanceur)');
+    const etatE = JSON.parse(g.fichiers.get('ecrans/etat.json').b.toString('utf8')); assert.strictEqual(etatE.derniereDemande.id, id);
+    const g7 = fauxGitHub(), M7 = monde(g7, { lent: 2 }); await M7.E.fiche(CLE, 'tablette', fiche(g7, '20261206-010000-old999', { affiche: 'ANCIENNE FICHE' }), true);   // l'écran répond 2 tours plus tard ; une fiche d'avant est là
+    const r7 = await appel(g7, 'aura_voir_ecran', {}, { client: M7.client, pas: 1000 }), s7 = r7.content[0].text;
+    assert.ok(/réponse à la demande 2026120\d-\d{6}-[a-z0-9]+/.test(s7) && !/old999|ANCIENNE FICHE/.test(s7), 'la fiche d\'une AUTRE demande n\'est pas prise : ' + s7);
+    const g2 = fauxGitHub(), M2 = monde(g2, { png: true }); const r2 = await appel(g2, 'aura_voir_ecran', { capture: true, ecran: CLE }, { client: M2.client, pas: 1000 });
+    assert.deepStrictEqual(r2.content.filter(x => x.type === 'image'), [], 'capture qui n\'est pas un JPEG : pas d\'image'); assert.ok(r2.content.some(x => /hors forme/.test(x.text || '')));
+    const g3 = fauxGitHub(), M3 = monde(g3, { aucun: true }), t3 = g3.maintenant(); const r3 = await appel(g3, 'aura_voir_ecran', { capture: false }, { client: M3.client, pas: 1000 });
+    assert.ok(/Aucun écran n'a reçu la demande : il faut l'app OUVERTE/.test(r3.content[0].text), r3.content[0].text); assert.ok(g3.maintenant() - t3 <= 3000, 'dit tout de suite (' + (g3.maintenant() - t3) + ' ms)');
+    const g4 = fauxGitHub(), M4 = monde(g4, { muet: true }), n4 = ECRITS.length; const r4 = await appel(g4, 'aura_voir_ecran', {}, { client: M4.client, pas: 1000, attente: 6 });
+    assert.ok(/PAS DE RÉPONSE du serveur en 6 s/.test(r4.content[0].text), r4.content[0].text);
+    assert.deepStrictEqual(ECRITS.slice(n4).filter(x => !x.startsWith('CORPS')).map(x => x.split(' ')[0]), ['PUT', 'DELETE'], 'demande posée puis retirée par le connecteur'); assert.ok(![...g4.fichiers.keys()].some(k => /voir-/.test(k)));
+    const g5 = fauxGitHub(), M5 = monde(g5), d = new Date(g5.maintenant() - 60000), p2 = n => String(n).padStart(2, '0'), nom = (dt, x) => 'ecrans/voir-' + dt.getUTCFullYear() + p2(dt.getUTCMonth() + 1) + p2(dt.getUTCDate()) + '-' + p2(dt.getUTCHours()) + p2(dt.getUTCMinutes()) + p2(dt.getUTCSeconds()) + '-' + x + '.json';
+    g5.poser(nom(d, 'aaa111'), { id: 'x' }); const r5 = await appel(g5, 'aura_voir_ecran', {}, { client: M5.client, pas: 1000 }); assert.ok(r5.isError && /déjà en cours/.test(r5.content[0].text), r5.content[0].text);
+    const g6 = fauxGitHub(), M6 = monde(g6, { aucun: true }); g6.poser(nom(new Date(g6.maintenant() - 180000), 'bbb222'), { id: 'x' }); const r6 = await appel(g6, 'aura_voir_ecran', { capture: false }, { client: M6.client, pas: 1000 });
+    assert.ok(!r6.isError && /Aucun écran/.test(r6.content[0].text), 'témoin : une demande de 3 min ne bloque pas — ' + r6.content[0].text);
+    for (const e of ['../etat', 'B2C95FF8A0A98D05', 'b2c95ff8a0a98d0', 'tous;x', 5]) { const x = await appel(fauxGitHub(), 'aura_voir_ecran', { ecran: e }, { attente: 5 }); assert.ok(x.isError && /« tous » ou la clé/.test(x.content[0].text), String(e)); }
+  });
+  await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ou ecrans/voir-<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);
-    for (const x of w) { const [m, p] = x.split(' '); assert.ok(m === 'PUT' || m === 'DELETE', x); assert.ok(RE_DEMANDE.test(p.replace('/contents/', '')), x); }
+    for (const x of w) { const [m, p] = x.split(' '); assert.ok(m === 'PUT' || m === 'DELETE', x); const c = p.replace('/contents/', ''); assert.ok(RE_DEMANDE.test(c) || aura._interne.RE_VOIR.test(c), x); }   // [GO ÉCRAN VIVANT] + ecrans/voir-<id>.json
+    assert.ok(w.some(x => aura._interne.RE_VOIR.test(x.split(' ')[1].replace('/contents/', ''))), 'la garde voit aussi les demandes aux écrans');
     const html = fs.readFileSync(path.join(__dirname, 'AURA8_v118.html'), 'utf8'); assert.ok(!/connecteur\//.test(html));
     const src = fs.readFileSync(path.join(__dirname, 'connecteur/lib/aura.js'), 'utf8');
     assert.deepStrictEqual([...src.matchAll(/require\('([^']+)'\)/g)].map(m => m[1]), ['crypto']);

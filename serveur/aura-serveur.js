@@ -1,3 +1,4 @@
+// [GO ÉCRAN VIVANT · 07/12/2026] VERSION 20261207c · + écrans dans aura-pont (ecransPont : fiches et captures des écrans reçues par le lien, demandes ecrans/voir-*.json)
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + lien : message « gdn » (analyse Guardian de la page, dep.gdn) · + ménage horaire d'aura-pont (demandes/ et reponses/ de plus de 2 h, rien d'autre)
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · + LIEN DIRECT avec les écrans (serveur/lien.js : tunnel sortant Cloudflare, WebSocket chiffré de bout en
 // bout, l'écran signé par sa clé épinglée) : ordres en moins d'une seconde, synchro complète sans GitHub, VUE vivante chaque seconde. Le relais par
@@ -29,7 +30,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261206k';
+const V = '20261207c';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -337,8 +338,88 @@ async function menagePont(dep) {   // dep : { pont, now, journal } → nombre de
 // [GO SYNCHRONISATION · 06/12/2026] le lien direct est-il voulu ? serveur/cerveau.json de CE clone, clé « lien » = « oui » (une livraison l'arrête)
 function lienVoulu() { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return !!c && c.lien === 'oui'; }
 
+// ── [GO ÉCRAN VIVANT · 07/12/2026] les écrans dans aura-pont (dossier ecrans/, dépôt PRIVÉ) ──
+// Rams (07/12 01:27) : « Go écran vivant » — Claude voit le téléphone et la tablette. Ce que l'écran envoie par le lien direct (19d : fiche chaque minute ;
+// fiche complète et capture sur demande) est rangé ici :
+//   ecrans/<clé>.json          la dernière fiche de l'écran (clé = son code d'appareil, cerveau.json) — publiée toutes les 5 min au plus, ou tout de suite si demandée ;
+//   ecrans/<clé>-capture.json  sa dernière capture (JPEG en base64), seulement sur demande ;
+//   ecrans/etat.json           écrans branchés au lien, dernière demande et qui l'a reçue ;
+//   ecrans/voir-<id>.json      une DEMANDE (connecteur aura_voir_ecran, rejeu/pont.js voir) : { id, t, capture, cible } — relevée toutes les 5 s (ETag : 304 non
+//                              comptés), transmise aux écrans (« veux »), puis retirée. Plus de 10 min : retirée sans suite.
+// Rien n'est exécuté : la demande ne dit que « fiche » ou « fiche + capture », et seulement aux écrans déjà branchés et appairés.
+const ECRANS_MS = 5000, FICHE_PUBLIE_MS = 300000, VOIR_VIE_MS = 600000, ETAT_ECRANS_MS = 300000;
+const RE_VOIR = /^voir-(\d{8}-\d{6}-[a-z0-9]{4,12})\.json$/, RE_CLE = /^[0-9a-f]{16}$/;
+function ecransPont(dep) {   // dep : { pont, lien() → lien ou null, now, journal }
+  const shas = new Map(), pubAt = new Map(), traitees = new Map();
+  let etag = null, occupe = false, etatAt = 0, etatSig = '', derniere = null;
+  const b64 = s => Buffer.from(s, 'utf8').toString('base64');
+  async function ecrire(chemin, texte, message) {
+    for (let k = 0; k < 2; k++) {
+      let sha = shas.get(chemin);
+      if (sha === undefined) { const g = await dep.pont('GET', '/contents/' + chemin); sha = g.ok ? (await g.json()).sha : null; }
+      const r = await dep.pont('PUT', '/contents/' + chemin, { message, content: b64(texte), ...(sha ? { sha } : {}) });
+      if (r.ok) { try { shas.set(chemin, (await r.json()).content.sha); } catch (e) { shas.delete(chemin); } return true; }
+      shas.delete(chemin);   // 409 / 422 : sha périmé (écrit ailleurs) → relu une fois
+      if (r.status !== 409 && r.status !== 422) return false;
+    }
+    return false;
+  }
+  async function ecrireEtat(force) {
+    const L = dep.lien(), br = L ? L.branches() : [], corps = { v: V, t: dep.now(), lien: !!L, branches: br, derniereDemande: derniere };
+    const sig = JSON.stringify([corps.lien, br.map(b => b.cle), derniere && derniere.id]);
+    if (!force && sig === etatSig && dep.now() - etatAt < ETAT_ECRANS_MS) return;
+    if (await ecrire('ecrans/etat.json', JSON.stringify(corps), 'écrans · état (serveur)')) { etatSig = sig; etatAt = dep.now(); }
+  }
+  async function fiche(cle, nom, texte, demandee) {
+    if (!RE_CLE.test(String(cle))) return;
+    if (!demandee && dep.now() - (pubAt.get(cle) || 0) < FICHE_PUBLIE_MS) return;
+    let f; try { f = JSON.parse(texte); } catch (e) { return; }
+    const ok = await ecrire('ecrans/' + cle + '.json', JSON.stringify({ cle, nom: String(nom || '').slice(0, 60), recu: dep.now(), v: V, fiche: f }), 'écran ' + cle + ' · fiche' + (demandee ? ' demandée' : '') + ' (serveur)');
+    if (ok) pubAt.set(cle, dep.now());
+  }
+  async function capture(cle, nom, c) {
+    if (!RE_CLE.test(String(cle))) return;
+    const corps = c.err ? { cle, nom, recu: dep.now(), v: V, id: c.id, err: String(c.err).slice(0, 160) } : { cle, nom, recu: dep.now(), v: V, id: c.id, w: c.w, h: c.h, jpeg: c.jpeg };
+    await ecrire('ecrans/' + cle + '-capture.json', JSON.stringify(corps), 'écran ' + cle + ' · capture ' + (c.err ? 'impossible' : c.w + '×' + c.h) + ' (serveur)');
+  }
+  async function relever() {
+    if (occupe) return; occupe = true;
+    try {
+      const r = await dep.pont('GET', '/contents/ecrans', null, false, etag);
+      if (r.status === 304) return;
+      if (r.status === 404) { etag = null; await ecrireEtat(true); return; }   // dossier absent : etat.json le crée (un dossier vide coûterait des 404 comptés)
+      if (!r.ok) throw new Error('liste des écrans : HTTP ' + r.status);
+      const et = r.headers && r.headers.get ? r.headers.get('etag') : null;
+      const L = await r.json(), t = dep.now();
+      for (const e of (Array.isArray(L) ? L : [])) {
+        const m = e && e.type === 'file' && RE_VOIR.exec(String(e.name)); if (!m) continue;
+        const id = m[1];
+        if (!traitees.has(id)) {
+          traitees.set(id, t); if (traitees.size > 200) traitees.delete(traitees.keys().next().value);
+          let d = null;
+          if (Number(e.size) <= 2000) { const g = await dep.pont('GET', '/contents/ecrans/' + e.name, null, true); if (g.ok) { try { d = JSON.parse(await g.text()); } catch (x) { d = null; } } }
+          const age = t - (d && Number(d.t) || 0);
+          if (d && d.id === id && age >= -300000 && age <= VOIR_VIE_MS) {
+            const Ln = dep.lien(), cible = (d.cible === 'tous' || RE_CLE.test(String(d.cible))) ? d.cible : 'tous';
+            const qui = Ln ? Ln.demander(id, d.capture === true, cible) : [];
+            derniere = { id, t, capture: d.capture === true, cible, demandes: qui, lien: !!Ln };
+            dep.journal('écrans : demande', id, d.capture === true ? '(capture)' : '', '→', qui.length, 'écran(s)');
+            await ecrireEtat(true);
+          }
+        }
+        try { await dep.pont('DELETE', '/contents/ecrans/' + e.name, { message: 'écrans · demande ' + id + ' relevée (serveur)', sha: e.sha }); } catch (x) {}
+      }
+      etag = null;   // le dossier change par nos propres écritures : relu en entier au prochain tour plutôt qu'un ETag qui ne vaut plus
+      if (et && !L.some(e => e && RE_VOIR.test(String(e.name)))) etag = et;
+      await ecrireEtat(false);
+    } finally { occupe = false; }
+  }
+  return { fiche, capture, relever, ecrireEtat, _shas: shas };
+}
+
 // ── la boucle ──
 let arret = false, muette = 0, sansBattement = 0, dernierCheckin = 0, pasPret = 0, lien = null;
+const ecransP = ecransPont({ pont: (m, c, corps, brut, etag) => pont(m, c, corps, brut, etag), lien: () => lien, now: () => Date.now(), journal });   // [GO ÉCRAN VIVANT · 07/12/2026]
 async function demarrerPage(motif) {
   await fermer();
   await ouvrir();
@@ -391,10 +472,13 @@ async function principal() {
         ordre: (id, texte) => relever.traiter(id, texte, Date.now() - dateOrdre(id)),
         vue: () => lirePage(() => (window._auraLien && typeof window._auraLien.vue === 'function') ? window._auraLien.vue() : null, 15000, 'vue'),
         snap: () => lirePage(() => (window._auraLien && typeof window._auraLien.snap === 'function') ? window._auraLien.snap() : null, 60000, 'snapshot'),
-        gdn: () => lirePage(() => (window._auraLien && typeof window._auraLien.guardian === 'function') ? window._auraLien.guardian() : null, 90000, 'guardian') });   // [GO GUARDIAN · 06/12/2026]
+        gdn: () => lirePage(() => (window._auraLien && typeof window._auraLien.guardian === 'function') ? window._auraLien.guardian() : null, 90000, 'guardian'),   // [GO GUARDIAN · 06/12/2026]
+        fiche: (cle, nom, texte, demandee) => (ecransP ? ecransP.fiche(cle, nom, texte, demandee) : null), capture: (cle, nom, c) => (ecransP ? ecransP.capture(cle, nom, c) : null) });   // [GO ÉCRAN VIVANT · 07/12/2026]
       await lien.demarrer();
     } catch (e) { lien = null; await signaler('warning', 'lien direct non démarré : ' + e.message + ' — les écrans passent par GitHub'); }
   }
+  // [GO ÉCRAN VIVANT · 07/12/2026] demandes de Claude (ecrans/voir-*.json) toutes les 5 s, fiches et captures des écrans rangées dans aura-pont
+  if (!ESSAI && RE_PAT.test(PAT) && lien) (async () => { while (!arret) { await dort(ECRANS_MS); if (arret) break; try { await ecransP.relever(); } catch (e) { journal('écrans :', e.message); } } })();
   let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0
   let menageAt = Date.now() - MENAGE_MS + 120000;   // [GO GUARDIAN · 06/12/2026] 1er ménage 2 min après le démarrage, puis toutes les heures
   while (!arret) {
@@ -423,7 +507,7 @@ async function quitter(sig) {
   try { serveur.close(); } catch (e) {}
   process.exit(0);
 }
-module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres, lienVoulu, menagePont };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
+module.exports = { DRAPEAUX, NON_DRAPEAUX, sante, V, relaisOrdres, lienVoulu, menagePont, ecransPont };   // pour banc-serveur.js et banc-ordres.js (rien ne démarre à l'import)
 if (require.main === module) {
   process.on('SIGTERM', () => quitter('SIGTERM'));
   process.on('SIGINT', () => quitter('SIGINT'));

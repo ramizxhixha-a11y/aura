@@ -194,7 +194,7 @@ T('19b bonjour, 17b, pont.js, connecteur, lanceur : le bonjour n\'est signé que
   const p17 = rd('js/17b-pont-direct.js');
   assert.ok(p17.includes("(m === 'GET' && /^\\/(contents\\/((etat|lien)\\.json|"), '17b : GET lien.json permis à l\'écran');
   assert.ok(!/\(m === 'PUT' && [^)]*lien/.test(p17) && !/\(m === 'DELETE' && [^)]*lien/.test(p17), '17b : l\'écran n\'écrit ni ne retire lien.json');
-  ['rejeu/pont.js', 'connecteur/lib/aura.js'].forEach(f => assert.ok(rd(f).includes('const RE_PROTOCOLE = /^(LISEZMOI\\.md|etat\\.json|lien\\.json|(demandes|reponses|backups|ordres|ordres-faits)'), f + ' : lien.json au protocole'));
+  ['rejeu/pont.js', 'connecteur/lib/aura.js'].forEach(f => assert.ok(rd(f).includes('const RE_PROTOCOLE = /^(LISEZMOI\\.md|etat\\.json|lien\\.json|(demandes|reponses|backups|ordres|ordres-faits|ecrans)'), f + ' : lien.json au protocole'));
   const s = rd('serveur/aura-serveur.js');
   assert.ok(/\[a-z-\]\+\\\.js\|package\(-lock\)\?\\\.json\)\$\/\.test\(f\)\)\) return 'lanceur'/.test(s), 'lanceur : relancé quand lien.js change');
   assert.ok(/relever\.traiter\(id, texte, Date\.now\(\) - dateOrdre\(id\)\)/.test(s), 'le lien passe par le relais commun');
@@ -218,7 +218,7 @@ async function monde() {
   fs.mkdirSync(path.join(code, 'serveur'), { recursive: true });
   fs.writeFileSync(path.join(code, 'serveur', 'cerveau.json'), JSON.stringify({ cerveau: 'serveur', lien: 'oui', cles: [{ id: cleOk.id, jwk: cleOk.pub, nom: 'écran du banc' }] }));
   const { relaisOrdres } = require('./serveur/aura-serveur.js');
-  const r = hasard(11), Z = { code, r, srv: etatType(r), cleOk, cleAutre, casser: 0, vus: [], faits: new Map(), F: new Map(), pagePrete: true, maintenant: null, ecrans: [] };
+  const r = hasard(11), Z = { code, r, srv: etatType(r), cleOk, cleAutre, casser: 0, vus: [], faits: new Map(), F: new Map(), pagePrete: true, maintenant: null, ecrans: [], fiches: [], captures: [], ecransP: null };
   const rep = (st, j) => ({ status: st, ok: st >= 200 && st < 300, json: async () => j, text: async () => (typeof j === 'string' ? j : JSON.stringify(j)), headers: { get: () => null } });
   const pont = async (m, chemin, corps, brut) => {
     const c = chemin.replace(/^\/contents\/?/, '');
@@ -230,9 +230,10 @@ async function monde() {
   Z.relever = relaisOrdres({ pont, faits: Z.faits, now, sauverFaits: () => {}, journal: () => {}, signaler: async () => {},
     evaluer: async (id) => { if (!Z.pagePrete) return { attendre: true, err: 'rechargement' }; Z.vus.push(id); return { id, cmd: 'auto', ok: true, r: { auto: false } }; } });
   const journal = [];
-  const lien = L.creerLien({ CODE: code, ETAT: code, PORT_LIEN: 0, ESSAI: true, pont, signaler: async () => {}, journal: (...a) => journal.push(a.join(' ')), now: () => Date.now(),
+  const lien = L.creerLien({ CODE: code, ETAT: code, PORT_LIEN: 0, ESSAI: true, pont, signaler: async () => {}, journal: (...a) => journal.push(a.join(' ')), now: () => Date.now() + (Z.decalage || 0),   // decalage : [GO ÉCRAN VIVANT] l'horloge du serveur avancée (un « veux » par 10 s)
     ordre: (id, texte) => Z.relever.traiter(id, texte, now() - Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15))),
-    vue: async () => JSON.stringify(Z.srv), snap: async () => JSON.stringify({ _type: 'aura_guardian_full', aura: { cycle: Z.srv.cycle, walletStore: Z.srv.ws } }) });
+    vue: async () => JSON.stringify(Z.srv), snap: async () => JSON.stringify({ _type: 'aura_guardian_full', aura: { cycle: Z.srv.cycle, walletStore: Z.srv.ws } }),
+    fiche: async (...a) => { Z.fiches.push(a); if (Z.ecransP) await Z.ecransP.fiche(...a); }, capture: async (...a) => { Z.captures.push(a); if (Z.ecransP) await Z.ecransP.capture(...a); } });   // [GO ÉCRAN VIVANT · 07/12/2026]
   const port = await lien.demarrer(), pub = lien._pub; Z.port = port; Z.lien = lien;
   // le « tunnel » : WebSocket du navigateur vers https://<hasard>.trycloudflare.com → ws://127.0.0.1:port/lien ; Z.casser change un octet d'une trame du serveur
   class TunnelWS {
@@ -247,7 +248,7 @@ async function monde() {
     send(d) { this.w.send(d); }
     close() { try { this.w.close(); } catch (e) {} this.readyState = 3; }
   }
-  Z.ecran = async cle => {
+  Z.ecran = async (cle, extra) => {   // extra : [GO ÉCRAN VIVANT] globals de la page pour 19d, puis 19d chargé après 19c
     const id = Math.random();
     const S = { cycle: 1, botAutoMode: false, currentPage: 0, walletStore: { sim: {}, paperReal: {}, real: {} }, chainLog: [], eventLog: [], agents: Array.from({ length: 12 }, (_, i) => ({ id: 'a' + i, fitness: 0, strategie() {} })) };
     Object.defineProperty(S, 'portfolio', { get() { return 42; }, set() { throw new Error('accesseur écrit'); }, configurable: true });
@@ -262,7 +263,8 @@ async function monde() {
       _auraOrdres: { bonjour: async corps => { const s = new Uint8Array(await WC.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, cle.prive, new TextEncoder().encode(corps))); return { cle: cle.id, sig: Buffer.from(s).toString('base64url') }; },
         suivreAuto: on => { autoVus.push(on); S.botAutoMode = on; }, bouton() {} },
       document: { hidden: false, visibilityState: 'visible', addEventListener() {}, getElementById: () => null, querySelector: () => null } };
-    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC19C, ctx);
+    if (extra) Object.assign(ctx, extra);
+    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC19C, ctx); if (extra) vm.runInContext(rd('js/19d-ecran-vivant.js'), ctx, { filename: 'js/19d-ecran-vivant.js' });
     const E = { S, cs, autoVus, ctx, lien: ctx._auraLien, st: () => ctx._auraLienSt, chainLog0: S.chainLog, fin: () => { minuteries.forEach(clearInterval); try { ctx._auraLien.couper(); } catch (e) {} } };
     await ctx._auraLien.brancher(); Z.ecrans.push(E); return E;
   };
@@ -280,6 +282,54 @@ async function monde() {
   Z.fin = async () => { Z.ecrans.forEach(E => E.fin()); await lien.arreter(); fs.rmSync(code, { recursive: true, force: true }); };
   return Z;
 }
+
+T('[GO ÉCRAN VIVANT · 07/12/2026] écran vivant par le VRAI lien : demander(id, capture) → « veux » chiffré → 19d (vm) → fiche complète puis capture en morceaux → serveur → ecransPont → aura-pont ecrans/<clé>.json et -capture.json ; capture NON demandée, morceaux dans le désordre, trop longs, pas un JPEG : refusés (témoin : la même suite conforme passe) ; « veux » trop rapprochés : un par 10 s ; envoyerEcran n\'envoie que fiche / capt', async () => {
+  const Z = await monde();
+  try {
+    const { ecransPont } = require('./serveur/aura-serveur.js'), PF = new Map(); let n = 0;
+    const rep = (st, j) => ({ status: st, ok: st >= 200 && st < 300, json: async () => j, text: async () => JSON.stringify(j), headers: { get: () => null } });
+    Z.ecransP = ecransPont({ now: () => Date.now(), journal: () => {}, lien: () => Z.lien, pont: async (m, c, corps) => { c = c.replace('/contents/', ''); if (m === 'GET') return PF.has(c) ? rep(200, { sha: PF.get(c).sha }) : rep(404, {}); if (m === 'PUT') { PF.set(c, { sha: 's' + (++n), j: JSON.parse(Buffer.from(corps.content, 'base64').toString('utf8')) }); return rep(201, { content: { sha: 's' + n } }); } return rep(404, {}); } });
+    const b64 = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(26000, 9)]).toString('base64');
+    const page = { id: 'page0', classList: { contains: c => c === 'page' || c === 'active' }, querySelector: () => null, getElementsByTagName: () => [], innerText: 'Home\nPortefeuille EV 2 307,58 $\nBTC/USDT +7,52 %', scrollTop: 0 };
+    const extra = { navigator: { userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-X200)' }, innerWidth: 800, innerHeight: 1280, devicePixelRatio: 1.5, scrollX: 0, scrollY: 0,
+      localStorage: { getItem: () => null }, addEventListener() {}, getComputedStyle: () => ({ display: 'block', visibility: 'visible', overflowX: 'visible', fontSize: '12px' }),
+      html2canvas: async () => ({ width: 800, height: 1280, toDataURL: () => 'data:image/jpeg;base64,' + b64 }) };
+    const E = await Z.ecran(Z.cleOk, extra);
+    E.ctx.document.documentElement = { clientWidth: 800, scrollWidth: 800 }; E.ctx.document.body = {}; E.ctx.document.querySelector = s => (s === '.page.active' ? page : null);
+    assert.ok(await attendre(() => E.st().etat === 'vivant'), 'écran branché');
+    assert.strictEqual(typeof E.ctx._auraEcranVivant.veux, 'function', '19d chargé dans l\'écran');
+    const cle = Z.cleOk.id, ID = '20261207-013000-abc123';
+    // envoyerEcran : seuls « fiche » et « capt » partent (témoin : fiche oui)
+    for (const t of ['ordre', 'snap', 'gdn', 'bonjour', undefined]) assert.strictEqual(await E.lien.envoyerEcran({ t, f: '{}' }), false, 'type ' + t);
+    // demande avec capture
+    const qui = Z.lien.demander(ID, true, 'tous'); assert.deepStrictEqual(qui.map(x => x.cle), [cle]);
+    assert.ok(await attendre(() => Z.captures.length === 1, 8000), 'capture reçue (' + Z.captures.length + ', fiches ' + Z.fiches.length + ')');
+    const [fc, fnom, ftexte, demandee] = Z.fiches[0]; assert.deepStrictEqual([fc, fnom, demandee], [cle, 'écran du banc', true]);
+    const f = JSON.parse(ftexte); assert.strictEqual(f.voirId, ID); assert.ok(f.mesures && 'guardian' in f, 'fiche complète'); assert.strictEqual(f.lien.etat, 'vivant'); assert.ok(/BTC\/USDT \+7,52 %/.test(f.affiche), f.affiche);
+    assert.deepStrictEqual([Z.captures[0][0], Z.captures[0][2].id, Z.captures[0][2].w, Z.captures[0][2].h, Z.captures[0][2].jpeg === b64], [cle, ID, 800, 1280, true], 'image recollée à l\'identique');
+    await attendre(() => PF.has('ecrans/' + cle + '-capture.json'));
+    assert.strictEqual(PF.get('ecrans/' + cle + '.json').j.fiche.voirId, ID, 'aura-pont : fiche'); assert.strictEqual(PF.get('ecrans/' + cle + '-capture.json').j.jpeg, b64, 'aura-pont : capture');
+    // « veux » trop rapproché : pas renvoyé
+    assert.deepStrictEqual(Z.lien.demander('20261207-013001-def456', false, 'tous'), [], 'moins de 10 s après : rien');
+    assert.deepStrictEqual(Z.lien.demander('20261207-013001-def456', false, '0123456789abcdef'), [], 'autre clé : rien');
+    // refus côté serveur : capture non demandée, désordre, trop long, pas un JPEG — puis la suite conforme passe (témoin)
+    const refus0 = Z.lien.etat().refus, morceaux = (d, id) => { const n = Math.ceil(d.length / 11000); return Array.from({ length: n }, (_, i) => ({ t: 'capt', id, i, n, w: 10, h: 10, d: d.slice(i * 11000, (i + 1) * 11000) })); };
+    const envoyer = async L => { for (const x of L) assert.strictEqual(await E.lien.envoyerEcran(x), true); await dort(150); };
+    await envoyer(morceaux(b64, ID)); assert.strictEqual(Z.captures.length, 1, 'capture non demandée : refusée');
+    const demande = id => { const c = Z.lien.demander(id, true, cle); assert.strictEqual(c.length, 1, 'demande ' + id); };
+    Z.decalage = (Z.decalage || 0) + 10050; demande('20261207-013100-aaa111'); await attendre(() => Z.captures.length === 2, 8000);   // la capture de 19d (demandée) passe
+    // 19d se tait désormais (son « veux » est remplacé) : les trames ci-dessous, fabriquées à la main, sont les seules reçues
+    E.ctx._auraEcranVivant = { veux: () => {} };
+    const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').toString('base64');
+    for (const [id, L, nom] of [['20261207-013200-bbb222', (L => [L[0], L[2], L[1], L[3]])(morceaux(b64, '20261207-013200-bbb222')), 'désordre (le 1er à sa place : l\'en-tête JPEG ne suffit pas à le voir)'], ['20261207-013300-ccc333', [{ t: 'capt', id: '20261207-013300-ccc333', i: 0, n: 1, w: 1, h: 1, d: Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(8249, 9)]).toString('base64') }], 'morceau trop long (11 004 caractères, un vrai en-tête JPEG)'], ['20261207-013400-ddd444', morceaux(png, '20261207-013400-ddd444'), 'pas un JPEG'], ['20261207-013500-eee555', morceaux(b64, '20261207-013500-eee555'), 'TÉMOIN conforme']]) {
+      Z.decalage += 10050; demande(id); await envoyer(L);
+      if (nom === 'TÉMOIN conforme') assert.ok(await attendre(() => Z.captures.some(c => c[2].id === id), 4000), nom + ' : passe');
+      else assert.ok(!Z.captures.some(c => c[2].id === id), nom + ' : refusée');
+    }
+    assert.ok(Z.lien.etat().refus >= refus0 + 4, 'refus comptés (' + (Z.lien.etat().refus - refus0) + ')');
+    assert.ok(E.st().etat === 'vivant', 'les refus ne coupent pas le lien');
+  } finally { await Z.fin(); }
+});
 
 (async () => {
   for (const [name, fn] of TESTS) {

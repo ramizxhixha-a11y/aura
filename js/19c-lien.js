@@ -1,3 +1,4 @@
+// [GO ÉCRAN VIVANT · 07/12/2026] « veux » (le serveur demande la fiche / la capture de l'écran, 19d) et envoyerEcran (fiche, capt seulement)
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + GUARDIAN DU SERVEUR : guardian() (côté serveur) = l'analyse Guardian faite sur la page du serveur (guardian-core rapportCompact) ; la vue porte
 // son résumé « gdn » { t, crit, warn, ok } ; côté écran guardianServeur() (message « gdn » du lien) et guardianResume() — lus par guardian-core Core.serveur (bouclier, Guardian complet, backups).
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · js/19c-lien.js — LE LIEN DIRECT serveur ↔ écrans, côté page (go synchronisation)
@@ -203,6 +204,7 @@
     if (o.t === 'rep') { var cb = attente[o.id]; if (cb) { delete attente[o.id]; cb(o.attendre ? null : (typeof o.texte === 'string' ? o.texte : null)); } return; }
     if (o.t === 'snap') { if (snapAttente) { var s = snapAttente; snapAttente = null; s(o); } return; }
     if (o.t === 'gdn') { if (gdnAttente) { var g = gdnAttente; gdnAttente = null; g(o); } return; }
+    if (o.t === 'veux') { try { var EV = window._auraEcranVivant; if (EV && typeof EV.veux === 'function') EV.veux(o); } catch (e) {} return; }   // [GO ÉCRAN VIVANT · 07/12/2026] le serveur demande la fiche (et la capture) de cet écran (19d)
   }
   function vueVoulue() {   // la vue seulement quand l'écran est regardé (données mobiles) ; au retour : une vue ENTIÈRE
     var veut = vivant() && !document.hidden;
@@ -353,6 +355,8 @@
 
   window._auraLien = Object.freeze({ V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
     guardian: guardian, guardianServeur: guardianServeur, guardianResume: guardianResume,
+    // [GO ÉCRAN VIVANT · 07/12/2026] 19d n'envoie que sa fiche et sa capture (types fermés : jamais un ordre, une vue ni une synchro par ce chemin)
+    envoyerEcran: function (objet) { return (objet && (objet.t === 'fiche' || objet.t === 'capt') && vivant()) ? envoyer({ t: objet.t, f: objet.f, id: objet.id, i: objet.i, n: objet.n, w: objet.w, h: objet.h, d: objet.d, err: objet.err }) : Promise.resolve(false); },
     appliquerOp: appliquerOp, poserBase: poserBase, couper: function () { couper('coupé à la main'); }, brancher: brancher, relancer: function () { if (ws) couper(null); prochain = 0; delai = DELAI_MIN; return brancher(); } });
   if (role === 'tablette') {
     setInterval(function () { try { if (ecran()) { if (!ws) brancher(); else vueVoulue(); if (vivant() && st.vueAt && now() - st.vueAt > 3 * MUET_MS && veutVue) couper('serveur muet'); } else if (ws) couper('cet appareil n\'est plus un écran'); } catch (e) {} }, VERIF_MS);

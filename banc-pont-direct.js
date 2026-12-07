@@ -797,7 +797,7 @@ T('P39 · rejeu/pont.js (côté session), statique — le comportement est tenu 
   assert.deepStrictEqual([...new Set(o.match(/cp\.\w+\(\s*'[^']*'/g))], ["cp.execFileSync('git'"]);
   assert.ok(o.includes("['--git-dir=' + MIROIR]"), 'toutes les commandes git visent le miroir nu'); assert.ok(o.includes("'init', '--quiet', '--bare'"));
   assert.ok(o.includes("if (!RE_PROTOCOLE.test(chemin)) throw new Error('chemin hors protocole : ' + chemin);"), 'liste blanche avant toute écriture');
-  assert.deepStrictEqual((o.match(/fs\.writeFileSync\([^,]+/g) || []).sort(), ['fs.writeFileSync(cible', 'fs.writeFileSync(f', "fs.writeFileSync(path.join(SORTIE"].sort(), 'n\'écrit que dans la sortie et le dossier des backups du pont');
+  assert.deepStrictEqual((o.match(/fs\.writeFileSync\([^,]+/g) || []).sort(), ['fs.writeFileSync(cible', 'fs.writeFileSync(f', "fs.writeFileSync(path.join(SORTIE", "fs.writeFileSync(path.join(SORTIE", "fs.writeFileSync(path.join(SORTIE"].sort(), 'n\'écrit que dans la sortie et le dossier des backups du pont');   // [GO ÉCRAN VIVANT · 07/12/2026] + fiche et capture d'écran, dans la sortie
   assert.ok(o.includes("fs.writeFileSync(cible, txt, { flag: 'wx' })"), 'un backup reçu n\'écrase jamais un fichier');
   assert.ok(o.includes('zlib.gunzipSync(b, { maxOutputLength: MAX.backupClair })'), 'décompression bornée');
   assert.ok(o.includes("const CMDS = ['ping', 'etat', 'diag', 'lire', 'backup', 'guardian', 'reparer'], SOURCES = ['S', 'RT', 'rec', 'tl', 'lents', 'throttle', 'pont'];"));
