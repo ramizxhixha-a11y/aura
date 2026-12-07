@@ -60,6 +60,18 @@ T('P3 effet sur la DÉCISION : le régime (vraie detectMarketRegime de 02, ±2 %
   assert.ok(/bear/.test(av), 'avant : ' + av); assert.ok(!/bear/.test(apres), 'après : ' + apres);
 });
 
+T('P5 mode EN ARRIÈRE-PLAN (CoinGecko n\'écrit ps.pnl24h que dans le mode à l\'écran) : au pas du jour, le 24 h réel vient de 02 _ref24Pct (prix d\'il y a 24 h, hors mode) sur la dernière clôture — un −40 resté du backup est remplacé ; référence absente / trop vieille (null) : rien n\'est touché', () => {
+  let c = monde(rd('js/08-learning-history-render.js'), '1j', -40);
+  vm.runInContext('function _ref24Pct(pair, px) { return pair === "BTC/USDT" && px === 46400 ? 7.5 : null; }', c); vm.runInContext('_projectRealCandles()', c);
+  assert.strictEqual(pnl(c), 7.5);
+  c = monde(rd('js/08-learning-history-render.js'), '1j', -40);
+  vm.runInContext('function _ref24Pct() { return null; }', c); vm.runInContext('_projectRealCandles()', c);
+  assert.strictEqual(pnl(c), -40, 'sans référence fraîche : rien n\'est inventé');
+  c = monde(rd('js/08-learning-history-render.js'), '15m', 8);   // 15 min : la fenêtre, jamais la référence (comme avant)
+  vm.runInContext('function _ref24Pct() { return 7.5; }', c); vm.runInContext('_projectRealCandles()', c);
+  assert.strictEqual(pnl(c), -40);
+});
+
 T('P4 cartes MAN (09f2) et paires (09f3) : le % = le vrai 24 h EN DIRECT (09f1 _abChg24 : prix d\'il y a 24 h, Binance ou CoinGecko), comme les cartes « Actions » ; repli ps.pnl24h si 09f1 absent', () => {
   for (const f of ['js/09f2-bricks-man.js', 'js/09f3-bricks-pair.js']) {
     const s = rd(f); assert.strictEqual(s.split("const pnl24    = (typeof _abChg24 === 'function') ? _abChg24(pair, ps).v : (ps.pnl24h || 0);").length, 2, f);
