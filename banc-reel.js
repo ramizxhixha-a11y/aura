@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 7 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 9 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -123,8 +123,9 @@ async function scenario(fichier) {
   ok('AUTO : BTC-USDC et AVAX-EUR achetés à la mise de leur monnaie', achats.length === 2 && achats.every(o => o.side === 'buy') && s.pos['BTC-USDC'] && s.pos['AVAX-EUR'] && Math.abs(+achats.filter(o => o.market === 'AVAX-EUR')[0].amountQuote - s.mises.EUR) < 0.02);
   s = await tic(); ok('même entrée : jamais rachetée', F.ordres.length === nA + 2);
   // sortie : vend ce qu'AURA a acheté, pas les BTC de Rams
-  delete voulu['BTC-USDC']; s = await tic();
+  F.panne = 'perdue'; delete voulu['BTC-USDC']; s = await tic(); s = await tic();   // la réponse de la vente se perd : la 2e passe ne revend RIEN de plus
   const v1 = F.ordres[F.ordres.length - 1];
+  ok('vente à la réponse perdue : un seul ordre de vente BTC', F.ordres.filter(o => o.market === 'BTC-USDC' && o.side === 'sell').length === 1);
   ok('sortie BTC : vente de la quantité achetée seulement, les 0,01 BTC de Rams restent', v1.side === 'sell' && v1.market === 'BTC-USDC' && !s.pos['BTC-USDC'] && Math.abs(F.B.BTC - 0.01) < 2e-8 && +v1.amount < 0.001);
   // désarmé : plus d'entrée, sorties suivies
   s = await tic([await signe(tab, { action: 'desarmer' }, { t: NOW })]);
@@ -136,6 +137,8 @@ async function scenario(fichier) {
   voulu = { 'DOT-EUR': NOW + 1000 }; F.panne = 'perdue'; const nP = F.ordres.length;
   s = await tic(); s = await tic(); s = await tic();
   ok('réponse perdue : achat DOT retrouvé au solde, un seul ordre', F.ordres.slice(nP).filter(o => o.market === 'DOT-EUR' && o.side === 'buy').length === 1 && s.pos['DOT-EUR'] && s.pos['DOT-EUR'].base > 0);
+  NOW += 11 * 60000; s = await tic(); s = await tic();
+  ok('réponse perdue, 11 min plus tard : toujours un seul achat DOT', F.ordres.slice(nP).filter(o => o.market === 'DOT-EUR' && o.side === 'buy').length === 1);
   // poche remise à zéro : désarmé, rien vendu
   poche = POCHE + 1; voulu = {}; const nZ = F.ordres.length;
   s = await tic(); ok('poche remise à zéro : désarmé, rien vendu', !s.arme && F.ordres.length === nZ && s.pos['DOT-EUR']);
@@ -214,8 +217,10 @@ async function scenario(fichier) {
     ['rejeu permis', "if (E.faits.some(x => x[0] === id)) return 'ordre déjà exécuté : jamais deux fois';", ''],
     ['entrées d\'avant l\'armement achetées', '|| t0 < E.armeAt) continue;', ') continue;'],
     ['MANU ignoré', 'suivre(voulu, E.arme && vuAuto === true)', 'suivre(voulu, E.arme)'],
-    ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), dispo(R.base));', 'const q = dispo(R.base);'],
-    ['achat incertain racheté à l\'aveugle', 'if (e.inconnu) T.inconnu = true;', ''],
+    ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));', 'const q = dispo(R.base);'],
+    ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
+    ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false;', 'catch (e) { T.inconnu = false;'],
+    ['pas de drapeau pessimiste avant l\'envoi', 'T.avant = dispo(R.base); T.inconnu = true;', 'T.avant = dispo(R.base);'],
     ['poche remise à zéro suivie', 'vuPoche === E.poche;', 'true;'],
   ];
   for (const [nom, a, b] of MUTANTS) {

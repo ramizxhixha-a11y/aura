@@ -219,13 +219,22 @@ function creerReel(dep) {
       noter({ quoi: 'armé', ok: true, K: r2(K), mises: { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } }); garder(); return true;
     } catch (e) { return erreur('armer : ' + e.message); }
   }
+  // Ce qu'AURA peut vendre d'un marché = ce qu'il a acheté, et jamais plus que (solde − ce que Rams détenait juste avant l'achat, « avant ») :
+  // après une vente dont la réponse s'est perdue, ou un achat de Rams à la main, les cryptos de Rams ne sont jamais vendues (relecture du 07/12).
   async function vendre(m, pourquoi) {
     const p = E.pos[m]; if (!p) return;
     const R = await regles(m); await lireSoldes(true);
-    const q = Math.min(num(p.base), dispo(R.base));
-    if (!(q > 0) || (R.minB > 0 && q < R.minB)) { delete E.pos[m]; noter({ quoi: pourquoi + ' : plus rien à vendre (déjà vendu à la main ?)', m, ok: true }); garder(); return; }
+    const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));
+    if (!(q > 0) || (R.minB > 0 && q < R.minB)) {
+      delete E.pos[m]; garder();
+      noter({ quoi: pourquoi + (q > 0 ? ' : reste sous le minimum de Bitvavo (≈ 5) — à vendre à la main (bouton « max » de l\'appli)' : ' : plus rien à vendre (déjà vendu ?)'), m, ok: q > 0 ? false : true });
+      return;
+    }
     const s = await ordre(m, 'sell', q, pourquoi);
-    delete E.pos[m]; garder(); return s;
+    const reste = num(p.base) - s.base;   // un ordre au marché peut être exécuté en partie puis annulé (protection de glissement de Bitvavo)
+    if (reste > 0 && R.minB > 0 && reste >= R.minB) { p.base = reste; noter({ quoi: pourquoi + ' : vente partielle, le reste sera revendu', m, ok: false }); }
+    else delete E.pos[m];
+    garder(); return s;
   }
   // ── suivre la poche tendance ──
   // SORTIES : toujours suivies tant qu'une clé est liée et que la poche est celle de l'armement (réduire le risque ne demande aucun interrupteur) ;
@@ -243,9 +252,10 @@ function creerReel(dep) {
       const t0 = voulu[m], q = MARCHES[m];
       if (E.pos[m] || t0 < E.armeAt) continue;
       const T = E.tentes[m] && E.tentes[m].t0 === t0 ? E.tentes[m] : (E.tentes[m] = { t0, n: 0, t: 0 });
-      if (T.inconnu) {   // achat dont on ne sait pas s'il est passé : le solde tranche, jamais un 2e achat à l'aveugle
+      if (T.inconnu) {   // achat dont on ne sait pas s'il est passé (réponse perdue, lanceur coupé pendant l'envoi) : le solde tranche, jamais un 2e achat à l'aveugle
         const R = await regles(m); await lireSoldes(true);
-        if (dispo(R.base) >= Math.max(R.minB, 1e-12)) { E.pos[m] = { base: dispo(R.base), cout: r2(E.mises[q]), q, t0, t: now(), adopte: true }; noter({ quoi: 'poche : achat retrouvé au solde', m, ok: true }); }
+        const gagne = dispo(R.base) - (num(T.avant) || 0);
+        if (gagne > 0 && gagne >= Math.max(R.minB * 0.5, 1e-12)) { E.pos[m] = { base: gagne, avant: num(T.avant) || 0, cout: r2(E.mises ? E.mises[q] : 0), q, t0, t: now(), adopte: true }; T.n = ESSAIS_MAX; noter({ quoi: 'poche : achat retrouvé au solde', m, ok: true }); }
         T.inconnu = false; garder(); continue;
       }
       if (T.n >= ESSAIS_MAX || now() - T.t < ESSAI_ECART_MS) continue;
@@ -253,8 +263,10 @@ function creerReel(dep) {
       const mise = Math.min(E.mises ? E.mises[q] : 0, dispo(q) * MARGE_FRAIS);
       T.n++; T.t = now(); n++;
       if (!(mise >= 5)) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' : pas assez de ' + q + ' libre (' + r2(dispo(q)) + ')'); garder(); continue; }
-      try { const b = await ordre(m, 'buy', mise, 'poche : entrée'); E.pos[m] = { base: b.base, cout: r2(b.quote), q, t0, t: now() }; garder(); }
-      catch (e) { if (e.inconnu) T.inconnu = true; garder(); erreur('entrée ' + m + ' : ' + e.message); }
+      const R = await regles(m); await lireSoldes(true);
+      T.avant = dispo(R.base); T.inconnu = true;   // PESSIMISTE, gardé sur disque avant l'envoi (ordre() garde l'état) : un lanceur coupé pendant l'envoi relira le solde
+      try { const b = await ordre(m, 'buy', mise, 'poche : entrée'); E.pos[m] = { base: b.base, avant: T.avant, cout: r2(b.quote), q, t0, t: now() }; T.inconnu = false; T.n = ESSAIS_MAX; garder(); }
+      catch (e) { if (!e.inconnu) T.inconnu = false; garder(); erreur('entrée ' + m + ' : ' + e.message); }
     }
   }
   function voulValide(v) {
