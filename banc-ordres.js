@@ -567,7 +567,7 @@ T('lanceur : relais ordres/ → page → ordres-faits/ ; jamais deux fois à la 
 });
 T('pont.js et cerveau.json : ordres/ et ordres-faits/ au protocole (pas d\'alerte d\'intrusion) ; cles = liste d\'entrées dont l\'id est l\'empreinte de la clé', async () => {
   const p = rd('rejeu/pont.js');
-  assert.ok(p.includes("(demandes|reponses|backups|ordres|ordres-faits)\\/[A-Za-z0-9._-]{1,80})$/;"), 'RE_PROTOCOLE');
+  assert.ok(p.includes("(demandes|reponses|backups|ordres|ordres-faits|ecrans)\\/[A-Za-z0-9._-]{1,80})$/;"), 'RE_PROTOCOLE');   // [GO ÉCRAN VIVANT · 07/12/2026] + ecrans/
   assert.ok(/if \(CMD === 'ordres'\) return ordres\(\);/.test(p) && !/pousser\(\[\[['"]ordres/.test(p), 'commande « ordres » en lecture seule');
   const c = JSON.parse(rd('serveur/cerveau.json'));
   assert.ok(Array.isArray(c.cles), 'cles : une liste');

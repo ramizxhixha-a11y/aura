@@ -1,3 +1,5 @@
+// [GO ÉCRAN VIVANT · 07/12/2026] VERSION 20261207c · + messages « fiche » et « capt » (écran → serveur : ce que l'écran affiche, sa capture en morceaux) et « veux »
+//   (serveur → écran : demande de Claude, relevée par le lanceur dans aura-pont ecrans/) ; dep.fiche / dep.capture ; demander(), branches().
 // [GO GUARDIAN · 06/12/2026] VERSION 20261206k · + message « gdn » : l'écran demande l'analyse Guardian faite sur la page du serveur (dep.gdn → 19c guardian) ; ce qui passe : un texte JSON en lecture seule.
 // [GO SYNCHRONISATION · 06/12/2026] VERSION 20261206h · serveur/lien.js — LE LIEN DIRECT entre le serveur et les écrans (tablette, téléphone)
 // Rams (06/12 18:37) : « Go synchronisation mais je veux encore plus vite — de nos jours cette vitesse n'attire personne ».
@@ -23,7 +25,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), crypto = require('crypto'), cp = require('child_process'), zlib = require('zlib');
 
-const V = '20261206k';
+const V = '20261207c';
 const PROTO = 'aura8-lien-1';
 // cloudflared épinglé : version, adresse, SHA-256 (fichier téléchargé et haché dans la session de Claude le 06/12/2026 ; = l'empreinte publiée par GitHub)
 const CF = { v: '2026.10.7', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e6196295a3d2754ba17ab9f91872',
@@ -31,7 +33,10 @@ const CF = { v: '2026.10.7', sha256: '1f99fb518b83dec2ba8d870a7cc991d82a77e61962
 const RE_TUNNEL = /https:\/\/(?!api\.)([a-z0-9]+-){2,}[a-z0-9]+\.trycloudflare\.com/;   // [relecture N6] l'adresse du tunnel (mots-reliés-par-tirets), jamais api.trycloudflare.com d'un message d'erreur
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/;
 const MAX_ECRANS = 4, MAX_ATTENTE = 16, ATTENTE_IP = 2, ESSAIS_IP_MIN = 20, ENTREE_MAX = 16384, BONJOUR_MAX = 1500, ORDRE_MAX = 4096, AUTH_MS = 8000, DERIVE_MS = 120000;   // [relecture adverse 06/12, constat 3] écrans branchés et connexions en attente du bonjour comptés À PART
-const GDN_MS = 15000;   // [GO GUARDIAN · 06/12/2026] une analyse Guardian du serveur toutes les 15 s au plus par écran
+const GDN_MS = 15000;
+// [GO ÉCRAN VIVANT · 07/12/2026] fiche : une par 20 s au plus par écran (19d en envoie une par minute, plus une par demande) ; capture : 1,4 Mo de JPEG en base64 au plus
+// (un écran de 1 280 × 800 en JPEG 0,6 ≈ 150 à 400 Ko), 160 morceaux de 11 000 caractères au plus (trame chiffrée < ENTREE_MAX), une à la fois par écran, 90 s pour finir
+const FICHE_TEXTE_MAX = 15000, FICHE_MIN_MS = 20000, CAPT_MAX = 1400000, CAPT_MORCEAUX = 160, CAPT_MORCEAU = 11000, CAPT_MS = 90000, VEUX_MIN_MS = 10000;   // [GO GUARDIAN · 06/12/2026] une analyse Guardian du serveur toutes les 15 s au plus par écran
 const VUE_MS = 1000, BASE_MS = 300000, TEMOIN_MS = 5000, SNAP_MS = 20000, PING_MS = 25000, TAMPON_MAX = 2000000, ZIP_DES = 2048, CONNEXIONS_MIN = 120;
 const DIR = { serveur: 0x53, ecran: 0x45 };   // 'S' : serveur → écran ; 'E' : écran → serveur (1er octet du vecteur d'initialisation)
 
@@ -254,6 +259,34 @@ function creerLien(dep) {
       st.gdns = (st.gdns || 0) + 1;
       return c.envoyer({ t: 'gdn', r: txt, tt: now() });
     }
+    if (m.t === 'fiche') {   // [GO ÉCRAN VIVANT · 07/12/2026] ce que l'écran affiche (19d) : un texte JSON borné, gardé tel quel (une DONNÉE de l'écran) et remis au lanceur
+      if (typeof m.f !== 'string' || m.f.length > FICHE_TEXTE_MAX) { st.refus++; return; }
+      let f = null; try { f = JSON.parse(m.f); } catch (e) { f = null; }
+      if (!f || typeof f !== 'object' || Array.isArray(f) || f.v !== 1) { st.refus++; return; }
+      const demandee = typeof f.voirId === 'string' && c.voirIds && c.voirIds.has(f.voirId);
+      if (!demandee && now() - (c.ficheAt || 0) < FICHE_MIN_MS) return;   // trop souvent sans qu'on l'ait demandée : ignorée
+      c.ficheAt = now(); c.fiche = m.f; st.fiches = (st.fiches || 0) + 1;
+      if (dep.fiche) { try { await dep.fiche(c.cle, c.nom, m.f, demandee); } catch (e) { dep.journal('lien : fiche —', e.message); } }
+      return;
+    }
+    if (m.t === 'capt') {   // [GO ÉCRAN VIVANT · 07/12/2026] la capture de l'écran, en morceaux ordonnés, SEULEMENT si le serveur l'a demandée (veux)
+      const id = String(m.id || '');
+      if (!c.captVoulue || c.captVoulue.id !== id) { st.refus++; return; }
+      const cv = c.captVoulue;
+      if (now() - cv.t > CAPT_MS) { c.captVoulue = null; return; }
+      if (typeof m.err === 'string') { c.captVoulue = null; if (dep.capture) await dep.capture(c.cle, c.nom, { id, err: m.err.slice(0, 160) }); return; }
+      const n = m.n | 0, i = m.i | 0;
+      if (!(n >= 1 && n <= CAPT_MORCEAUX) || i !== cv.parts.length || (cv.n && cv.n !== n) || typeof m.d !== 'string' || m.d.length > CAPT_MORCEAU || !/^[A-Za-z0-9+/=]*$/.test(m.d)) { c.captVoulue = null; st.refus++; return; }
+      cv.n = n; cv.w = m.w | 0; cv.h = m.h | 0; cv.parts.push(m.d); cv.taille += m.d.length;
+      if (cv.taille > CAPT_MAX) { c.captVoulue = null; st.refus++; return; }
+      if (cv.parts.length < n) return;
+      c.captVoulue = null;
+      const b64 = cv.parts.join(''), o = Buffer.from(b64, 'base64');
+      if (!(o.length > 3 && o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff)) { st.refus++; return; }   // un JPEG, rien d'autre
+      st.captures = (st.captures || 0) + 1;
+      if (dep.capture) { try { await dep.capture(c.cle, c.nom, { id, w: cv.w, h: cv.h, jpeg: b64 }); } catch (e) { dep.journal('lien : capture —', e.message); } }
+      return;
+    }
     if (m.t === 'snap') {
       revoquer(); if (c.mort) return;
       if (now() - c.snapAt < SNAP_MS) return c.envoyer({ t: 'snap', err: 'une synchro complète toutes les ' + SNAP_MS / 1000 + ' s au plus' });
@@ -338,6 +371,20 @@ function creerLien(dep) {
     let E; try { E = epinglees(dep.CODE); } catch (e) { return; }
     for (const c of ecrans) if (c.K && !E.some(x => x.id === c.cle)) { dep.journal('lien : clé ' + c.cle + ' retirée de cerveau.json — écran débranché'); c.mort = true; try { c.ws.close(4005, 'clé retirée'); } catch (e) {} setTimeout(() => { try { c.ws.terminate(); } catch (e) {} }, 1000); }
   }
+  // [GO ÉCRAN VIVANT · 07/12/2026] demande de Claude (relevée par le lanceur dans aura-pont ecrans/voir-<id>.json) : « veux » aux écrans branchés
+  // (cible : une clé, ou tous) → liste des écrans demandés { cle, nom } ; au plus une demande par 10 s et par écran
+  function demander(id, capture, cible) {
+    const out = [];
+    for (const c of ecrans) {
+      if (!c.K || c.mort || (cible && cible !== 'tous' && cible !== c.cle)) continue;
+      if (now() - (c.veuxAt || 0) < VEUX_MIN_MS) continue;
+      c.veuxAt = now(); c.voirIds = c.voirIds || new Set(); c.voirIds.add(id); if (c.voirIds.size > 20) c.voirIds.delete(c.voirIds.values().next().value);
+      if (capture) c.captVoulue = { id, t: now(), parts: [], taille: 0, n: 0 };
+      if (c.envoyer({ t: 'veux', id, capture: capture === true })) out.push({ cle: c.cle, nom: c.nom });
+    }
+    return out;
+  }
+  function listeBranches() { return [...ecrans].filter(c => c.K && !c.mort).map(c => ({ cle: c.cle, nom: c.nom, vue: c.vue, ficheAt: c.ficheAt || null })); }
   async function demarrer() {
     const port = await ecouter();
     if (!dep.PORT_LIEN) dep.PORT_LIEN = port;
@@ -353,7 +400,7 @@ function creerLien(dep) {
     st.url = null; try { await Promise.race([publier(), new Promise(r => setTimeout(r, 10000))]); } catch (e) {}
     try { srv && srv.close(); } catch (e) {}
   }
-  return { demarrer, arreter, revoquer, etat: () => Object.assign({}, st, { cle: pubSrv, cleId: kid(pubSrv) }), _pub: pubSrv, _chemin: chemin };
+  return { demarrer, arreter, revoquer, demander, branches: listeBranches, etat: () => Object.assign({}, st, { cle: pubSrv, cleId: kid(pubSrv) }), _pub: pubSrv, _chemin: chemin };
 }
 
 module.exports = { V, PROTO, CF, creerLien, diff, appliquer, egal, sceller, ouvrir, cleSession, kid, pubOk, epinglees, verifier, DIR };

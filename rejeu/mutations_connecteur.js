@@ -24,17 +24,32 @@ const M = [
   ['redirections permises', LIB, "redirect: 'error' }); }\n    catch (e) { throw new Refus('GitHub", "redirect: 'follow' }); }\n    catch (e) { throw new Refus('GitHub"],
   ['GET accepté', PORTE, "if (req.method !== 'POST')", "if (false)"],
   ['source hors liste admise', LIB, "if (SOURCES.indexOf(x.source) < 0) throw", "if (false) throw"],
+  // [GO ÉCRAN VIVANT · 07/12/2026] aura_ecrans / aura_voir_ecran
+  ['capture non vérifiée (JPEG)', LIB, "return o[0] === 0xff && o[1] === 0xd8 && o[2] === 0xff; };", "return true; };"],
+  ['ecran hors forme admis', LIB, "if (cible !== 'tous' && !/^[0-9a-f]{16}$/.test(cible)) throw", "if (false) throw"],
+  ['demande aux écrans en cours ignorée', LIB, "if (enCours.length) throw new Refus('une demande aux écrans", "if (false) throw new Refus('une demande aux écrans"],
+  ['fiche d\'une autre demande prise', LIB, "if (obj(f.fiche).voirId === id) recues[cle] = f;", "recues[cle] = f;"],
+  ['demande aux écrans jamais retirée', LIB, "if (e3) await c.gh('DELETE', '/contents/' + fichier", "if (false) await c.gh('DELETE', '/contents/' + fichier"],
 ];
-let tuees = 0;
-for (const [nom, f, a, b] of M) {
+// [GO ÉCRAN VIVANT · 07/12/2026] la copie porte TOUT ce que lit le banc (guardian-core.js pour C16, le lanceur pour C18–C19) et la copie NON mutée doit
+// passer d'abord : avant, guardian-core.js manquait, C16 échouait dans chaque copie et toute mutation paraissait « tuée » (témoin aveugle).
+const copie = () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mut-cnx-'));
   fs.cpSync(path.join(RACINE, 'connecteur'), path.join(tmp, 'connecteur'), { recursive: true });
-  fs.copyFileSync(path.join(RACINE, 'banc-connecteur.js'), path.join(tmp, 'banc-connecteur.js'));
-  fs.copyFileSync(path.join(RACINE, 'AURA8_v118.html'), path.join(tmp, 'AURA8_v118.html'));
+  fs.mkdirSync(path.join(tmp, 'serveur'));
+  for (const x of ['banc-connecteur.js', 'AURA8_v118.html', 'guardian-core.js', 'serveur/aura-serveur.js']) fs.copyFileSync(path.join(RACINE, x), path.join(tmp, x));
+  return tmp;
+};
+{ const tmp = copie(), r = cp.spawnSync(process.execPath, ['banc-connecteur.js'], { cwd: tmp, encoding: 'utf8', timeout: 120000 }); fs.rmSync(tmp, { recursive: true, force: true });
+  if (r.status !== 0) { console.log('  ⚠ la copie NON mutée échoue : le banc ne peut juger aucune mutation\n' + String(r.stdout).split('\n').filter(l => /❌/.test(l)).slice(0, 6).join('\n')); process.exit(2); }
+  console.log('  ✓ témoin : la copie non mutée passe'); }
+let tuees = 0;
+for (const [nom, f, a, b] of M) {
+  const tmp = copie();
   const cible = path.join(tmp, f), src = fs.readFileSync(cible, 'utf8');
   if (src.split(a).length !== 2) { console.log('  ⚠ ancre introuvable ou multiple : ' + nom); process.exitCode = 2; continue; }
   fs.writeFileSync(cible, src.split(a).join(b));
-  const r = cp.spawnSync(process.execPath, ['banc-connecteur.js'], { cwd: tmp, encoding: 'utf8', timeout: 60000 });
+  const r = cp.spawnSync(process.execPath, ['banc-connecteur.js'], { cwd: tmp, encoding: 'utf8', timeout: 120000 });
   const tuee = r.status !== 0; if (tuee) tuees++;
   console.log('  ' + (tuee ? '✅ tuée' : '❌ SURVIT') + ' · ' + nom + (tuee ? ' · ' + ((r.stdout.match(/❌ (C\d+)/g) || []).join(' ')) : ''));
   fs.rmSync(tmp, { recursive: true, force: true });
