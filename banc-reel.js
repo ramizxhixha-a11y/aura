@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 16 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 18 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -84,9 +84,9 @@ async function scenario(fichier) {
   const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
   const srv = await clesServeur(), tab = await tablette(), autre = await tablette(), tab2 = await tablette();
   const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
-  let NOW = Date.UTC(2026, 11, 7, 22, 0, 0);
+  let NOW = Date.UTC(2026, 11, 7, 22, 0, 0), epingles = null;
   try {
-  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }, { id: tab2.id, jwk: tab2.jwk }] });
+  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => epingles || [{ id: tab.id, jwk: tab.jwk }, { id: tab2.id, jwk: tab2.jwk }] });
   const POCHE = Date.UTC(2026, 11, 7, 20, 31);
   let auto = true, poche = POCHE, voulu = {};
   const tic = async (ordres) => { NOW += 5000; return R.tic({ pret: true, auto, poche, voulu, ordres: ordres || [] }); };
@@ -112,6 +112,10 @@ async function scenario(fichier) {
   s = await tic([await signe(tab2, Object.assign({ action: 'cle' }, blobRams2), { t: NOW })]);
   ok('clé chiffrée de Rams rejouée par une autre tablette : refusée (liée à la tablette qui l\'a chiffrée)', /autre tablette/.test(s.err.m) && s.lie && F.ordres.length === n0);
   s = await tic([await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })]); ok('même clé chiffrée renvoyée : refusée (jamais deux fois)', /déjà servi/.test(s.err.m));
+  epingles = [{ id: tab2.id, jwk: tab2.jwk }];   // un push retire la tablette de Rams : la clé devient ORPHELINE
+  s = await tic([await signe(tab2, { action: 'essai' }, { t: NOW }), await signe(tab2, { action: 'armer' }, { t: NOW }), await signe(tab2, { action: 'vendre_tout' }, { t: NOW })]);
+  ok('tablette de Rams retirée par un push : l\'intrus ne peut ni essai, ni armer, ni tout vendre', /n'est plus épinglée/.test(s.err.m) && !s.arme && F.ordres.length === n0);
+  epingles = null;
   // essai 6 €
   const e1 = await signe(tab, { action: 'essai' }, { t: NOW });
   s = await tic([e1]);
@@ -132,6 +136,8 @@ async function scenario(fichier) {
   const achats = F.ordres.slice(nA);
   ok('AUTO : BTC-USDC et AVAX-EUR achetés à la mise de leur monnaie', achats.length === 2 && achats.every(o => o.side === 'buy') && s.pos['BTC-USDC'] && s.pos['AVAX-EUR'] && Math.abs(+achats.filter(o => o.market === 'AVAX-EUR')[0].amountQuote - s.mises.EUR) < 0.02);
   s = await tic(); ok('même entrée : jamais rachetée', F.ordres.length === nA + 2);
+  s = await tic([await signe(tab, Object.assign({ action: 'cle' }, await P.chiffrer(srv.pub, 'f'.repeat(64), SECRET, tab.id)), { t: NOW })]);
+  ok('relier une AUTRE clé API avec des positions en cours : refusé, positions gardées', /MÊME clé API/.test(s.err.m) && s.empreinte === 'a1b2c3' && s.pos['BTC-USDC'] && s.pos['AVAX-EUR']);
   // sortie : vend ce qu'AURA a acheté, pas les BTC de Rams
   F.panne = 'perdue'; delete voulu['BTC-USDC']; s = await tic(); NOW += 130000; s = await tic();   // la réponse de la vente se perd : la 2e passe ne revend RIEN de plus
   const v1 = F.ordres[F.ordres.length - 1];
@@ -252,7 +258,9 @@ async function scenario(fichier) {
     ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));', 'const q = dispo(R.base);'],
     ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
     ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false; else alerte(', 'catch (e) { T.inconnu = false; if (e.inconnu) alerte('],
-    ['autre tablette épinglée obéie', "if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid)) return erreur(", "if (false) return erreur("],
+    ['autre tablette épinglée obéie', "if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(", "if (epinglee(E.cle.kid)) { if (false) return erreur("],
+    ['clé orpheline obéie', "else if (['desarmer', 'cle'].indexOf(a.action) < 0) return erreur(", "else if (false) return erreur("],
+    ['autre clé API reliée par-dessus des positions', "if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && (Object.keys(E.pos).length || enAttente.length)) { return erreur(", "if (false) { return erreur("],
     ['clé chiffrée non liée à sa tablette (ni données authentifiées, ni kid relu)', "if (j.kid !== kid) throw new Error('clé chiffrée par une autre tablette');", '', " d.setAAD(Buffer.from(INFO + '|' + kid, 'utf8'));", ''],
     ['deux entrées en moins de 6 jours', 'if (E.entrees[m] && now() - E.entrees[m] < ENTREE_ECART_MS) {', 'if (false) {'],
     ['« Tout vendre » attend 2 min', 'if (!force && p.venteAt', 'if (p.venteAt'],

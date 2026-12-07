@@ -212,18 +212,23 @@ function creerReel(dep) {
   // une clé liée n'obéit qu'à la tablette qui l'a liée : une clé ajoutée plus tard à serveur/cerveau.json (un push) ne peut ni armer, ni essai, ni tout vendre (relecture I4)
   function epinglee(id) { try { return (dep.cles() || []).some(c => c && c.id === id); } catch (e) { return true; } }
   async function agir(a, qui) {
-    if (a.action !== 'cle' && E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid)) return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel');
+    if (E.cle && E.cle.kid && qui !== E.cle.kid) {
+      if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel'); }
+      // tablette d'origine retirée de serveur/cerveau.json (un push) : la clé est ORPHELINE — rien d'autre que « désarmer » et « relier » (qui exige la clé API ET son
+      // secret, qu'un push n'a pas) ; les sorties automatiques continuent (relecture T1)
+      else if (['desarmer', 'cle'].indexOf(a.action) < 0) return erreur(a.action + ' refusé : la tablette qui a lié la clé (' + E.cle.kid + ') n\'est plus épinglée — relie la clé (clé API + secret) depuis ta tablette pour reprendre la main');
+    }
     switch (a.action) {
       case 'cle': {
         if (E.cle && E.cle.kid && qui !== E.cle.kid && epinglee(E.cle.kid) && Object.keys(E.pos).length) return erreur('lier refusé : des positions sont en cours, liées par la tablette ' + E.cle.kid + ' — elle seule peut relier, ou « Tout vendre » d\'abord');
         if ((E.sels || []).indexOf(a.n) >= 0) return erreur('clé refusée : cette clé chiffrée a déjà servi (jamais deux fois)');
         let cle; try { cle = dechiffrer(dep.clePrivee(), a, qui); } catch (e) { return erreur('clé refusée : ' + e.message); }
-        E.sels = (E.sels || []).concat([a.n]).slice(-50);
-        const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c, kid: qui };
+        E.sels = (E.sels || []).concat([a.n]).slice(-50); garder();
         const enAttente = Object.keys(E.tentes).filter(m => E.tentes[m] && E.tentes[m].inconnu);
+        if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && (Object.keys(E.pos).length || enAttente.length)) { return erreur('lier refusé : ' + Object.keys(E.pos).concat(enAttente).join(', ') + ' achetés avec la clé ' + E.empreinte + '… — relie la MÊME clé API, ou « Tout vendre » d\'abord'); }   // jamais de positions oubliées (relecture N7, T1)
+        const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c, kid: qui };
         try { await lireSoldes(true); }
         catch (e) { E.cle = ancien; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
-        if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && Object.keys(E.pos).length) { noter({ quoi: 'autre clé : positions de l\'ancienne clé oubliées (' + Object.keys(E.pos).concat(enAttente).join(', ') + ') — à vendre dans l\'appli Bitvavo', ok: false }); alerte('cle', 'autre clé liée : positions de l\'ancienne oubliées'); E.pos = {}; E.tentes = {}; E.arme = false; }
         E.empreinte = cle.k.slice(0, 6); E.err = null; noter({ quoi: 'clé liée', ok: true, empreinte: E.empreinte }); garder(); return true;
       }
       case 'lire': try { await lireSoldes(true); E.err = null; return true; } catch (e) { return erreur(e.message); }
