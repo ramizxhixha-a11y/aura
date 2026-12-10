@@ -110,7 +110,7 @@ T('E2 · texte du module : aucune écriture dans S, aucun Math.random (le rejeu 
   assert.ok(!/new WebSocket|fetch\(|XMLHttpRequest/.test(code), 'connexion ou requête');
   assert.ok(!/\.onmessage\s*=/.test(code), 'onmessage remplacé');
   const wins = [...code.matchAll(/window\.([A-Za-z_$][\w$]*)\s*=(?!=)/g)].map(m => m[1]).sort();
-  assert.deepStrictEqual(wins, ['_rec', '_recStatus']);
+  assert.deepStrictEqual(wins, ['_rec', '_recLanceur', '_recStatus']);   // [GO RÉGLAGES · 10/12/2026] + _recLanceur : côté serveur, le lanceur écrit les fichiers du jour (14)
   assert.ok(/addEventListener\('message', onLiqMsg\)/.test(code));
   assert.ok(/S0\.flowStats/.test(code) && /S0\.orderBook/.test(code) && /_newsStore/.test(code) && /_liqWs/.test(code));
 });

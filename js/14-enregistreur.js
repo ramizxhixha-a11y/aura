@@ -1,3 +1,6 @@
+// [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · sur le SERVEUR (cerveau sans Capacitor depuis le 05/12) : les fichiers du jour passent au LANCEUR
+//   (window._recLanceur : la page dépose, serveur/aura-serveur.js écrit ETAT/rec/<nom> puis rend la main) — avant : « écriture native absente »,
+//   jours gardés dans la base puis EFFACÉS au-delà de 14. Un jour n'est retiré de la base qu'après l'écriture confirmée par le lanceur.
 // ═══ [ENREGISTREMENT · 04/10/2026] VERSION 20261004a · « go enregistrement » (Rams, 04/10 03:19) ═══
 // POURQUOI : les portes TALENT (15 min → 24 h) et SOURCE + RÉPLIQUE (24 h → 7 j) n'ont trouvé, sur les données publiques
 // archivées, aucun avantage après frais. Les liquidations (USDT-M) et les news n'ont AUCUNE archive : on ne peut les juger que
@@ -36,7 +39,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._rec) return;
 
-  var REC_V = '20261004a';
+  var REC_V = '20261210a';
   var DB_NAME = 'aura_rec', DB_STORE = 'lots';
   var MIN = 60000, GRACE_MS = 5000, CATCHUP_MIN = 30, KEEP_DAYS = 14, PART_MAX = 3000000;
   var QMAX = 20000, QBYTES = 8000000, BATCH_MAX = 5000, IDB_TIMEOUT_MS = 10000, NEWS_SEEN_MS = 48 * 3600000;
@@ -268,8 +271,23 @@
   }
 
   // ── fichiers : un jour UTC fini → Download/AURA, puis effacé de la base ──
-  function fsPlugin() { try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) || null; } catch (e) { return null; } }
+  // [GO RÉGLAGES · 10/12/2026] côté serveur, une écriture = une demande au lanceur ; elle n'est tenue pour faite qu'à sa réponse (3 min au plus)
+  var recFile = [], recSeq = 0;
+  var fsServeur = { serveur: true, writeFile: function (o) {
+    return new Promise(function (ok, non) {
+      var x = { id: ++recSeq, nom: String(o.path || ''), data: String(o.data || ''), pris: false, ok: ok, non: non };
+      recFile.push(x);
+      setTimeout(function () { var i = recFile.indexOf(x); if (i >= 0) { recFile.splice(i, 1); non(new Error('le lanceur n\'a pas écrit ' + x.nom + ' en 3 min')); } }, 180000);
+    });
+  } };
+  window._recLanceur = {
+    prendre: function () { var L = []; recFile.forEach(function (x) { if (!x.pris && L.length < 4) { x.pris = true; L.push({ id: x.id, nom: x.nom, data: x.data }); } }); return L; },
+    rendu: function (R) { (Array.isArray(R) ? R : []).forEach(function (r) { var i = -1; recFile.forEach(function (x, k) { if (x.id === (r && r.id)) i = k; }); if (i < 0) return; var x = recFile.splice(i, 1)[0]; if (r.ok === true) x.ok(); else x.non(new Error(String((r && r.err) || 'écriture refusée par le lanceur'))); }); },
+    attente: function () { return recFile.length; }
+  };
+  function fsPlugin() { try { return (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Filesystem) || (window.__AURA_ROLE === 'serveur' ? fsServeur : null); } catch (e) { return null; } }
   function fsWrite(FS, name, text) {
+    if (FS && FS.serveur) return FS.writeFile({ path: name, data: text }).then(function () { return 'serveur:ETAT/rec/' + name; }, function () { return null; });
     var combos = [['EXTERNAL_STORAGE', 'Download/AURA/'], ['EXTERNAL', 'Download/AURA/'], ['DOCUMENTS', 'AURA_Backups/']], i = 0;
     function next() {
       if (i >= combos.length) return Promise.resolve(null);
@@ -326,7 +344,7 @@
     carnet: 'REST /api/v3/depth limit=20 spot, une paire toutes les 5 s ; résumé de 02 (_parseDepth)' });
   window._recStatus = st;
   window._rec = { V: REC_V, dayUTC: dayUTC, flowRow: flowRow, liqRow: liqRow, obRow: obRow, splitParts: splitParts, watch: watch, collect: collect,
-    flush: flush, finalize: finalize, onLiqMsg: onLiqMsg, queue: function () { return queue.slice(); } };
+    flush: flush, finalize: finalize, onLiqMsg: onLiqMsg, fsPlugin: fsPlugin, fsWrite: fsWrite, queue: function () { return queue.slice(); } };
   setInterval(function () { try { watch(); } catch (e) {} }, 2000);
   setInterval(function () { try { collect(); } catch (e) { st.err = 'relevé : ' + (e && e.message); } }, 15000);
   setInterval(function () { flush(); }, 60000);

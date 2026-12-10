@@ -106,10 +106,11 @@
     if (gUsd && R) {
       gUsd.textContent = txt(R.usd, false); gUsd.style.color = R.usd >= 0 ? 'var(--up)' : 'var(--down)';
       var lab = gUsd.previousElementSibling;
-      if (lab) lab.textContent = 'Résultat réel · ton argent';
+      var reV = false; try { reV = S.tradingMode === 'real'; } catch (e) {}   // [GO RÉGLAGES · 10/12/2026] le RE n'est plus qu'une simulation : le vrai argent est sur Bitvavo (19e)
+      if (lab) lab.textContent = reV ? 'RE virtuel · résultat (simulation)' : 'Résultat réel · ton argent';
       var sub = document.getElementById('globalPnlReel');
       if (!sub) { sub = document.createElement('div'); sub.id = 'globalPnlReel'; sub.style.cssText = 'font-size:var(--fs-9);color:var(--t3);margin-top:2px;'; gUsd.parentNode.appendChild(sub); }
-      sub.textContent = 'Ton argent ' + txt(R.total, false).replace('+', '') + ' (réserve d\'impôt comprise) − tes versements ' + txt(R.verse, false).replace('+', '');
+      sub.textContent = reV ? 'Simulation : ton vrai argent est sur Bitvavo (carte « Ton vrai argent » de « Mon argent »)' : 'Ton argent ' + txt(R.total, false).replace('+', '') + ' (réserve d\'impôt comprise) − tes versements ' + txt(R.verse, false).replace('+', '');
     }
     if (gTr && F) gTr.textContent = 'paires : ' + F.n + ' fermetures ' + (F.coupe ? '(les ' + F.n + ' dernières) ' : '') + 'depuis le ' + jj(F.depuis) + ' · brut';
     if (!gTr || !gTr.parentNode) return;
