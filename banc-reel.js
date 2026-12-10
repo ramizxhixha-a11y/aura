@@ -6,7 +6,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 18 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 19 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -30,7 +30,7 @@ function fauxBitvavo(cle, secret, soldes) {
     const u = new URL(url), p = u.pathname + u.search;
     if (u.hostname !== 'api.bitvavo.com') return err(404, 0, 'hôte');
     if (p === '/v2/markets') return rep(200, liste);
-    if (u.pathname === '/v2/ticker/price') return rep(200, { market: u.searchParams.get('market'), price: String(PX[u.searchParams.get('market')]) });
+    if (u.pathname === '/v2/ticker/price') return u.searchParams.get('market') ? rep(200, { market: u.searchParams.get('market'), price: String(PX[u.searchParams.get('market')]) }) : rep(200, Object.keys(PX).map(m => ({ market: m, price: String(PX[m]) })));
     if (h['Bitvavo-Access-Key'] !== cle) return err(403, 305, 'No active API key found.');
     const sig = crypto.createHmac('sha256', secret).update(h['Bitvavo-Access-Timestamp'] + methode + p + (corps || '')).digest('hex');
     if (sig !== h['Bitvavo-Access-Signature'] || !(+h['Bitvavo-Access-Window'] <= 60000)) return err(403, 309, 'The signature is invalid.');
@@ -84,9 +84,9 @@ async function scenario(fichier) {
   const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 'reel-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
   const srv = await clesServeur(), tab = await tablette(), autre = await tablette(), tab2 = await tablette();
   const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
-  let NOW = Date.UTC(2026, 11, 7, 22, 0, 0), epingles = null;
+  let NOW = Date.UTC(2026, 11, 7, 22, 0, 0), epingles = null; const alertes = [];
   try {
-  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http: F.http, clePrivee: () => srv.priv, cles: () => epingles || [{ id: tab.id, jwk: tab.jwk }, { id: tab2.id, jwk: tab2.jwk }] });
+  const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: (n, m) => alertes.push(m), http: F.http, clePrivee: () => srv.priv, cles: () => epingles || [{ id: tab.id, jwk: tab.jwk }, { id: tab2.id, jwk: tab2.jwk }] });
   const POCHE = Date.UTC(2026, 11, 7, 20, 31);
   let auto = true, poche = POCHE, voulu = {};
   const tic = async (ordres) => { NOW += 5000; return R.tic({ pret: true, auto, poche, voulu, ordres: ordres || [] }); };
@@ -98,6 +98,12 @@ async function scenario(fichier) {
   ok('lier : clé chiffrée pour un autre serveur → refusée', !s.lie && /clé refusée/.test(s.err && s.err.m));
   s = await tic([await signe(tab, Object.assign({ action: 'cle' }, blob), { t: NOW })]);
   ok('lier : clé liée, solde lu (110 €)', s.lie && s.empreinte === 'a1b2c3' && s.soldes && s.soldes.EUR === 110);
+  ok('valeur du compte en € : 110 (les 0,01 BTC de Rams ne sont pas comptés)', s.valeur === 110);
+  F.coupe = true; NOW += 61000; s = await tic(); ok('Bitvavo injoignable : erreur passagère dite', s.err && s.err.sorte === 'reseau' && !alertes.length);
+  F.coupe = false; NOW += 61000; s = await tic(); ok('1er appel réussi : l\'erreur passagère s\'efface', !s.err);
+  F.coupe = true; for (let i = 0; i < 5; i++) { NOW += 61000; s = await tic(); } F.coupe = false;
+  ok('5 échecs de suite : une alerte Sentry, une seule', alertes.filter(a => /injoignable 5 fois/.test(a)).length === 1);
+  NOW += 61000; s = await tic();
   const disque = fs.readFileSync(path.join(ETAT, 'reel', 'etat.json'), 'utf8');
   ok('disque : ni la clé ni le secret en clair ; fichier 0600', disque.indexOf(CLE) < 0 && disque.indexOf(SECRET) < 0 && (fs.statSync(path.join(ETAT, 'reel', 'etat.json')).mode & 0o077) === 0);
   ok('statut : aucun secret, aucune clé chiffrée', JSON.stringify(s).indexOf(CLE) < 0 && JSON.stringify(s).indexOf(SECRET) < 0 && JSON.stringify(s).indexOf(blob.c) < 0);
@@ -259,6 +265,7 @@ async function scenario(fichier) {
     ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
     ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false; else alerte(', 'catch (e) { T.inconnu = false; if (e.inconnu) alerte('],
     ['autre tablette épinglée obéie', "if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(", "if (epinglee(E.cle.kid)) { if (false) return erreur("],
+    ['erreur passagère jamais effacée', "if (E.err && E.err.sorte === 'reseau') { E.err = null; garder(); }", ''],
     ['clé orpheline obéie', "else if (['desarmer', 'cle'].indexOf(a.action) < 0) return erreur(", "else if (false) return erreur("],
     ['autre clé API reliée par-dessus des positions', "if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && (Object.keys(E.pos).length || enAttente.length)) { return erreur(", "if (false) { return erreur("],
     ['clé chiffrée non liée à sa tablette (ni données authentifiées, ni kid relu)', "if (j.kid !== kid) throw new Error('clé chiffrée par une autre tablette');", '', " d.setAAD(Buffer.from(INFO + '|' + kid, 'utf8'));", ''],

@@ -1,3 +1,5 @@
+// [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + erreur passagère (réseau, 5xx) effacée au 1er appel réussi, Sentry après 5 de suite ; + valeur du compte en €
+//   (prix Bitvavo, toutes les 60 s) pour l'écran « ton vrai argent ».
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · serveur/reel.js — L'EXÉCUTEUR BITVAVO : le seul code d'AURA qui passe de VRAIS ordres
 // Rams (07/12 21:45 « Go reel ») : AURA achète et vend sur SON compte Bitvavo, en suivant la poche tendance (js/15, LONG ou rien, porte du 07/12 passée :
 // rejeu/tendance_bitvavo.py), plafonné à ce qu'il a déposé. Ce module vit dans le LANCEUR (Node), jamais dans la page : la clé API n'entre ni dans la page,
@@ -26,7 +28,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261207g';
+const V = '20261210a';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -88,7 +90,7 @@ function creerReel(dep) {
   const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null });
   let E = vide();
   try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
-  let soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
+  let prixBv = null, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
   const alertes = {};
   function alerte(sorte, m) { if (now() - (alertes[sorte] || 0) < 1800000) return; alertes[sorte] = now(); try { dep.signaler('warning', 'argent réel : ' + txt(m, 200)); } catch (e) {} }   // Sentry, au plus une fois par 30 min et par sorte
   function garder() {
@@ -96,7 +98,7 @@ function creerReel(dep) {
     catch (e) { dep.journal('réel : état non gardé —', e.message); return false; }
   }
   function noter(o) { o.t = now(); E.journal.push(o); if (E.journal.length > JOURNAL_MAX) E.journal.splice(0, E.journal.length - JOURNAL_MAX); }
-  function erreur(m) { E.err = { t: now(), m: txt(m, 240) }; dep.journal('réel :', m); return false; }
+  function erreur(m, sorte) { E.err = { t: now(), m: txt(m, 240), sorte: sorte || null }; dep.journal('réel :', m); return false; }   // sorte « reseau » : passagère, effacée au 1er appel réussi
   function jour() { const d = new Date(now()).toISOString().slice(0, 10); if (E.jour.d !== d) E.jour = { d, ordres: 0, achats: 0 }; return E.jour; }
 
   // ── Bitvavo ──
@@ -125,7 +127,17 @@ function creerReel(dep) {
     if (!force && soldes && now() - soldesAt < SOLDE_MS) return soldes;
     const L = await appel('GET', '/balance', null, cleEnClair());
     const o = {}; (Array.isArray(L) ? L : []).forEach(x => { if (x && typeof x.symbol === 'string') o[x.symbol] = { dispo: num(x.available) || 0, bloque: num(x.inOrder) || 0 }; });
-    soldes = o; soldesAt = now(); return o;
+    soldes = o; soldesAt = now();
+    try { const P = await appel('GET', '/ticker/price', null, null), q = {}; (Array.isArray(P) ? P : []).forEach(x => { if (x && typeof x.market === 'string' && num(x.price) > 0) q[x.market] = num(x.price); }); prixBv = q; } catch (e) {}
+    return o;
+  }
+  // valeur du compte en € : euros + USDC × prix USDC-EUR + positions d'AURA au prix Bitvavo (null si un prix manque)
+  function valeurEur() {
+    if (!soldes || !prixBv) return null;
+    const u = prixBv[CONV]; if (!(u > 0)) return null;
+    let v = dispo('EUR') + (soldes.EUR ? soldes.EUR.bloque : 0) + (dispo('USDC') + (soldes.USDC ? soldes.USDC.bloque : 0)) * u;
+    for (const m of Object.keys(E.pos)) { const p = prixBv[m]; if (!(p > 0)) return null; v += num(E.pos[m].base) * p * (MARCHES[m] === 'USDC' ? u : 1); }
+    return r2(v);
   }
   const dispo = s => (soldes && soldes[s] ? soldes[s].dispo : 0);
   async function regles(m) {
@@ -328,7 +340,7 @@ function creerReel(dep) {
     if (soldes) ['EUR', 'USDC'].concat(Object.keys(E.pos).map(m => m.split('-')[0])).forEach(k => { if (soldes[k]) s[k] = soldes[k].dispo; });
     const pos = {}; Object.keys(E.pos).forEach(m => { const p = E.pos[m]; pos[m] = { base: p.base, cout: p.cout, q: p.q, t0: p.t0, t: p.t }; });
     return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
-      soldes: soldes ? s : null, soldesAt, pos, journal: E.journal.slice(-15), err: E.err, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
+      soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
   }
   // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
   function tic(entree) { const p = enCours.then(() => tic1(entree)); enCours = p.catch(() => {}); return p; }   // jamais deux tics à la fois
@@ -347,7 +359,10 @@ function creerReel(dep) {
     if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message); } }
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
     if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message); } }
-    if (E.cle && now() - soldesAt >= SOLDE_MS) { try { await lireSoldes(true); } catch (x) { erreur(x.message); } }
+    if (E.cle && now() - soldesAt >= SOLDE_MS) {
+      try { await lireSoldes(true); rateReseau = 0; if (E.err && E.err.sorte === 'reseau') { E.err = null; garder(); } }
+      catch (x) { if (x.inconnu) { rateReseau++; erreur(x.message, 'reseau'); if (rateReseau >= 5) alerte('reseau', 'Bitvavo injoignable ' + rateReseau + ' fois de suite : ' + x.message); } else erreur(x.message); }
+    }
     return statut();
   }
   return { tic, statut, V, occupe: () => enCours };
