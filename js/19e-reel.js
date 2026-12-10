@@ -1,3 +1,5 @@
+// [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + carte « TON VRAI ARGENT · BITVAVO » en tête de « Mon argent » (valeur en € calculée par le lanceur au prix
+//   Bitvavo, résultat depuis l'armement) ; sur l'écran RE, la carte du portefeuille RE dit « RE virtuel (simulation) » (Rams 10/12 : « l'écran RE montre un faux ton argent »).
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · js/19e-reel.js — ARGENT RÉEL · BITVAVO : le pont entre la page et l'exécuteur du lanceur (serveur/reel.js)
 // Rams (07/12 21:45 « Go reel ») : AURA passe de VRAIS ordres sur son compte Bitvavo en suivant la poche tendance (js/15, LONG ou rien).
 // Ce module ne passe AUCUN ordre et ne voit JAMAIS la clé en clair côté serveur :
@@ -10,7 +12,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraReel) return;
-  var V = '20261207g', INFO = 'aura8-bitvavo-cle-1';
+  var V = '20261210a', INFO = 'aura8-bitvavo-cle-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   var file = [], FILE_MAX = 8;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
@@ -101,7 +103,29 @@
     b.style.cssText = 'margin:4px 6px 4px 0;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#444);background:' + (fort ? 'var(--down,#c0392b)' : 'transparent') + ';color:inherit;font-size:12px;';
     b.onclick = function () { GESTES[geste](); }; p.appendChild(b); return b;
   }
+  // la carte du vrai argent (toutes les vues) et l'étiquette « RE virtuel » de la carte du portefeuille quand l'écran montre le RE
+  function peindreHero(s) {
+    var q = el('qPortfolio'), lab = q ? q.querySelector('.wc-label') : null, re = false;
+    try { re = S.tradingMode === 'real'; } catch (e) {}
+    if (lab) { var t = re ? 'RE virtuel (simulation)' : 'Portefeuille Total'; if (lab.textContent !== t) lab.textContent = t; }
+    var z = el('accArgent'); if (!z) return;
+    var h = el('reelHero');
+    if (!s || !s.lie) { if (h) h.style.display = 'none'; return; }
+    if (!h) {
+      h = document.createElement('div'); h.id = 'reelHero'; h.className = 'wallet-card';
+      h.style.cssText = 'margin:0 0 10px;padding:12px 14px;border:1px solid var(--mode-real,#e74c3c);border-radius:12px;';
+      var tete = z.querySelector('.acc-zone-h'); z.insertBefore(h, tete ? tete.nextSibling : z.firstChild);
+    }
+    h.style.display = ''; h.textContent = '';
+    var a = document.createElement('div'); a.className = 'wc-label'; a.textContent = '💶 Ton vrai argent · Bitvavo' + (s.arme ? ' · armé' : ' · désarmé'); h.appendChild(a);
+    var v = document.createElement('div'); v.className = 'wc-total'; v.id = 'reelHeroVal'; v.textContent = isFinite(num(s.valeur)) ? n2(s.valeur) + ' €' : '—'; h.appendChild(v);
+    var r = s.K && isFinite(num(s.valeur)) ? num(s.valeur) - num(s.K.eur) : NaN;
+    if (isFinite(r)) ligne(h, 'Résultat depuis l\'armement (' + n2(s.K.eur) + ' €) : ' + (r >= 0 ? '+' : '−') + n2(Math.abs(r)) + ' €', r >= 0 ? 'var(--up)' : 'var(--down)');
+    var np = s.pos ? Object.keys(s.pos).length : 0;
+    ligne(h, (s.soldes ? Object.keys(s.soldes).map(function (k) { return k + ' ' + n2(s.soldes[k]); }).join(' · ') + ' · ' : '') + np + ' position' + (np > 1 ? 's' : '') + ' · lu le ' + dt(s.soldesAt), 'var(--text-muted,#999)');
+  }
   function peindre() {
+    try { peindreHero(st()); } catch (e) {}
     var bar = el('reelBar'); if (!bar) return;
     var s = st(), cnt = el('reelBarCounter'), pz = el('reelBarPos');
     var etat = !s ? 'statut inconnu' : !s.lie ? 'non lié' : s.arme ? 'ARMÉ' : 'lié · désarmé';

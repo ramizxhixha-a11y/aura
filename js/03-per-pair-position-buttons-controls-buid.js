@@ -6688,21 +6688,20 @@ function _dcJudgeComposite(comp, movePct, decay) {
 //    mouvement. App en arrière-plan ralentie (battement de 15 à 80 s le 29/09) : ses cycles restent jugés tant qu'ils sont à moins de 4 bougies.
 //    Photo d'avant cette version (sans sa bougie) : pas jugée, une fois.
 // Rejeu avant livraison (app réelle en accéléré, 81 h, 9 fenêtres de 9 h, 2 tirages, EV et RE en marche ensemble en 15 min — la configuration de Rams le 29/09 ; code d'avant contre ce code, mêmes fenêtres) : avant : tirage 1 0 trades, net 0 $, tirage 2 0 trades, net 0 $ ; ce code : tirage 1 0 trades, net 0 $, tirage 2 0 trades, net 0 $ ; 0 erreur. Bougies closes eues par chaque mode : avant, EV 52 % et RE 51 % (par paire, sur les 18 fenêtres : EV LINK 32 %, ADA 37 %, XRP 49 %, DOT 49 %, DOGE 50 %, SOL 56 %, ETH 73 %, PEPE 75 %, BTC 78 %, AVAX 83 %, EUR 100 %, BNB 100 % ; RE PEPE 54 %, DOGE 56 %, AVAX 59 %, ETH 63 %, SOL 64 %, DOT 69 %, XRP 76 %, LINK 78 %, BTC 79 %, ADA 85 %) et sur 6500 bougies des paires des deux modes, 0 vues par les deux, 6320 par un seul, 180 par aucun ; avec ce code, EV 97 % et RE 97 %, 6320 vues par les deux sur 6500 (les 180 autres : la dernière bougie de chaque fenêtre, close à la fin du rejeu — avant comme après). Ce qui est appris : jugements à la bougie suivante 6 801 → 6 859 (même bougie jugée deux fois : 0 → 0), votes notés aux horizons 7 366 → 7 366, trades virtuels jugés 4 465 → 4 460 ; manches du marché EV / RE 3948 / 3339 → 7386 (3034) / 6537 (3503) (entre parenthèses : suivies, sans mise), T$ misés 209 514 → 217 971.
-function _thBrainF() {   // le pas de temps (ms) qui nourrit le cerveau : le plus court des modes réels en jeu
-  let best = Infinity;
+function _thBrainF() {   // le pas de temps (ms) qui nourrit le cerveau
+  // [GO RÉGLAGES · 10/12/2026 · n°123] celui de l'EV quand l'EV est en jeu : l'EV est la référence (l'argent réel suit sa poche tendance,
+  // serveur/reel.js ; le RE n'est plus qu'une simulation) ; sinon celui du RE en jeu. Avant : le plus court des deux — RE remis en play
+  // le 08/12 à 5 min ⇒ les voix de l'EV (1 j) n'apprenaient plus que du 5 min du RE, et l'EV décidait sans sa manche de marché.
   try {
     const disp = (typeof window !== 'undefined' && window.AuraChrono && typeof window.AuraChrono.getCurrentMode === 'function') ? window.AuraChrono.getCurrentMode() : null;
-    ['paperReal', 'real'].forEach(m => {
-      const inPlay = m === S.tradingMode || m === disp || (typeof _isModeRunning === 'function' && _isModeRunning(m));
-      if (!inPlay) return;
-      const f = _thTfMs(m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m'));
-      if (f < best) best = f;
-    });
+    const enJeu = m => m === S.tradingMode || m === disp || (typeof _isModeRunning === 'function' && _isModeRunning(m));
+    if (enJeu('paperReal')) return _thTfMs(S.paperRealTimeframe || '15m');
+    if (enJeu('real')) return _thTfMs(S.realTimeframe || '15m');
   } catch (e) {}
-  return best;
+  return Infinity;
 }
-function _thBrainTf() {   // le mode traité nourrit-il le cerveau ?
-  try { return !_thRealLike() || _thTfMs(_thTf()) <= _thBrainF(); } catch (e) { return true; }
+function _thBrainTf() {   // le mode traité nourrit-il le cerveau ? (son pas de temps = celui du cerveau ; aucun mode réel en jeu : oui)
+  try { const b = _thBrainF(); return !_thRealLike() || !isFinite(b) || _thTfMs(_thTf()) === b; } catch (e) { return true; }
 }
 var DC_FWD_KEEP = 96;   // mémoire (pas une limite de marché) : les dernières bougies jugées par paire (≈ 24 h en 15 min)
 function _dcFwdFirst(pair, k) {

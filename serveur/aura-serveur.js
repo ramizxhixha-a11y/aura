@@ -1,3 +1,4 @@
+// [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + l'enregistreur (js/14) écrit ses fichiers du jour dans ETAT/rec par le lanceur (avant : perdus au-delà de 14 jours).
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · + L'EXÉCUTEUR BITVAVO (serveur/reel.js) : toutes les 5 s, la page lui remet les ordres « reel » signés (19b → 19e) et ce que
 //   tient la poche tendance ; il revérifie, agit sur le compte Bitvavo de Rams (appels en IPv4) et rend son statut à la page. La clé n'entre jamais dans la page.
 // [GO ÉCRAN VIVANT · 07/12/2026] VERSION 20261207c · + écrans dans aura-pont (ecransPont : fiches et captures des écrans reçues par le lien, demandes ecrans/voir-*.json)
@@ -32,7 +33,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261207g';
+const V = '20261210a';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -420,7 +421,7 @@ function ecransPont(dep) {   // dep : { pont, lien() → lien ou null, now, jour
 }
 
 // ── la boucle ──
-const REEL_MS = 5000;   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : une relève de la page toutes les 5 s
+const REEL_MS = 5000, REC_MS = 30000;   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : une relève de la page toutes les 5 s
 // appel HTTPS en IPv4 (la liste blanche de la clé Bitvavo = l'IPv4 du serveur), borné à 15 s → { status, texte }
 function https4(methode, url, entetes, corps) {
   return new Promise((ok, non) => {
@@ -508,6 +509,24 @@ async function principal() {
         if (page) await borne(page.evaluate(s => { if (window._auraReel && typeof window._auraReel.statut === 'function') window._auraReel.statut(s); }, st), 15000, 'réel statut');
       } catch (err) { journal('réel :', err.message); } } })();
   } catch (e) { await signaler('warning', 'exécuteur Bitvavo non démarré : ' + e.message); }
+  // [GO RÉGLAGES · 10/12/2026] l'enregistreur (js/14) : la page dépose ses fichiers du jour, le lanceur les écrit dans ETAT/rec et rend la main
+  (async () => { const DOS = path.join(ETAT, 'rec'); while (!arret) { await dort(REC_MS); if (arret) break; if (!page) continue;
+    try {
+      const L = await borne(page.evaluate(() => (window._recLanceur && typeof window._recLanceur.prendre === 'function') ? window._recLanceur.prendre() : null), 60000, 'rec');
+      if (!Array.isArray(L) || !L.length) continue;
+      const R = [];
+      for (const x of L.slice(0, 4)) {
+        let ok = false, err = null;
+        try {
+          const nom = String(x && x.nom || ''), base = path.basename(nom);
+          if (base !== nom || !/^[A-Za-z0-9._-]{1,120}$/.test(base) || typeof x.data !== 'string' || x.data.length > 8000000) throw new Error('fichier hors forme');
+          fs.mkdirSync(DOS, { recursive: true }); fs.writeFileSync(path.join(DOS, base + '.tmp'), x.data); fs.renameSync(path.join(DOS, base + '.tmp'), path.join(DOS, base)); ok = true;
+        } catch (e) { err = e.message; }
+        R.push({ id: x && x.id, ok, err });
+      }
+      if (page) await borne(page.evaluate(r => { if (window._recLanceur && typeof window._recLanceur.rendu === 'function') window._recLanceur.rendu(r); }, R), 15000, 'rec rendu');
+      journal('enregistreur :', R.map(r => (r.ok ? 'écrit' : 'refusé (' + r.err + ')')).join(', '));
+    } catch (e) { journal('rec :', e.message); } } })();
   let majAt = Date.now(), jourAt = Date.now(), b = lireJson(path.join(ETAT, 'backup.json'), null), backupAt = b ? Date.parse(b.at) || 0 : 0
   let menageAt = Date.now() - MENAGE_MS + 120000;   // [GO GUARDIAN · 06/12/2026] 1er ménage 2 min après le démarrage, puis toutes les heures
   while (!arret) {
