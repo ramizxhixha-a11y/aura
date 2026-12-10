@@ -519,7 +519,7 @@ async function principal() {
         let ok = false, err = null;
         try {
           const nom = String(x && x.nom || ''), base = path.basename(nom);
-          if (base !== nom || !/^[A-Za-z0-9._-]{1,120}$/.test(base) || typeof x.data !== 'string' || x.data.length > 8000000) throw new Error('fichier hors forme');
+          if (base !== nom || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(base) || typeof x.data !== 'string' || x.data.length > 8000000) throw new Error('fichier hors forme');
           fs.mkdirSync(DOS, { recursive: true }); fs.writeFileSync(path.join(DOS, base + '.tmp'), x.data); fs.renameSync(path.join(DOS, base + '.tmp'), path.join(DOS, base)); ok = true;
         } catch (e) { err = e.message; }
         R.push({ id: x && x.id, ok, err });

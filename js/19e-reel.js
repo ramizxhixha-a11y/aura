@@ -119,8 +119,8 @@
     h.style.display = ''; h.textContent = '';
     var a = document.createElement('div'); a.className = 'wc-label'; a.textContent = '💶 Ton vrai argent · Bitvavo' + (s.arme ? ' · armé' : ' · désarmé'); h.appendChild(a);
     var v = document.createElement('div'); v.className = 'wc-total'; v.id = 'reelHeroVal'; v.textContent = isFinite(num(s.valeur)) ? n2(s.valeur) + ' €' : '—'; h.appendChild(v);
-    var r = s.K && isFinite(num(s.valeur)) ? num(s.valeur) - num(s.K.eur) : NaN;
-    if (isFinite(r)) ligne(h, 'Résultat depuis l\'armement (' + n2(s.K.eur) + ' €) : ' + (r >= 0 ? '+' : '−') + n2(Math.abs(r)) + ' €', r >= 0 ? 'var(--up)' : 'var(--down)');
+    var k0 = s.K ? (isFinite(num(s.K.val)) ? num(s.K.val) : num(s.K.eur)) : NaN, r = isFinite(k0) && isFinite(num(s.valeur)) ? num(s.valeur) - k0 : NaN;   // val : tout le compte à l'armement (relecture I3)
+    if (isFinite(r)) ligne(h, 'Résultat depuis l\'armement (' + n2(k0) + ' €, hors dépôts et retraits) : ' + (r >= 0 ? '+' : '−') + n2(Math.abs(r)) + ' €', r >= 0 ? 'var(--up)' : 'var(--down)');
     var np = s.pos ? Object.keys(s.pos).length : 0;
     ligne(h, (s.soldes ? Object.keys(s.soldes).map(function (k) { return k + ' ' + n2(s.soldes[k]); }).join(' · ') + ' · ' : '') + np + ' position' + (np > 1 ? 's' : '') + ' · lu le ' + dt(s.soldesAt), 'var(--text-muted,#999)');
   }
@@ -144,6 +144,7 @@
       Object.keys(s.pos || {}).forEach(function (m) { var p = s.pos[m]; ligne(g, '📈 ' + m + ' : ' + txt(p.base, 20) + ' achetés ' + n2(p.cout) + ' ' + txt(p.q, 5) + ' le ' + dt(p.t)); });
       if (s.essai) ligne(g, s.essai.ok ? '🧪 Essai du ' + dt(s.essai.t) + ' : acheté ' + n2(s.essai.achat) + ' €, revendu ' + n2(s.essai.revente) + ' € (coût ' + n2(s.essai.cout) + ' €)' : '🧪 Essai raté : ' + txt(s.essai.err, 160), s.essai.ok ? 'var(--up)' : 'var(--down)');
       if (s.err) ligne(g, '⚠ ' + dt(s.err.t) + ' : ' + txt(s.err.m, 240), 'var(--down)');
+      if (s.errReseau) ligne(g, '⏳ passager, ' + dt(s.errReseau.t) + ' : ' + txt(s.errReseau.m, 160) + ' (s\'efface au prochain appel réussi)', 'var(--text-muted,#999)');
       (s.journal || []).slice(-6).reverse().forEach(function (j) { ligne(g, '· ' + dt(j.t) + ' ' + txt(j.quoi, 60) + (j.m ? ' ' + txt(j.m, 12) : '') + (j.ok === false ? ' ✗ ' + txt(j.err, 120) : ' ✓'), j.ok === false ? 'var(--down)' : 'var(--text-muted,#999)'); });
     }
     ligne(g, 'Liste blanche Bitvavo : IP ' + IP() + ' · droits « Voir » + « Trader », « Retrait » désactivé.', 'var(--text-muted,#999)');

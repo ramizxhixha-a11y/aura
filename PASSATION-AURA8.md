@@ -45,7 +45,8 @@
 - Point 4 (reel.js 20261210a) : erreur « reseau » (injoignable, 5xx) effacée au 1er appel réussi ; Sentry après 5 échecs de suite.
 - Point 5 : `aura8-connecteur` porte déjà 1.3.0 (identique à `connecteur/`) ; le déploiement ne suit pas (*supposé* : Vercel Hobby bloque un commit dont l'auteur n'est pas Rams ; le connecteur Vercel de Claude ne voit pas le projet). Geste de Rams : un commit sur github.com/ramizxhixha-a11y/aura8-connecteur (ou Redeploy) — n°124.
 - Banc brut (début) : 4 échecs = bancs lancés pendant l'édition des fichiers ; les 4 rejoués sur main propre : verts (*test*).
-- Bancs : `banc-reglages.js` (G1–G4, 2 témoins sur le code d'avant), `banc-reel.js` 66 (19 témoins). Retouche `reglages`.
+- Relecture adverse (agent séparé, notes hors dépôt `/home/claude/runs/reglages/relecture.md`) : 0 bloquant ; I1 → n°123 rouvert PARTIEL (bilan des voix `T.vHz` sans pas de temps, plein du 5 min ; se renouvelle en 5 à 21 j) ; I2 → erreur passagère dans `E.errReseau`, jamais sur `E.err` ; entrée abandonnée notée + Sentry ; I3 → base du résultat = `K.val` (tout le compte à l'armement) ; M2 noms sans point initial ; M5 sorte partout ; M6 prix hors du chemin des ordres, datés (5 min). Restent mineurs : M3, M4 (n°125), M7, M8 (200 illisible), M9.
+- Bancs : `banc-reglages.js` (G1–G4, 2 témoins sur le code d'avant, filtre réel du lanceur rejoué), `banc-reel.js` 72 (22 témoins), `banc-enregistrement.js` E2 (+ `_recLanceur`). Retouche `reglages`.
 - PAS prouvé : la carte et l'étiquette sur la vraie tablette ; le 1er fichier `ETAT/rec` (à la prochaine fin de jour UTC) ; l'apprentissage EV au pas du jour (bilan dans quelques jours).
 
 ## GO RÉEL · ÉTAPES 3–4 (l'exécuteur Bitvavo, désarmé jusqu'au geste de Rams) — token `20261207g` — Rams (07/12 21:45 « Go reel »)

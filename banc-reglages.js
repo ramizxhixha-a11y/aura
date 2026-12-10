@@ -80,8 +80,10 @@ function rec(src) {
   await T('G3 · le lanceur relève l\'enregistreur toutes les 30 s, écrit ETAT/rec/<nom simple> (jamais un chemin, 8 Mo au plus) et rend la main', () => {
     const l = rd('serveur/aura-serveur.js');
     assert.ok(/REC_MS = 30000/.test(l) && /window\._recLanceur\.prendre\(\)/.test(l) && /window\._recLanceur\.rendu\(r\)/.test(l));
-    assert.ok(/base !== nom \|\| !\/\^\[A-Za-z0-9\._-\]\{1,120\}\$\/\.test\(base\)/.test(l) && /x\.data\.length > 8000000/.test(l) && /path\.join\(ETAT, 'rec'\)/.test(l));
-    const re = /^[A-Za-z0-9._-]{1,120}$/; ['../etat.json', 'a/b.json', '.ssh', ''].forEach(n => assert.ok(path.basename(n) !== n || !re.test(n) || n === '.ssh'));
+    const m = l.match(/base !== nom \|\| !(\/\^[^\n]*?\$\/)\.test\(base\)/); assert.ok(m && /x\.data\.length > 8000000/.test(l) && /path\.join\(ETAT, 'rec'\)/.test(l));
+    const re = eval(m[1]), passe = n => path.basename(n) === n && re.test(n);   // le filtre RÉEL du lanceur, rejoué
+    ['../etat.json', 'a/b.json', '.ssh', '..', '.', '', 'x'.repeat(121)].forEach(n => assert.strictEqual(passe(n), false, n));
+    ['aura_rec_2026-12-09.json', 'aura_rec_2026-12-09-p2.json'].forEach(n => assert.strictEqual(passe(n), true, n));
   });
   await T('G4 · carte « Ton vrai argent · Bitvavo » (valeur, résultat depuis l\'armement, soldes) ; écran RE : « RE virtuel (simulation) » ; écran EV : « Portefeuille Total »', () => {
     const S = { tradingMode: 'real', reelBitvavo: { lie: true, arme: true, valeur: 233.5, K: { eur: 220 }, soldes: { EUR: 81, USDC: 151.99 }, pos: {}, soldesAt: Date.UTC(2026, 11, 10, 14, 0) } };
@@ -89,7 +91,9 @@ function rec(src) {
     const h = E.document.getElementById('reelHero'); assert.ok(h, 'carte absente');
     assert.strictEqual(E.z.children[1], h, 'la carte vient juste sous le titre « Mon argent »');
     assert.ok(/233,50 €/.test(E.document.getElementById('reelHeroVal').textContent));
-    assert.ok(/Résultat depuis l'armement \(220,00 €\) : \+13,50 €/.test(h.textContent), h.textContent);
+    assert.ok(/Résultat depuis l'armement \(220,00 €, hors dépôts et retraits\) : \+13,50 €/.test(h.textContent), h.textContent);
+    S.reelBitvavo.K = { eur: 200, val: 230 }; E.R.peindre(); assert.ok(/\(230,00 €, hors dépôts et retraits\) : \+3,50 €/.test(h.textContent), 'K.val prime sur K.eur');
+    S.reelBitvavo.K = { eur: 220 }; S.reelBitvavo.errReseau = null;
     assert.ok(/EUR 81,00 · USDC 151,99 · 0 position/.test(h.textContent));
     assert.strictEqual(E.lab.textContent, 'RE virtuel (simulation)');
     S.tradingMode = 'paperReal'; E.R.peindre(); assert.strictEqual(E.lab.textContent, 'Portefeuille Total');

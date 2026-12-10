@@ -90,7 +90,7 @@ function creerReel(dep) {
   const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null });
   let E = vide();
   try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
-  let prixBv = null, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
+  let prixBv = null, prixAt = 0, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
   const alertes = {};
   function alerte(sorte, m) { if (now() - (alertes[sorte] || 0) < 1800000) return; alertes[sorte] = now(); try { dep.signaler('warning', 'argent réel : ' + txt(m, 200)); } catch (e) {} }   // Sentry, au plus une fois par 30 min et par sorte
   function garder() {
@@ -98,7 +98,8 @@ function creerReel(dep) {
     catch (e) { dep.journal('réel : état non gardé —', e.message); return false; }
   }
   function noter(o) { o.t = now(); E.journal.push(o); if (E.journal.length > JOURNAL_MAX) E.journal.splice(0, E.journal.length - JOURNAL_MAX); }
-  function erreur(m, sorte) { E.err = { t: now(), m: txt(m, 240), sorte: sorte || null }; dep.journal('réel :', m); return false; }   // sorte « reseau » : passagère, effacée au 1er appel réussi
+  // une erreur passagère (réseau, 5xx) va dans E.errReseau, effacée au 1er appel réussi ; elle n'écrase JAMAIS E.err (une vraie erreur reste affichée) — relecture I2
+  function erreur(m, sorte) { const o = { t: now(), m: txt(m, 240) }; if (sorte === 'reseau') E.errReseau = o; else E.err = o; dep.journal('réel :', m); return false; }
   function jour() { const d = new Date(now()).toISOString().slice(0, 10); if (E.jour.d !== d) E.jour = { d, ordres: 0, achats: 0 }; return E.jour; }
 
   // ── Bitvavo ──
@@ -128,15 +129,19 @@ function creerReel(dep) {
     const L = await appel('GET', '/balance', null, cleEnClair());
     const o = {}; (Array.isArray(L) ? L : []).forEach(x => { if (x && typeof x.symbol === 'string') o[x.symbol] = { dispo: num(x.available) || 0, bloque: num(x.inOrder) || 0 }; });
     soldes = o; soldesAt = now();
-    try { const P = await appel('GET', '/ticker/price', null, null), q = {}; (Array.isArray(P) ? P : []).forEach(x => { if (x && typeof x.market === 'string' && num(x.price) > 0) q[x.market] = num(x.price); }); prixBv = q; } catch (e) {}
     return o;
   }
-  // valeur du compte en € : euros + USDC × prix USDC-EUR + positions d'AURA au prix Bitvavo (null si un prix manque)
+  async function lirePrix() {   // tous les marchés d'un coup (public) ; hors du chemin des ordres — relecture M6
+    const P = await appel('GET', '/ticker/price', null, null), q = {};
+    (Array.isArray(P) ? P : []).forEach(x => { if (x && typeof x.market === 'string' && num(x.price) > 0) q[x.market] = num(x.price); });
+    prixBv = q; prixAt = now();
+  }
+  // valeur du compte en € : euros + USDC × prix USDC-EUR + positions d'AURA au prix Bitvavo (null si un prix manque ou date de plus de 5 min)
   function valeurEur() {
-    if (!soldes || !prixBv) return null;
+    if (!soldes || !prixBv || now() - prixAt > 300000) return null;
     const u = prixBv[CONV]; if (!(u > 0)) return null;
     let v = dispo('EUR') + (soldes.EUR ? soldes.EUR.bloque : 0) + (dispo('USDC') + (soldes.USDC ? soldes.USDC.bloque : 0)) * u;
-    for (const m of Object.keys(E.pos)) { const p = prixBv[m]; if (!(p > 0)) return null; v += num(E.pos[m].base) * p * (MARCHES[m] === 'USDC' ? u : 1); }
+    for (const m of Object.keys(E.pos)) { const p = prixBv[m]; if (!(p > 0)) return null; const b = Math.min(num(E.pos[m].base), Math.max(0, dispo(m.split('-')[0]) - (num(E.pos[m].avant) || 0))); v += b * p * (MARCHES[m] === 'USDC' ? u : 1); }   // plafonné au solde (vendu à la main : pas compté)
     return r2(v);
   }
   const dispo = s => (soldes && soldes[s] ? soldes[s].dispo : 0);
@@ -241,9 +246,10 @@ function creerReel(dep) {
         const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c, kid: qui };
         try { await lireSoldes(true); }
         catch (e) { E.cle = ancien; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
+        try { await lirePrix(); } catch (e) {}
         E.empreinte = cle.k.slice(0, 6); E.err = null; noter({ quoi: 'clé liée', ok: true, empreinte: E.empreinte }); garder(); return true;
       }
-      case 'lire': try { await lireSoldes(true); E.err = null; return true; } catch (e) { return erreur(e.message); }
+      case 'lire': try { await lireSoldes(true); try { await lirePrix(); } catch (e) {} E.err = null; E.errReseau = null; return true; } catch (e) { return erreur(e.message, e.inconnu ? 'reseau' : null); }
       case 'essai': {
         try {
           const b = await ordre(ESSAI_MARCHE, 'buy', ESSAI_EUR, 'essai : achat');
@@ -276,7 +282,8 @@ function creerReel(dep) {
       const cible = nL > 0 ? K * libres.USDC / nL : 0, manque = cible - dispo('USDC') * px;
       if (manque >= 5) { await ordre(CONV, 'buy', Math.min(manque, dispo('EUR') * MARGE_FRAIS), 'armer : euros → USDC'); await lireSoldes(true); }
       E.mises = { USDC: libres.USDC > 0 ? dispo('USDC') * MARGE_FRAIS / libres.USDC : 0, EUR: libres.EUR > 0 ? dispo('EUR') * MARGE_FRAIS / libres.EUR : 0 };
-      E.K = { eur: r2(K), t: now() }; E.arme = true; E.armeAt = now(); E.poche = vuPoche; E.err = null;
+      try { await lirePrix(); } catch (e) {}
+      E.K = { eur: r2(K), val: valeurEur(), t: now() }; E.arme = true; E.armeAt = now(); E.poche = vuPoche; E.err = null;   // val : tout le compte à l'armement, positions comprises (relecture I3)
       noter({ quoi: 'armé', ok: true, K: r2(K), mises: { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } }); garder(); return true;
     } catch (e) { return erreur('armer : ' + e.message); }
   }
@@ -307,7 +314,7 @@ function creerReel(dep) {
     for (const m of Object.keys(E.pos)) {   // sorties d'abord (elles libèrent l'argent)
       if (n >= PAR_TIC) return;
       if (voulu[m] === E.pos[m].t0) continue;
-      n++; try { await vendre(m, 'poche : sortie'); } catch (e) { erreur('sortie ' + m + ' : ' + e.message); alerte('sortie', 'sortie ' + m + ' échouée : ' + e.message); }
+      n++; try { await vendre(m, 'poche : sortie'); } catch (e) { erreur('sortie ' + m + ' : ' + e.message, e.inconnu ? 'reseau' : null); alerte('sortie', 'sortie ' + m + ' échouée : ' + e.message); }
     }
     if (!entrees) return;
     for (const m of Object.keys(voulu)) {
@@ -322,7 +329,7 @@ function creerReel(dep) {
       await lireSoldes(false);
       const mise = Math.min(E.mises ? E.mises[q] : 0, dispo(q) * MARGE_FRAIS);
       T.n++; T.t = now(); n++;
-      if (!(mise >= 5)) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' : pas assez de ' + q + ' libre (' + r2(dispo(q)) + ')'); garder(); continue; }
+      if (!(mise >= 5)) { T.n = ESSAIS_MAX; const mm = 'entrée ' + m + ' ABANDONNÉE : pas assez de ' + q + ' libre (' + r2(dispo(q)) + ')'; erreur(mm); noter({ quoi: mm, m, ok: false }); alerte('entree', mm); garder(); continue; }   // relecture I2
       const R = await regles(m); await lireSoldes(true);
       T.avant = dispo(R.base); T.inconnu = true; T.cid = crypto.randomUUID(); T.mise = mise;   // PESSIMISTE, gardé sur disque avant l'envoi (ordre() garde l'état) : un lanceur coupé pendant l'envoi le retrouvera
       try { const b = await ordre(m, 'buy', mise, 'poche : entrée', T.cid); E.pos[m] = { base: b.base, avant: T.avant, cout: r2(b.quote), q, t0, t: now() }; E.entrees[m] = now(); T.inconnu = false; T.n = ESSAIS_MAX; garder(); }
@@ -340,7 +347,7 @@ function creerReel(dep) {
     if (soldes) ['EUR', 'USDC'].concat(Object.keys(E.pos).map(m => m.split('-')[0])).forEach(k => { if (soldes[k]) s[k] = soldes[k].dispo; });
     const pos = {}; Object.keys(E.pos).forEach(m => { const p = E.pos[m]; pos[m] = { base: p.base, cout: p.cout, q: p.q, t0: p.t0, t: p.t }; });
     return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
-      soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
+      soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, errReseau: E.errReseau || null, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
   }
   // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
   function tic(entree) { const p = enCours.then(() => tic1(entree)); enCours = p.catch(() => {}); return p; }   // jamais deux tics à la fois
@@ -356,11 +363,11 @@ function creerReel(dep) {
     if (E.arme && E.poche !== null && vuPoche !== null && vuPoche !== E.poche) { E.arme = false; noter({ quoi: 'désarmé : la poche tendance a été remise à zéro (rien n\'est vendu)', ok: false }); erreur('poche tendance remise à zéro : désarmé, rien vendu'); garder(); }
     const voulu = e && e.pret === true ? voulValide(e.voulu) : null;
     if (e && e.pret === true && e.voulu && !voulu && E.cle) { erreur('poche tendance illisible (marché hors liste ou date impossible) : rien n\'est suivi, ni entrée ni sortie'); alerte('poche', 'poche tendance illisible : sorties gelées'); }
-    if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message); } }
+    if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message, x.inconnu ? 'reseau' : null); } }
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
-    if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message); } }
+    if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
     if (E.cle && now() - soldesAt >= SOLDE_MS) {
-      try { await lireSoldes(true); rateReseau = 0; if (E.err && E.err.sorte === 'reseau') { E.err = null; garder(); } }
+      try { await lireSoldes(true); rateReseau = 0; if (E.errReseau) { E.errReseau = null; garder(); } try { await lirePrix(); } catch (e) {} }
       catch (x) { if (x.inconnu) { rateReseau++; erreur(x.message, 'reseau'); if (rateReseau >= 5) alerte('reseau', 'Bitvavo injoignable ' + rateReseau + ' fois de suite : ' + x.message); } else erreur(x.message); }
     }
     return statut();
