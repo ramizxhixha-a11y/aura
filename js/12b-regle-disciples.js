@@ -23,7 +23,8 @@
 //     7e erreur : le disciple est REMPLACÉ ; le remplaçant ne reprend QUE ses résultats positifs. Un résultat juste remet la série à zéro.
 //     L'HÉRITAGE (relecture séparée du 11/12 : repris tels quels, 5 résultats positifs donnaient au remplaçant, jamais jugé par ce bot, la
 //     crédibilité maximale) : les résultats positifs repris sont gardés à part (ligne.h) ; ils ne comptent qu'une fois que le remplaçant a
-//     FIT_MIN_N résultats à LUI auprès de ce bot, et jamais pour plus que les siens (un repris par résultat propre) ; ils sortent de la fenêtre
+//     FIT_MIN_N résultats à LUI auprès de ce bot, et un repris par résultat JUSTE à lui (2e passe de la relecture : un par résultat propre
+//     faisait encore peser un remplaçant médiocre autant qu'un bon titulaire) ; ils sortent de la fenêtre
 //     à mesure qu'il la remplit ; ils ne se transmettent pas à un 2e remplaçant.
 //  6. COMPÉTITION : entre disciples d'un bot, classement sur les T$ gagnés auprès de CE bot dans la période, puis ses justes moins ses faux
 //     (« juste sans être suivi » compris : remède 4), puis le moins de veto (remède 3) ; REMÈDE 2 : en fin de période (la fenêtre de la
@@ -108,7 +109,8 @@
   function credibilite(botId, a) {
     var E = etat(), r = E.dis[cle(botId, a.id)];
     if (!r || !Array.isArray(r.j) || r.j.length < minN()) return poidsMesure(a);
-    var h = Array.isArray(r.h) ? r.h.slice(-Math.min(r.h.length, r.j.length)) : [];   // l'héritage : jamais plus que ses propres résultats, et devant eux (il sort de la fenêtre le premier)
+    var nj = r.j.slice(-fenetre()).filter(function (j) { return j && j.s > 0; }).length;
+    var h = (Array.isArray(r.h) && nj > 0) ? r.h.slice(-Math.min(r.h.length, nj)) : [];   // l'héritage : un résultat repris par résultat JUSTE à lui (il confirme ce qu'il reprend), devant les siens (il sort de la fenêtre le premier)
     var b = bilan(h.concat(r.j));
     return b !== null ? Math.max(0, b) : poidsMesure(a);
   }
@@ -155,7 +157,8 @@
       // forment ; dès qu'un bot pèse, ce sont les bots qui décident.
       fraiche(pair);
       var E = etat(), rp = (den > 0) ? 0 : 1;
-      if (E.repli !== rp && !ecran()) { E.repli = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }
+      if (!E.repli || typeof E.repli !== 'object') E.repli = {};
+      if (E.repli[S.tradingMode] !== rp && !ecran()) { E.repli[S.tradingMode] = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }
       if (!(den > 0)) { if (ps) ps._bd = { t: Date.now(), C: null, anc: anc ? num(anc.C) : null, n: 0, den: 0, repli: 1, bots: B }; return null; }
       if (ps) ps._bd = { t: Date.now(), C: C, anc: anc ? num(anc.C) : null, n: n, den: den, bots: B };
       return { C: C, n: n, den: den, top: top.slice(0, 3), C1: anc ? anc.C1 : C, Ch: anc ? anc.Ch : C, mode: 'bots', anc: anc ? anc.C : null };
@@ -184,7 +187,8 @@
     try {
       if (!actif()) return null;
       var ps = S.pairStates && S.pairStates[pair], d = ps && ps._bd;
-      if (!d || !d.bots || !FRAIS[pair]) return null;           // pas la décision de CE battement : pas de photo
+      if (!d || !d.bots || FRAIS[pair] !== 1) return null;      // pas la décision de CE battement, ou photo déjà prise (une ouverture par décision) : pas de photo
+      FRAIS[pair] = 2;
       var P = { t: d.t, C: d.C, d: d.repli ? 0 : (d.C > 0 ? 1 : d.C < 0 ? -1 : 0), b: {} };
       Object.keys(d.bots).forEach(function (b) { var r = d.bots[b]; P.b[b] = { o: r.o, a: (r.avis || []).map(function (x) { return [x[0], x[1]]; }) }; });
       return P;
@@ -253,7 +257,8 @@
     bots().forEach(function (botId) {
       var cl = classement(botId);
       // le dernier sort s'il a été assis TOUTE la période, n'y a rien gagné et n'a pas eu raison plus souvent que tort (remède 4 : « juste sans être suivi » compte)
-      if (cl.length >= 2) { var d = cl[cl.length - 1]; if (d.entier && !(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
+      var el = cl.filter(function (x) { return x.entier; });
+      if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (d.entier && !(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
       sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
     });
     E.per.n = 0; E.per.k = num(E.per.k) + 1;
@@ -335,14 +340,13 @@
         var a = agent(b); if (a && num(a.fitness) > PLAFOND_BOT) { journal('⚖️', 'Bots / disciples · ' + nom(b) + ' ramené au plafond des bots (' + Math.round(num(a.fitness)) + ' → ' + PLAFOND_BOT + ' T$)'); a.fitness = PLAFOND_BOT; }
         sieges(b).forEach(function (id) { var d = agent(id); if (d && num(d.fitness) > PLAFOND_DISCIPLE) { journal('⚖️', 'Bots / disciples · ' + nom(id) + ' ramené au plafond des disciples (' + Math.round(num(d.fitness)) + ' → ' + PLAFOND_DISCIPLE + ' T$)'); d.fitness = PLAFOND_DISCIPLE; } ligneDis(b, id); });
       });
-      if (!E.seuil) {   // une fois : le seuil appris repart des décisions des bots (les notes d'avant sont gardées à part)
+      {   // une fois par état : le seuil appris repart des décisions des bots (les notes d'avant sont gardées à part) — aussi après l'import d'une sauvegarde d'avant la règle
         var T = S.dcThreshold;
         if (T && typeof T === 'object' && !T.avantBots) {
           var nb = (Array.isArray(T.rec) ? T.rec.length : 0) + (Array.isArray(T.pend) ? T.pend.length : 0);
           T.avantBots = { t: Date.now(), rec: T.rec || [], pend: T.pend || [], recC: T.recC || [], pendC: T.pendC || [] };
           T.rec = []; T.pend = []; T.recC = []; T.pendC = [];
-          if (T.dirty && typeof T.dirty === 'object') Object.keys(T.rules || {}).forEach(function (k) { T.dirty[k] = true; });
-          if (T.dirtyC && typeof T.dirtyC === 'object') Object.keys(T.rulesC || {}).forEach(function (k) { T.dirtyC[k] = true; });
+          T.rules = {}; T.rulesC = {};   // une règle « ouverte » calculée sur les notes d'avant n'est plus servie (03 _thRule la recalcule : fermée tant que rien n'est prouvé)
           journal('🧮', 'Seuil appris · il repart des décisions des BOTS (règle bots / disciples) : ' + nb + ' note(s) prise(s) sur la décision d\'avant mises à part, rien n\'est effacé');
         }
         E.seuil = Date.now();
@@ -389,6 +393,14 @@
           return f0.apply(this, arguments);
         };
         f1._bd = true; f1._avant = f0; G._fitCurrent = f1; n++;
+      }
+      var t0 = G._thNote;        // le seuil appris ne note que les décisions des BOTS : en repli (décision d'avant en service), rien n'est noté — jamais deux décideurs dans la même liste
+      if (typeof t0 === 'function' && !t0._bd) {
+        var t1 = function (pair) {
+          try { var ps = actif() && S.pairStates && S.pairStates[pair], d = ps && ps._bd; if (d && d.repli && FRAIS[pair]) return false; } catch (e) {}
+          return t0.apply(this, arguments);
+        };
+        t1._bd = true; t1._avant = t0; G._thNote = t1; n++;
       }
       var e0 = G._evoOk;         // un disciple assis n'est pas recyclé par un déclencheur automatique de l'Évolueur (A à E) ; « Faire évoluer » de Rams ne passe pas par ici
       if (typeof e0 === 'function' && !e0._bd) {

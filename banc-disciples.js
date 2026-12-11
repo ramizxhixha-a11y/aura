@@ -6,6 +6,8 @@
 //   C · les T$ : 03 _fitCurrent rend la valeur en place pour un bot / un disciple assis ; l'Évolueur ne recycle pas un disciple assis ; branchements.
 //       03 n'est PAS retouché : 12b enveloppe ses trois portes (_dcConsensus, _fitCurrent, _evoOk), comme 18b enveloppe _thLevel
 //   D · TÉMOINS : chaque mutant retire UNE règle — le scénario doit le voir
+//   E · après le battement de la décision : plus de photo (une ouverture à la main ne vaut aucun T$)
+// Limite dite : les crochets de 02, 09c et 10f sont vérifiés au texte ici ; ils ne s'exécutent que sur l'app (vérification serveur après livraison).
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -45,9 +47,9 @@ function monde(src12b, opt) {
     _DISCIPLE_BOTS: BOTS.slice(), _DC_BOTS: ['scalper_bot_v1', 'arb_bot_v1', 'dca_bot_v1'], ROSTER_TIERS: { guardians: [] },
     _dcMerit: a => (a && a._m) || 0, _dcMeritHz: id => (id in env.hz ? env.hz[id] : null), _vjMode: () => env.mode, _fjMode: () => 'bg', _fitHz: () => null,
     _botView: (b) => (env.view[b] ? { dir: env.view[b] } : null), _botAtrPct: () => env.atr, _coutPairePct: () => env.cout, _mktOn: () => false, _dcVoice: () => ({ _judgments: [] }), _evoLevels: () => null,
-    nowStr: () => 'hh:mm', rndHash: () => 'h' };
+    nowStr: () => 'hh:mm', rndHash: () => 'h', notes: [] };
   vm.createContext(c);
-  vm.runInContext(SRC12 + '\n' + SRC03, c);
+  vm.runInContext(SRC12 + '\n' + SRC03 + '\nfunction _thNote(pair) { notes.push(pair); return true; }', c);
   if (src12b) vm.runInContext(src12b, c);
   const api = { S, c, votes, env, an,
     seat: (bot, ids) => { S.botDisciples[bot] = [ids[0] || null, ids[1] || null, ids[2] || null]; },
@@ -219,7 +221,11 @@ T('B10 · L\'HÉRITAGE NE DONNE PAS LA CRÉDIBILITÉ MAXIMALE : tant que le remp
   assert.ok(w.c.window._bdRegle.remplacer('risk_bot_v1', 'd3', 'essai') && w.S.botDisciples.risk_bot_v1[0] === 'p7');
   assert.ok(pres(cr(), 0.9), '8 résultats positifs repris, 0 à lui : son poids mesuré (0,9), pas 1 → ' + cr());
   const r = w.R().dis['risk_bot_v1|p7']; r.j = [1, 1, -1, -1, -1].map(s => ({ s, w: 1 }));
-  assert.ok(pres(cr(), (5 + 2 - 3) / 10), '5 à lui (2 justes, 3 faux) + 5 repris au plus : (7 − 3) / 10 → ' + cr());
+  assert.ok(pres(cr(), (2 + 2 - 3) / 7), '5 à lui (2 justes, 3 faux) + un repris par juste à lui : (4 − 3) / 7 → ' + cr());
+  // un remplaçant médiocre (4 justes sur 10) ne pèse pas autant qu'un bon titulaire (7 sur 10 → 0,40)
+  r.j = [1, 1, 1, 1, -1, -1, -1, -1, -1, -1].map(s => ({ s, w: 1 })); assert.ok(pres(cr(), (4 + 4 - 6) / 14) && cr() < 0.4, 'héritier 4 / 10 : ' + cr());
+  r.j = [1, -1, -1, -1, -1].map(s => ({ s, w: 1 })); assert.strictEqual(cr(), 0, 'héritier 1 / 5 : aucun crédit, héritage ou non');
+  r.j = [1, 1, -1, -1, -1].map(s => ({ s, w: 1 }));
   r.j = r.j.slice(0, 4); assert.ok(pres(cr(), 0.9), '4 à lui : pas encore');
   r.j = [1, 1, -1, -1, -1].map(s => ({ s, w: 1 }));
   assert.ok(w.c.window._bdRegle.remplacer('risk_bot_v1', 'p7', 'essai 2'));
@@ -237,10 +243,16 @@ T('B11 · PAS LEUR DÉCISION, PAS LEUR RÉSULTAT : une position prise CONTRE le 
 T('B12 · RETRAIT JUSTE : un T$ au-dessus du plafond ne perd que ce qui est dû (2 000 − 2,5, pas −200) ; le SEUIL APPRIS repart des décisions des bots, une fois (notes d\'avant gardées à part)', () => {
   const w = simple(); w.ag('exec_bot_v1').fitness = 2000; tour(w, { d1: 0.5, d2: 0.5, d3: 0.5 }, 'long', 0.1);
   assert.ok(pres(w.ag('exec_bot_v1').fitness, 1997.5), 'bot à 2 000, retrait dû 2,5 : ' + w.ag('exec_bot_v1').fitness);
-  w.S.dcThreshold = { rec: [[1, 2, 15], [2, 3, 15]], pend: [[3]], recC: [], pendC: [], rules: { 15: { open: true } }, dirty: {}, rulesC: {}, dirtyC: {} }; delete w.R().seuil;
+  w.S.dcThreshold = { rec: [[1, 2, 15], [2, 3, 15]], pend: [[3]], recC: [], pendC: [], rules: { 15: { open: true, level: 0.2 } }, dirty: {}, rulesC: {}, dirtyC: {} };
   w.c.window._bdRegle.tenir();
-  assert.ok(w.S.dcThreshold.rec.length === 0 && w.S.dcThreshold.pend.length === 0 && w.S.dcThreshold.avantBots.rec.length === 2 && w.S.dcThreshold.avantBots.pend.length === 1 && w.S.dcThreshold.dirty[15] === true && w.R().seuil > 0);
+  assert.ok(w.S.dcThreshold.rec.length === 0 && w.S.dcThreshold.pend.length === 0 && w.S.dcThreshold.avantBots.rec.length === 2 && w.S.dcThreshold.avantBots.pend.length === 1 && !w.S.dcThreshold.rules[15], 'notes à part, règle « ouverte » d\'avant retirée');
   w.S.dcThreshold.rec.push([9, 9, 15]); w.c.window._bdRegle.tenir(); assert.strictEqual(w.S.dcThreshold.rec.length, 1, 'une seule fois');
+  w.S.dcThreshold = { rec: [[1, 2, 15]], pend: [], rules: {} }; w.c.window._bdRegle.tenir(); assert.ok(w.S.dcThreshold.avantBots && w.S.dcThreshold.rec.length === 0, 'sauvegarde d\'avant la règle importée : remise à part');
+  // le seuil ne note que les décisions des bots : en repli (décision d'avant), _thNote ne note rien ; quand les bots décident, il note
+  const w2 = monde(s12b); w2.an('d1', 0); w2.an('x', 0.7); w2.seat('exec_bot_v1', ['d1']); Object.assign(w2.votes, { d1: 0.5, x: 0.6 }); w2.cons();
+  assert.strictEqual(vm.runInContext("_thNote('A/USDT', 0.5, 1, 1)", w2.c), false); assert.strictEqual(w2.c.notes.length, 0, 'repli : rien noté');
+  const w3 = simple(); Object.assign(w3.votes, { d1: 0.5, d2: 0.5, d3: 0.5 }); w3.cons();
+  assert.strictEqual(vm.runInContext("_thNote('A/USDT', 0.5, 1, 1)", w3.c), true); assert.strictEqual(w3.c.notes.length, 1, 'bots : noté');
 });
 T('B8 · FIN DE PÉRIODE (fenêtre de la fitness) : chez un bot à ≥ 2 disciples, le DERNIER laisse son siège s\'il n\'a rien gagné ; s\'il a gagné, il reste ; à égalité, le plus de veto est dernier ; compteurs remis à zéro', () => {
   const w = simple(); w.S.fitWindowRule = { armed: true, window: 10 };
@@ -285,7 +297,7 @@ T('C1 · 03 _fitCurrent (vraie) : bot de la règle et disciple ASSIS → la vale
 });
 T('C2 · BRANCHEMENTS : 03 enveloppé sans être retouché (trois portes, une fois, l\'originale gardée), 02 (jugement hors urgence, avec le %), 09c (photo), 10f (signal inversé), sauvegarde + manifeste, écrans, page (12b après 12), libellés', () => {
   assert.ok(!/_bd[A-Z]/.test(s03), '03 ne connaît pas la règle : elle l\'enveloppe');
-  { const w0 = simple(); ['_dcConsensus', '_fitCurrent', '_evoOk'].forEach(n => assert.ok(w0.c[n]._bd === true && typeof w0.c[n]._avant === 'function' && !w0.c[n]._avant._bd, n + ' enveloppée')); assert.strictEqual(w0.c.window._bdRegle.enveloppe(), 0, 'une seule fois'); }
+  { const w0 = simple(); ['_dcConsensus', '_fitCurrent', '_evoOk', '_thNote'].forEach(n => assert.ok(w0.c[n]._bd === true && typeof w0.c[n]._avant === 'function' && !w0.c[n]._avant._bd, n + ' enveloppée')); assert.strictEqual(w0.c.window._bdRegle.enveloppe(), 0, 'une seule fois'); }
   assert.ok(/if \(!_urg && typeof window\._bdJuge === 'function'\) window\._bdJuge\(pos, realisedUsd, realisedPct\);/.test(s02));
   assert.ok(/_bd:\s+\(\(typeof window\._bdPhoto === 'function'\) \? window\._bdPhoto\(pair, side\) : null\),/.test(s09c));
   assert.ok(/roster\.consensus >= 0\.6 && !\(typeof _bdTient === 'function' && _bdTient\(pair\)\)\) \{/.test(s09c), '09c : pas de retournement du sens d\'une décision des bots');
@@ -303,6 +315,10 @@ T('C2 · BRANCHEMENTS : 03 enveloppé sans être retouché (trois portes, une fo
 
 // ── D · TÉMOINS : chaque mutant retire UNE règle ; le scénario qui la garde doit le voir ──
 const scen = {
+  fit: src => { const w = simple(src); w.ag('d1')._judgments = [1, 1, 1, 1, 1, 1].map(() => ({ s: -1, w: 1 })); w.ag('d1').fitness = 777; return vm.runInContext("_fitCurrent(S.agents.find(a => a.id === 'd1'))", w.c) === 777; },
+  evo: src => { const w = simple(src); w.ag('d1').fitness = 10; return vm.runInContext("_evoOk(S.agents.find(a => a.id === 'd1'), 150)", w.c) === false; },
+  seuilrepli: src => { const w = monde(src); w.an('d1', 0); w.an('x', 0.7); w.seat('exec_bot_v1', ['d1']); Object.assign(w.votes, { d1: 0.5, x: 0.6 }); w.cons(); vm.runInContext("_thNote('A/USDT', 0.5, 1, 1)", w.c); return w.c.notes.length === 0; },
+  unephoto: src => { const w = simple(src); Object.assign(w.votes, { d1: 0.5, d2: 0.5, d3: 0.5 }); w.decide(); return !!w.c.window._bdPhoto('A/USDT', 'long') && w.c.window._bdPhoto('A/USDT', 'long') === null && w.c.window._bdTient('A/USDT') === true; },
   heritage: src => { const w = simple(src); w.R(); w.c.window._bdRegle.tenir(); w.R().dis['risk_bot_v1|d3'].j = [1, 1, 1, 1, 1, 1].map(() => ({ s: 1, w: 1 })); w.c.window._bdRegle.remplacer('risk_bot_v1', 'd3', 'x'); return pres(w.c.window._bdRegle.credibilite('risk_bot_v1', w.ag('p7')), 0.9); },
   contre: src => { const w = simple(src); Object.assign(w.votes, { d1: 0.5, d2: 0.5, d3: 0.5 }); w.decide(); const p = w.ouvre('short'); w.juge(p, 3); return pres(w.ag('d1').fitness, 350); },
   anciennete: src => { const w = simple(src); w.S.fitWindowRule = { armed: true, window: 10 }; for (let i = 0; i < 9; i++) tour(w, { d1: 0.5, d2: 0.01, d3: 0.5 }, 'long', 2); w.c.window._bdRegle.remplacer('exec_bot_v1', 'd2', 'x'); const nv = w.S.botDisciples.exec_bot_v1[1]; tour(w, { d1: 0.5, d2: 0.01, d3: 0.5 }, 'long', 2); return w.S.botDisciples.exec_bot_v1[1] === nv; },
@@ -320,9 +336,13 @@ const scen = {
   periode: src => { const w = simple(src); w.S.fitWindowRule = { armed: true, window: 10 }; for (let i = 0; i < 10; i++) tour(w, { d1: 0.5, d2: 0.01, d3: 0.5 }, 'long', 2); return w.S.botDisciples.exec_bot_v1.indexOf('d2') === -1; }
 };
 const mutants = [
+  ['fit', 'le T$ d\'un disciple assis est de nouveau recalculé par la mesure', 'f1._bd = true; f1._avant = f0; G._fitCurrent = f1; n++;', 'n++;'],
+  ['evo', 'l\'Évolueur recycle de nouveau un disciple assis', 'if (a && assis(a.id)) return false;', ''],
+  ['seuilrepli', 'le seuil appris note la décision d\'avant (repli)', 'if (d && d.repli && FRAIS[pair]) return false;', ''],
+  ['unephoto', 'deux ouvertures pour une décision reçoivent la photo', 'FRAIS[pair] = 2;', ''],
   ['heritage', 'l\'héritage donne tout de suite la crédibilité maximale', "E.dis[cle(botId, heir.id)] = { j: [], h: pos,", "E.dis[cle(botId, heir.id)] = { j: pos, h: [],"],
   ['contre', 'une position prise contre la décision des bots est jugée', "if (P.d && P.d !== sd) return null;", ""],
-  ['anciennete', 'un remplaçant est chassé sur une période qu\'il n\'a pas faite', "if (d.entier && !(d.gain > 0)", "if (!(d.gain > 0)"],
+  ['anciennete', 'un remplaçant est chassé sur une période qu\'il n\'a pas faite', "var el = cl.filter(function (x) { return x.entier; });", "var el = cl;"],
   ['raison', 'un disciple juste sans être suivi est chassé en fin de période', "&& !(d.bil > 0)) remplacer(", ") remplacer("],
   ['pepiniere', 'la décision commune n\'est plus enveloppée (tous les analystes revotent)', 'c1._bd = true; c1._avant = c0; G._dcConsensus = c1; n++;', 'n++;'],
   ['suivi', 'payé même quand son bot a voté contre lui', 'if (o === sd && pb.o === sd) { var gd', 'if (o === sd) { var gd'],
@@ -330,7 +350,7 @@ const mutants = [
   ['ecole', 'l\'école note', "S.tradingMode === 'sim' || ecran()", 'ecran()'],
   ['plafond', 'plafond du disciple à 1 800', "var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE);", "var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_BOT);"],
   ['veto', 'le veto ne retient plus son bot', "out.avis.push([id, 0]); den += c; return;", "out.avis.push([id, 0]); return;"],
-  ['positifs', 'l\'héritier reprend tout', "filter(function (j) { return j && j.s > 0; })", "filter(function (j) { return !!j; })"],
+  ['positifs', 'l\'héritier reprend tout', "var pos = ((old && old.j) || []).filter(function (j) { return j && j.s > 0; });", "var pos = ((old && old.j) || []).filter(function (j) { return !!j; });"],
   ['taille', 'paie au nombre (plein tarif toujours)', "return (atr > 0) ? Math.max(0.01, Math.min(1, Math.abs(pct) / atr)) : 1;", "return 1;"],
   ['unefois', 'jugée deux fois', "if (!P || !P.b || P.fait) return null;", "if (!P || !P.b) return null;"],
   ['nonsuivi', '« juste sans être suivi » pas noté', "return contre > 0 ? { s: 1, w: taille(contre) } : null;", "return null;"],
