@@ -85,13 +85,13 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
 (async () => {
   console.log('banc-connecteur — AURA en connecteur MCP lecture seule');
 
-  await t('C1 MCP : initialize (version reprise / repli), tools/list (11 outils : 9 en lecture, aura_reparer et aura_voir_ecran non destructifs), notification, méthode et outil inconnus, requête invalide', async () => {
+  await t('C1 MCP : initialize (version reprise / repli), tools/list (12 outils : 10 en lecture, aura_reparer et aura_voir_ecran non destructifs), notification, méthode et outil inconnus, requête invalide', async () => {
     const i = await aura.rpc({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26' } });
     assert.strictEqual(i.result.protocolVersion, '2025-03-26'); assert.strictEqual(i.result.serverInfo.name, 'aura8'); assert.ok(i.result.capabilities.tools); assert.ok(/AUCUN geste d'argent/.test(i.result.instructions) && /aura_reparer/.test(i.result.instructions));   // [GO CORRECTION · 06/12/2026] avant : « LECTURE SEULE »
     const i2 = await aura.rpc({ jsonrpc: '2.0', id: 2, method: 'initialize', params: { protocolVersion: '1999-01-01' } });
     assert.strictEqual(i2.result.protocolVersion, '2025-06-18');
     const l = await aura.rpc({ jsonrpc: '2.0', id: 3, method: 'tools/list' });
-    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_reparer', 'aura_ecrans', 'aura_voir_ecran', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO GUARDIAN · 06/12/2026] + aura_guardian · [GO CORRECTION] + aura_reparer · [GO ÉCRAN VIVANT · 07/12] + aura_ecrans, aura_voir_ecran
+    assert.deepStrictEqual(l.result.tools.map(x => x.name), ['aura_etat', 'aura_journal', 'aura_lire', 'aura_diag', 'aura_guardian', 'aura_reparer', 'aura_ecrans', 'aura_voir_ecran', 'aura_verifier_re', 'aura_ping', 'aura_ordres', 'aura_regles']);   // [GO RE BOTS · 11/12/2026] + aura_verifier_re   // [GO GUARDIAN · 06/12/2026] + aura_guardian · [GO CORRECTION] + aura_reparer · [GO ÉCRAN VIVANT · 07/12] + aura_ecrans, aura_voir_ecran
     assert.ok(l.result.tools.every(x => x.annotations.destructiveHint === false && x.inputSchema.type === 'object'));
     assert.deepStrictEqual(l.result.tools.filter(x => x.annotations.readOnlyHint !== true).map(x => x.name), ['aura_reparer', 'aura_voir_ecran'], 'seuls aura_reparer et aura_voir_ecran agissent (et jamais sur l\'argent)');
     assert.strictEqual(await aura.rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
@@ -328,6 +328,48 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const g6 = fauxGitHub(), M6 = monde(g6, { aucun: true }); g6.poser(nom(new Date(g6.maintenant() - 180000), 'bbb222'), { id: 'x' }); const r6 = await appel(g6, 'aura_voir_ecran', { capture: false }, { client: M6.client, pas: 1000 });
     assert.ok(!r6.isError && /Aucun écran/.test(r6.content[0].text), 'témoin : une demande de 3 min ne bloque pas — ' + r6.content[0].text);
     for (const e of ['../etat', 'B2C95FF8A0A98D05', 'b2c95ff8a0a98d0', 'tous;x', 5]) { const x = await appel(fauxGitHub(), 'aura_voir_ecran', { ecran: e }, { attente: 5 }); assert.ok(x.isError && /« tous » ou la clé/.test(x.content[0].text), String(e)); }
+  });
+  // ── [GO RE BOTS · 11/12/2026] aura_verifier_re : « dans le RE je ne veux pas du virtuel » (Rams 11/12) — verdict sur le serveur et sur les écrans ──
+  const RE_ETAT = (g, x) => Object.assign({}, ETAT, { doc: '20261211a', modes: { real: { play: true, portefeuille: 239.24, trading: 239.24, caisse: 0, trades: 0, nPos: 0, positions: [] } },
+    reel: { lie: true, arme: true, pos: [], err: null, valeur: 222.11, eur: 81, usdc: 151.99, usdcEur: 0.9284, soldesAt: g.maintenant() - 30000, k: 220, ventes: 0 } }, x || {});
+  const RE_OK = 'Home\nMON ARGENT\nTON ARGENT · BITVAVO\n222,11 €\nEN $ (PRIX USDC)\n$239,24\nCAPITAL ENGAGÉ\nLIBRE\n222,11 €';
+  const verif = async (etat, fiches) => { const g = fauxGitHub(), M = monde(g); g.poser('etat.json', etat(g)); await M.E.ecrireEtat(true);
+    for (const [cle, nom, x] of (fiches || [])) await M.E.fiche(cle, nom, fiche(g, null, Object.assign({ doc: '20261211a' }, x)), false);
+    const n0 = ECRITS.length, r = await appel(g, 'aura_verifier_re'); assert.strictEqual(r.isError, false); assert.strictEqual(ECRITS.length, n0, 'aura_verifier_re n\'écrit rien'); return r.content[0].text; };
+  await t('C20 [GO RE BOTS · 11/12/2026] aura_verifier_re : RE = Bitvavo partout → « OUI » ; TÉMOINS : l\'état vécu le 11/12 (portefeuille RE virtuel 1 145,42 $ ; écran d\'avant : « RE virtuel », carte à part, 1 145,42) → « NON » avec chaque écart nommé', async () => {
+    const bon = await verif(RE_ETAT, [[CLE, 'tablette', { vue: { nom: 'Home', mode: 'real', autoMan: 'AUTO' }, affiche: RE_OK }]]);
+    assert.ok(/^RE SANS VIRTUEL : OUI · serveur "20261211a"/m.test(bon) && !/❌|❔/.test(bon), bon);
+    assert.ok(/✅ positions : le RE des bots et Bitvavo tiennent la même chose \(rien\)/.test(bon) && /✅ portefeuille du RE des bots = compte Bitvavo/.test(bon) && /✅ écran tablette .* en RE : Bitvavo dans les briques, aucun chiffre virtuel/.test(bon), bon);
+    // l'état RÉEL du serveur le 11/12 01:31 UTC (*app*) : le RE des bots est encore un portefeuille virtuel de 1 145,42 $
+    const vecu = g => RE_ETAT(g, { modes: { real: { play: true, portefeuille: 1145.42, trades: 0, positions: [] } } });
+    const s1 = await verif(vecu, [[CLE, 'tablette', { vue: { nom: 'Home', mode: 'real', autoMan: 'AUTO' }, affiche: RE_OK }]]);
+    assert.ok(/^RE SANS VIRTUEL : NON — 1 écart\(s\)/m.test(s1) && /❌ VIRTUEL : le portefeuille interne du RE des bots vaut 1 145,42 \$, le compte Bitvavo 239,24 \$ \(222,11 €\)/.test(s1), s1);
+    // l'écran d'avant go réel briques (téléphone de Rams, fiche du 10/12, *app*)
+    const vieux = 'MON ARGENT\n💶 TON VRAI ARGENT · BITVAVO · ARMÉ\n222,23 €\nRE VIRTUEL (SIMULATION)\n$1 145,42\nPORTEFEUILLE EN $\n$1 145,42';
+    const s2 = await verif(vecu, [[CLE2, 'téléphone', { doc: '20261210a', vue: { nom: 'Home', mode: 'real', autoMan: 'AUTO' }, affiche: vieux }]]);
+    assert.ok(/^RE SANS VIRTUEL : NON — 2 écart\(s\)/m.test(s2), s2);
+    ['version "20261210a" ≠ serveur "20261211a"', 'affiche « RE virtuel / simulation »', 'affiche encore la carte à part « Ton vrai argent »', 'ne dit pas « Ton argent · Bitvavo »', 'affiche 1 145,42 \\(le portefeuille VIRTUEL du RE\\)']
+      .forEach(x => assert.ok(new RegExp(x).test(s2), x + '\n' + s2));
+  });
+  await t('C21 [GO RE BOTS · 11/12/2026] aura_verifier_re : une position du RE des bots absente de Bitvavo = VIRTUEL (témoin : la même tenue des deux côtés → bon) ; Bitvavo non lié, erreur de l\'exécuteur, solde lu il y a 20 min → écarts ; écran en EV ou aucun écran → « NON VÉRIFIÉ », jamais « OUI »', async () => {
+    const tenu = g => RE_ETAT(g, { modes: { real: { portefeuille: 239.24, trades: 0, positions: [{ paire: 'BTC/USDT', sens: 'long', auto: true }] } }, reel: Object.assign(RE_ETAT(g).reel, { pos: ['BTC-USDC'] }) });
+    const fantome = g => RE_ETAT(g, { modes: { real: { portefeuille: 239.24, trades: 0, positions: [{ paire: 'BTC/USDT', sens: 'long', auto: true }] } } });
+    const ecr = [[CLE, 'tablette', { vue: { nom: 'Home', mode: 'real', autoMan: 'AUTO' }, affiche: RE_OK }]];
+    const a = await verif(tenu, ecr); assert.ok(/^RE SANS VIRTUEL : OUI/m.test(a) && /tiennent la même chose \(BTC\/USDT\)/.test(a), a);
+    const b = await verif(fantome, ecr); assert.ok(/^RE SANS VIRTUEL : NON/m.test(b) && /❌ VIRTUEL : le RE des bots tient \[BTC\/USDT\], Bitvavo tient \[\]/.test(b), b);
+    const c = await verif(g => RE_ETAT(g, { reel: Object.assign(RE_ETAT(g).reel, { lie: false, err: 'Bitvavo erreur 306', soldesAt: g.maintenant() - 1200000 }) }), ecr);
+    assert.ok(/❌ Bitvavo NON lié/.test(c) && /❌ erreur de l'exécuteur Bitvavo : "Bitvavo erreur 306"/.test(c) && /❌ solde Bitvavo lu il y a 20 min/.test(c), c);
+    const d = await verif(RE_ETAT, [[CLE, 'tablette', { vue: { nom: 'Home', mode: 'paperReal', autoMan: 'AUTO' }, affiche: 'x' }]]);
+    assert.ok(/^RE SANS VIRTUEL : rien de virtuel VU, mais 2 contrôle\(s\) NON VÉRIFIÉ\(S\)/m.test(d) && /❔ NON VÉRIFIÉ · écran tablette .* il affiche EV, pas le RE/.test(d) && /❔ NON VÉRIFIÉ · AUCUN écran n'affiche l'accueil du RE/.test(d) && !/^RE SANS VIRTUEL : OUI/m.test(d), d);
+    const e0 = await verif(RE_ETAT, []); assert.ok(/AUCUN écran n'affiche l'accueil du RE/.test(e0) && !/^RE SANS VIRTUEL : OUI/m.test(e0), e0);
+  });
+  await t('C22 [GO RE BOTS · 11/12/2026] aura_etat dit l\'ARGENT RÉEL (valeur €, résultat depuis l\'armement, soldes libres, positions) ; etat.json d\'avant (sans valeur) : « valeur inconnue », jamais un chiffre inventé', async () => {
+    const g = fauxGitHub(); g.poser('etat.json', RE_ETAT(g));
+    const s = (await appel(g, 'aura_etat')).content[0].text;
+    assert.ok(/ARGENT RÉEL · Bitvavo : lié · ARMÉ · valeur 222\.11 € \(armé avec 220 € → résultat \+2\.11 €\) · libre 81 EUR \+ 151\.99 USDC · positions \[\] · ventes d'AURA 0 → aura_verifier_re/.test(s), s);
+    const g2 = fauxGitHub(); g2.poser('etat.json', Object.assign({}, ETAT, { reel: { lie: true, arme: false, pos: ['BTC-USDC'], err: null } }));
+    const s2 = (await appel(g2, 'aura_etat')).content[0].text;
+    assert.ok(/ARGENT RÉEL · Bitvavo : lié · désarmé · valeur inconnue/.test(s2) && /positions \["BTC-USDC"\]/.test(s2), s2);
   });
   await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ou ecrans/voir-<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);

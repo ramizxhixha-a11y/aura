@@ -101,6 +101,15 @@ T('P5 · etat.json : version chargée, mode à l\'écran, les trois modes (play,
   assert.deepStrictEqual(e2.reseau, { hors: true, prixAge: null, connexion: e.reseau.connexion }); assert.strictEqual(e2.moteur.battement, false); assert.strictEqual(e2.visible, 'hidden'); assert.deepStrictEqual(e2.moteur.veille, { voulue: false, tenue: true }); assert.strictEqual(e2.tl.running, false);
   X.run('delete window.AuraChrono; delete window._auraSimState; delete window._recStatus; delete window._tlStatus.running; delete navigator.connection;'); const e3 = J(X.c._pontLecture.etat());
   assert.deepStrictEqual(e3.moteur, { battement: false, chrono: null, veille: { voulue: false, tenue: true } }); assert.strictEqual(e3.reseau.connexion, null); assert.strictEqual('rec' in e3, false); assert.strictEqual(e3.tl.running, null);
+  // [GO RE BOTS · 11/12/2026] etat.json « reel » : l'argent réel (valeur €, soldes libres, prix USDC-EUR, base de l'armement, ventes) — statut du lanceur lu le 11/12 (*app*) ;
+  // aucun secret ; un statut d'avant (sans valeur ni bilan) : null et 0, jamais un chiffre inventé
+  X.run('S.reelBitvavo = { v: "20261211a", t: 5, lie: true, arme: true, K: { eur: 220, t: 1 }, soldes: { EUR: 81, USDC: 151.988698 }, soldesAt: 7, valeur: 222.11, pos: { "AVAX-EUR": { base: 1 } }, err: null, ip: "5.222.69.110", usdcEur: 0.92841, bilan: { "BTC-USDC": { n: 2, net: 1 }, "AVAX-EUR": { n: 1, net: -1 } }, empreinte: "49f496" };');
+  const er = J(X.c._pontLecture.etat()).reel;
+  assert.deepStrictEqual(er, { lie: true, arme: true, pos: ['AVAX-EUR'], err: null, t: 5, v: '20261211a', ip: '5.222.69.110', valeur: 222.11, eur: 81, usdc: 151.99, usdcEur: 0.9284, soldesAt: 7, k: 220, ventes: 3 });
+  X.run('S.reelBitvavo = { v: "20261210a", t: 5, lie: true, arme: false, K: { eur: 220, val: 219.5 }, pos: {}, err: { m: "Bitvavo HTTP 500" } };');
+  const er0 = J(X.c._pontLecture.etat()).reel;
+  assert.deepStrictEqual([er0.valeur, er0.eur, er0.usdc, er0.usdcEur, er0.soldesAt, er0.k, er0.ventes, er0.err], [null, null, null, null, 0, 219.5, 0, 'Bitvavo HTTP 500']);
+  X.run('delete S.reelBitvavo;');
   // une rubrique qui ne se lit pas (ici un Proxy révoqué dans S.tendance) : { _err } dans SA rubrique, tout le reste part
   X.run('var pr = Proxy.revocable({}, {}); S.tendance.pos = pr.proxy; pr.revoke();'); const e4 = J(X.c._pontLecture.etat());
   assert.ok(e4.tendance && typeof e4.tendance._err === 'string', JSON.stringify(e4.tendance)); assert.strictEqual(e4.modes.paperReal.nPos, 2); assert.strictEqual(e4.cycle, 1253765); assert.ok(e4.arrets && e4.perf);
