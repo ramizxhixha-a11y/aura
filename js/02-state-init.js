@@ -4658,6 +4658,11 @@ function recordFees(pair, notionalUsdt, pnlUsd, tradeType, reservedAmount, pos, 
   // etait donc biaise dans le sens optimiste.
   // Ouverture : le bot ouvre au marche -> toujours taker.
   // Fermeture : maker ou taker selon le type de sortie.
+  // [GO RE BOTS · 11/12/2026] une position du RE tenue sur Bitvavo (pos._re) : son résultat est le NET réel de la vente (reçu − payé), frais et
+  // glissement de Bitvavo déjà dedans — rien n'est facturé une 2e fois ici : le barème de l'app s'applique à un notionnel de 0 le temps du calcul des
+  // frais, puis le notionnel est rendu (journal des frais, plus bas). L'impôt, lui, reste calculé plus bas (registre 16).
+  const _reReel = !!(pos && pos._re), _notionnelReel = notionalUsdt;
+  if (_reReel) notionalUsdt = 0;
   const entryFee   = notionalUsdt * fc.takerRate;
   const exitFee    = notionalUsdt * (tradeType === 'maker' ? fc.makerRate : fc.takerRate);
   const tradingFee = entryFee + exitFee;
@@ -4665,6 +4670,7 @@ function recordFees(pair, notionalUsdt, pnlUsd, tradeType, reservedAmount, pos, 
   const slipFee    = notionalUsdt * fc.slippage * 2;
   // Total frais du trade
   const totalFee   = tradingFee + slipFee;
+  if (_reReel) notionalUsdt = _notionnelReel;
 
   // ── Frais réglés : d'abord la réserve anti-négatif mise de côté à l'ouverture, le manque sur le trading ──
   const _reservedForThis = (typeof reservedAmount === 'number' && reservedAmount >= 0) ? reservedAmount : totalFee;
@@ -4784,6 +4790,7 @@ function applyFundingFees() {
   // funding reel est quasi nul.
   const _FUNDING_FRACTION = 30 / (8 * 3600);
   S.openPositions.forEach(pos => {
+    if (pos && pos._re) return;   // [GO RE BOTS · 11/12/2026] position du RE tenue au comptant sur Bitvavo : aucun financement (ce frais est celui d'un contrat à terme)
     const fundFee = (pos.stakeUsdt || 0) * S.feeConfig.fundingRate * _FUNDING_FRACTION;
     if(fundFee <= 0) return;
     S.fees.totalFunding += fundFee;
@@ -6092,6 +6099,11 @@ function confirmFiatInject(_devise, _montant, _ordre){
     fiatAmount = parseFloat(amtEl.value) || 0;
   }
   if(fiatAmount <= 0) { showToast('⚠ Montant invalide', 2800, 'critical'); return { ok:false, reason:'montant' }; }
+  // [GO RE BOTS · 11/12/2026] en RE, l'argent est celui du compte Bitvavo : rien ne s'injecte dans l'app (un virement vers Bitvavo apparaît ici tout seul, 19g comptes)
+  if (S.tradingMode === 'real' && window._reBots && typeof window._reBots.reel === 'function' && window._reBots.reel()) {
+    showToast('💶 En RE, ton argent est celui de ton compte Bitvavo : pour en ajouter, fais un virement vers Bitvavo — il apparaît ici tout seul', 6500, 'warn');
+    return { ok:false, reason:'re_bitvavo' };
+  }
   if(!_parOrdre) { try { const _o = window._auraOrdres; if(_o && _o.ecran() && _o.injecter(fiatType, fiatAmount)) return { ok:false, reason:'ordre' }; } catch(e) {} }
   let result;
   if(fiatType === 'USD') {
@@ -6270,6 +6282,12 @@ function openPosition(pair, side, opts) {
   // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : rien ne s'ouvre sur la copie affichée ; la fiche MAN envoie son ouverture au serveur (10e → 19b « ouvrir »)
   try { const _o = window._auraOrdres; if (_o && _o.ecran()) { _o.refuse('ouverture'); return null; } } catch(e) {}
   const _o = (opts && typeof opts === 'object') ? opts : {};
+  // [GO RE BOTS · 11/12/2026] en RE, aucune position sans achat réel sur Bitvavo (Rams 11/12 : « dans le RE je ne veux pas du virtuel »). L'ouverture À LA
+  // MAIN en RE (un vrai ordre Bitvavo signé de ta tablette, registre n° 126) n'est pas encore branchée : refusée et dite, plus jamais une position virtuelle.
+  if (S.tradingMode === 'real' && window._reBots && typeof window._reBots.reel === 'function' && window._reBots.reel()) {
+    showToast('💶 RE : aucune position virtuelle — l\'achat à la main en RE (vrai ordre Bitvavo signé de ta tablette) n\'est pas encore branché ; les bots du RE, eux, achètent pour de vrai', 6500, 'warn');
+    return null;
+  }
   // [GO TENDANCE RÉELLE · 12/11/2026] { voix: true, stakeUsdt, voixT0 } : ouverture de la voix tendance longue (15b, l'EV suit la poche de 15) — mise donnée
   // par 15b (règle de la porte POIDS : 1/n de la valeur de l'EV, jamais plus que le trading), SANS levier, sans TP / SL ni consignes (la voix
   // n'a ni stop, ni objectif, ni durée : seul le retournement la ferme), sans avis des bots ni toast par position. Le reste (1 position par
@@ -6485,6 +6503,11 @@ function closePosition(id, botClose = false) {
     if (typeof showToast === 'function') showToast('❌ Position introuvable: ' + id, 4000, 'critical');
     return;
   }
+
+  // [GO RE BOTS · 11/12/2026] en RE, une position est tenue sur BITVAVO : toute fermeture (bots, protections, ton ✕) devient une VENTE demandée à
+  // l'exécuteur (19g vendre) et s'arrête ici ; la position n'est close — argent, historique, impôt, juges, plus bas — qu'une fois vendue, par 19g finir,
+  // au résultat RÉEL de la vente (pos._forcedExitPx = entrée × reçu / payé). Aucun virtuel dans le RE (Rams 11/12).
+  if (S.tradingMode === 'real' && window._reBots && typeof window._reBots.vendre === 'function' && window._reBots.vendre(pos, botClose, arguments[2])) return;
 
   // [GO TENDANCE RÉELLE · 12/11/2026] une position de la voix tendance longue (15b) n'est fermée QUE par : la voix ({ voix }, retournement / liquidation),
   // l'Urgence et le Bunker ({ urgence }), la règle de Rams « jamais sous zéro » ({ solvabilite }) et TON geste (✕, fiche, « tout fermer » :
@@ -6965,6 +6988,7 @@ function _addToPosition(pos, addStake, price) {
   const add = Number(addStake), px = Number(price);
   if (!pos || !(add > 0) || !isFinite(px) || !(px > 0)) return null;
   if (pos._voix === 'tendance') { try { showToast('📈 ' + pos.pair + ' : position de la voix tendance — sa mise ne change pas (ferme-la avec ✕)', 3500, 'warn'); } catch(e) {} return null; }   // [GO TENDANCE RÉELLE · 12/11/2026]
+  if (pos._re) { try { showToast('💶 ' + pos.pair + ' : position tenue sur Bitvavo — un renfort serait un 2e achat réel, pas encore branché (rien n\'est ajouté)', 4500, 'warn'); } catch(e) {} return null; }   // [GO RE BOTS · 11/12/2026] aucun virtuel dans le RE
   const e0 = Number(pos.entryPrice), exp0 = Number(pos.totalExposure) || Number(pos.stakeUsdt) || 0;
   if (!isFinite(e0) || !(e0 > 0) || !(exp0 > 0)) return null;
   // un remplissage TWAP en cours (09c _twapSweep) réécrit pos.entryPrice à chaque morceau : un ajout pendant ce temps serait écrasé — refusé

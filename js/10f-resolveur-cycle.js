@@ -616,7 +616,8 @@ function _resolvePairCycleCore(pair, ps) {
 
   autoOpenPosition(pair, side, finalStake);
 
-  const np = S.openPositions.find(p => p.pair===pair && p.auto===true);
+  // [GO RE BOTS · 11/12/2026] en RE, la décision attend l'achat sur Bitvavo (19g) : objectif, stop, votes et horizon sont posés sur ELLE — la position naîtra avec
+  const np = S.openPositions.find(p => p.pair===pair && p.auto===true) || ((S.tradingMode === 'real' && window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null);
   // ★ (05/07/2026) si l'ouverture n'a PAS eu lieu (garde mode REEL, fonds
   // insuffisants, ...), on s'arrete la : plus de log "BOT LONG" ni de toast
   // fantomes annoncant un trade qui n'existe pas.
@@ -645,7 +646,7 @@ function _resolvePairCycleCore(pair, ps) {
 
   const pt=pxTxt(pair,ps.price), tt=pxTxt(pair,tpE), st=pxTxt(pair,slE);   // [GO AFFICHAGE 3 · 15/11/2026] (n° 86b) le texte du prix de l'écran (02 pxTxt) — avant : l'entier tronqué sous dec 4 (« BOT … @0 »)
   S.chainLog.push({icon:side==='long'?'🟢':'🔴',
-    desc:`BOT ${side.toUpperCase()} ${pair} @${pt} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + ' voix) ' : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
+    desc:`BOT ${side.toUpperCase()} ${pair} @${pt}${np._reDemande ? ' · achat demandé à Bitvavo' : ''} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + ' voix) ' : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
     hash:rndHash(),time:nowStr()});
   showToast(`🤖 Bot ${side.toUpperCase()} ${pair} · AT${atScore>=0?'+':''}${(atScore*100).toFixed(0)}% AF${fundScore>=0?'+':''}${(fundScore*100).toFixed(0)}% · ${(effectiveConviction*100).toFixed(0)}%`);
 
@@ -692,6 +693,7 @@ function _closeCompleted(pos, label) {
   try { closePosition(pos.id, pos.auto === true, _so ? { sortie: _so } : undefined); } catch(e) { err = e; }
   var gone = !(S.openPositions || []).some(function(p){ return p && p.id === pos.id; });
   if (gone) return true;
+  if (pos._re && pos._re.vente) return false;   // [GO RE BOTS · 11/12/2026] RE : la vente est demandée à Bitvavo (19g) — la position reste ouverte jusqu'à la vente confirmée, ce n'est pas un échec
   pos._exitFailAt = Date.now();
   pos._exitFails = (pos._exitFails || 0) + 1;
   var why = err ? (String(err.name || 'Error') + ': ' + String(err.message || err) + ' @ ' + String((err.stack || '').split('\n')[1] || '').trim().slice(0, 90))
@@ -867,7 +869,7 @@ window._lossCapSweep = function _lossCapSweep() {
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
           var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
           var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
-          if (pnlPct <= -cap) {
+          if (pnlPct <= -cap && !(pos._re && pos._re.vente)) {   // [GO RE BOTS · 11/12/2026] RE : vente déjà demandée à Bitvavo (19g) — ni 2e demande, ni ligne de journal à chaque balayage
             try {
               if (S.chainLog) {
                 S.chainLog.push({ icon:'\u26D4', desc:'Perte max \u00b7 ' + pos.pair + ' ferm\u00e9 \u00e0 ' + pnlPct.toFixed(2) + '% (plafond ' + cap.toFixed(1) + '%)',

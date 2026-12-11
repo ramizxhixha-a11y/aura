@@ -1,3 +1,6 @@
+// [GO RE BOTS · 11/12/2026] VERSION 20261211e · le RE = les BOTS avec le vrai argent (js/19g) : pourLanceur remet aussi « bots » (les décisions d'ouvrir et de
+//   fermer des bots du RE) ; dès que l'exécuteur les suit (statut.mode « bots »), la poche tendance ne commande plus aucun ordre. Le statut reçu est
+//   rapproché par 19g (positions réelles, portefeuille du RE = compte Bitvavo). Textes des gestes : ce sont les bots qui achètent et vendent.
 // [GO RÉEL BRIQUES · 11/12/2026] VERSION 20261211a · la carte « Ton vrai argent » et l'étiquette « RE virtuel (simulation) » sont RETIRÉES (Rams 11/12 02:02 :
 //   « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus ») : en RE, les briques de l'accueil lisent Bitvavo (js/19f).
 // [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + carte « TON VRAI ARGENT · BITVAVO » en tête de « Mon argent » (valeur en € calculée par le lanceur au prix
@@ -14,7 +17,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraReel) return;
-  var V = '20261211a', INFO = 'aura8-bitvavo-cle-1';
+  var V = '20261211e', INFO = 'aura8-bitvavo-cle-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   var file = [], FILE_MAX = 8;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
@@ -37,11 +40,15 @@
     var t = null; try { t = S.tendance; } catch (e) {}
     var ok = window._stateReady === true && !!t && typeof t === 'object' && t.v === 1 && !!t.pos && typeof t.pos === 'object' && isFinite(num(t.depuis));
     var auto = false; try { auto = S.botAutoMode !== false; } catch (e) {}
-    return { v: V, pret: ok, auto: auto, poche: ok ? num(t.depuis) : null, voulu: ok ? voulu(t) : null, ordres: file.splice(0, FILE_MAX) };
+    var o = { v: V, pret: ok, auto: auto, poche: ok ? num(t.depuis) : null, voulu: ok ? voulu(t) : null, ordres: file.splice(0, FILE_MAX) };
+    // [GO RE BOTS · 11/12/2026] les décisions des bots du RE (19g) ; l'exécuteur qui les reçoit ne suit plus « poche » ni « voulu »
+    try { var b = (window._reBots && typeof window._reBots.pourLanceur === 'function') ? window._reBots.pourLanceur() : null; if (b) { o.bots = b; o.pret = window._stateReady === true; } } catch (e) {}
+    return o;
   }
   function statut(st) {
     if (!st || typeof st !== 'object') return;
     try { S.reelBitvavo = st; } catch (e) {}
+    try { if (window._reBots && typeof window._reBots.statut === 'function') window._reBots.statut(st); } catch (e) {}   // [GO RE BOTS] positions réelles, portefeuille du RE = compte Bitvavo
     try { peindre(); } catch (e) {}
   }
 
@@ -77,9 +84,10 @@
     essai: function () { var s = st(); envoyer({ action: 'essai' }, 'Bitvavo : essai ' + ((s && s.essaiEur) || 6) + ' €', 'VRAI ORDRE : achat de ' + ((s && s.essaiEur) || 6) + ' € de BTC (marché BTC-EUR) sur ton compte Bitvavo, puis revente aussitôt.\nCoût attendu : quelques centimes (frais 0,25 % × 2 + écart).'); },
     armer: function () {
       var s = st();
-      envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo :\n• ACHAT quand la poche tendance entre (LONG), VENTE quand elle sort ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = argent libre ÷ 11, jamais plus que le solde ;\n• seulement les entrées APRÈS l\'armement, une par paire et par semaine ;\n• achats seulement en AUTO ; sorties suivies TANT QUE l\'EV est en play ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
+      if (s && s.mode === 'bots') envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo, décidés par les BOTS du RE :\n• ACHAT quand le consensus des bots ouvre un LONG en RE (seuil appris, après les frais Bitvavo de la paire), VENTE quand ils ferment ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = celle des bots, entre ' + ((s && s.miseMin) || 8) + ' et la part d\'une paire (argent libre ÷ 11 à l\'armement), jamais plus que le solde libre ;\n• seulement les décisions APRÈS l\'armement ; 14 achats par jour au plus ;\n• achats seulement en AUTO et RE en play ; ventes décidées par les bots tant que le RE est en play (ton ✕ et « Tout vendre » : toujours) ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
+      else envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo :\n• ACHAT quand la poche tendance entre (LONG), VENTE quand elle sort ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = argent libre ÷ 11, jamais plus que le solde ;\n• seulement les entrées APRÈS l\'armement, une par paire et par semaine ;\n• achats seulement en AUTO ; sorties suivies TANT QUE l\'EV est en play ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
     },
-    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
+    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', (st() && st().mode === 'bots') ? 'Plus aucun achat. Les positions déjà achetées restent ; les bots du RE continuent de décider leur vente (RE en play).' : 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
     vendre_tout: function () {
       var s = st(), L = s && s.pos ? Object.keys(s.pos) : [];
       envoyer({ action: 'vendre_tout' }, 'Bitvavo : TOUT VENDRE', 'VRAIS ORDRES : vente au marché de tout ce qu\'AURA a acheté (' + (L.length ? L.join(', ') : 'rien pour l\'instant') + '), puis désarmé.\nTes autres cryptos ne sont pas touchées. Les USDC changés à l\'armement restent en USDC (à revendre en euros dans l\'appli si tu veux).');
@@ -120,7 +128,7 @@
     else {
       ligne(g, s.lie ? '🔑 Clé liée (' + txt(s.empreinte, 8) + '…) · ' + (s.arme ? 'ARMÉ depuis le ' + dt(s.armeAt) + (s.auto === false ? ' · MANU : achats suspendus' : '') : 'désarmé') : '🔑 Aucune clé liée.', s.arme ? 'var(--up)' : '');
       if (s.soldes) ligne(g, '💶 Solde libre : ' + Object.keys(s.soldes).map(function (k) { return k + ' ' + n2(s.soldes[k]); }).join(' · ') + ' (lu le ' + dt(s.soldesAt) + ')');
-      if (s.K) ligne(g, '🎯 Armé avec ' + n2(s.K.eur) + ' € · mise par paire : ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—'));
+      if (s.K) ligne(g, '🎯 Armé avec ' + n2(s.K.eur) + ' € · ' + (s.mode === 'bots' ? 'les BOTS du RE décident achats et ventes · mise par paire : de ' + n2(s.miseMin || 8) + ' à ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—') : 'mise par paire : ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—')));
       Object.keys(s.pos || {}).forEach(function (m) { var p = s.pos[m]; ligne(g, '📈 ' + m + ' : ' + txt(p.base, 20) + ' achetés ' + n2(p.cout) + ' ' + txt(p.q, 5) + ' le ' + dt(p.t)); });
       if (s.essai) ligne(g, s.essai.ok ? '🧪 Essai du ' + dt(s.essai.t) + ' : acheté ' + n2(s.essai.achat) + ' €, revendu ' + n2(s.essai.revente) + ' € (coût ' + n2(s.essai.cout) + ' €)' : '🧪 Essai raté : ' + txt(s.essai.err, 160), s.essai.ok ? 'var(--up)' : 'var(--down)');
       if (s.err) ligne(g, '⚠ ' + dt(s.err.t) + ' : ' + txt(s.err.m, 240), 'var(--down)');
