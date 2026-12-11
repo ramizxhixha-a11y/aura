@@ -280,7 +280,7 @@ async function scenario(fichier) {
     ['vend tout le solde (les BTC de Rams aussi)', 'const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));', 'const q = dispo(R.base);'],
     ['vend sans retirer ce que Rams détenait avant', 'Math.max(0, dispo(R.base) - (num(p.avant) || 0))', 'dispo(R.base)'],
     ['achat incertain racheté à l\'aveugle', 'catch (e) { if (!e.inconnu) T.inconnu = false; else alerte(', 'catch (e) { T.inconnu = false; if (e.inconnu) alerte('],
-    ['autre tablette épinglée obéie', "if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(", "if (epinglee(E.cle.kid)) { if (false) return erreur("],
+    ['autre tablette épinglée obéie', "if (epinglee(E.cle.kid)) { if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(", "if (epinglee(E.cle.kid)) { if (false) return erreur("],
     ['erreur passagère jamais effacée', 'if (E.errReseau) { E.errReseau = null; garder(); }', ''],
     ['une passagère écrase la vraie erreur', "if (sorte === 'reseau') E.errReseau = o; else E.err = o;", 'E.err = o;'],
     ['valeur : USDC divisés par le prix', '(dispo(\'USDC\') + (soldes.USDC ? soldes.USDC.bloque : 0)) * u;', '(dispo(\'USDC\') + (soldes.USDC ? soldes.USDC.bloque : 0)) / u;'],

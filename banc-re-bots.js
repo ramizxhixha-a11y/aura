@@ -84,13 +84,13 @@ async function scenario(SRC) {
   delete require.cache[require.resolve(SRC.reel)];
   const M = require(SRC.reel), C = [], ok = (n, v) => C.push([n, !!v]);
   const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 're-bots-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
-  const srv = await clesServeur(), tab = await tablette();
+  const srv = await clesServeur(), tab = await tablette(), tel = await tablette();   // tel : le téléphone de Rams, épinglé lui aussi
   const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
   let NOW = Date.UTC(2026, 11, 11, 4, 0, 0), auto = true;
   try {
     let panneLecture = false;   // Bitvavo ne répond plus à « quel est cet ordre ? » (GET /v2/order) : l'issue d'un achat reste inconnue
     const http = async (m, u, h, c) => { if (panneLecture && m === 'GET' && /\/v2\/order\?/.test(u)) throw new Error('plus de 15 s'); return F.http(m, u, h, c); };
-    const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+    const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }, { id: tel.id, jwk: tel.jwk }] });
     const W = monde(SRC, NOW), B = W.B, S = W.S;
     const jr = re => S.chainLog.some(l => re.test(l.desc));
     // une relève : la page remet ses décisions, l'exécuteur agit, la page rapproche son statut (comme serveur/aura-serveur.js toutes les 5 s)
@@ -270,6 +270,13 @@ async function scenario(SRC) {
     F.B.USDC += 100; s = await releve(null, 61000);
     ok('A · jusqu\'au bout, armé compris : la poche tendance (« voulu » SOL) n\'a jamais rien acheté', achats('SOL-USDC') === 0);
     ok('B · dépôt de 100 USDC : le portefeuille monte, les repères du P&L montent du même montant (pas un gain), dit au journal', pres(S.portfolio, pf0 + 100, 1e-6) && pres(S._startPortfolio, st0 + 100, 1e-6) && pres(S.pnlPeriod.todayStartPortfolio, jour0 + 100, 1e-6) && jr(/dépôt sur ton compte Bitvavo/));
+    // désarmer marche de TOUS les appareils de Rams (11/12 06:00 : refusé depuis son téléphone) ; armer, lui, reste à la tablette qui a lié la clé
+    s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })]);
+    const armeAvant = s.arme === true;
+    s = await releve([await signe(tel, { action: 'desarmer' }, { t: NOW })]);
+    ok('A · « Désarmer » depuis le TÉLÉPHONE (autre appareil épinglé) : obéi, plus aucun achat', armeAvant && s.arme === false && !/refusé/.test((s.err && s.err.m) || ''));
+    s = await releve([await signe(tel, { action: 'armer' }, { t: NOW }), await signe(tel, { action: 'vendre_tout' }, { t: NOW })]);
+    ok('A · armer ou tout vendre depuis le téléphone : toujours refusés (seule la tablette qui a lié la clé)', s.arme === false && /seule la tablette/.test(s.err.m));
     S._re.dem['ETH/USDT'] = { id: 'bmuet0001', m: 'ETH-USDC', t: NOW, mise: 10, pos: decision('bmuet0001', 'ETH/USDT', 10) };
     W.setT(NOW + 250000); B.statut(Object.assign({}, s, { t: NOW + 250000 }));
     ok('B · décision restée sans réponse (ni achat, ni refus) : retirée après 4 min — elle ne bloque pas le RE pour toujours', B.enAttente() === 0 && jr(/sans réponse de l'exécuteur/));
@@ -340,6 +347,7 @@ async function scenario(SRC) {
     ['reel', 'décision d\'avant l\'armement achetée', "if (d.t < E.armeAt) { refuser(d, 'décision d\\'avant l\\'armement'); continue; }", ''],
     ['reel', 'vente à la réponse perdue jamais retrouvée', 'if (p.id && Array.isArray(p.vcids) && p.vcids.length) await ventePerdue(m, p, R, pourquoi);', ''],
     ['reel', 'position de la poche sans id à la bascule', "Object.keys(E.pos).forEach(m => { if (!E.pos[m].id) E.pos[m].id = 'p' + E.pos[m].t0; });", ''],
+    ['reel', 'désarmer refusé depuis le téléphone', "if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(", "if (a.action !== 'cle') return erreur("],
     ['reel', 'deux décisions sur un marché acceptées', '|| vus[d.m]) return null;', ') return null;'],
     ['reel', 'achat incertain racheté à l\'aveugle', 'if (T0 && T0.inconnu) continue;   // un achat encore à trancher', 'if (false) continue;   //'],
     ['reel', 'la poche commande encore après le passage aux bots', 'const voulu = !bots && e && e.pret === true ? voulValide(e.voulu) : null;', 'const voulu = e && e.pret === true ? voulValide(e.voulu) : null;', "E.mode = 'bots'; E.poche = null;", "E.mode = 'bots';", 'E.poche = bots ? null : vuPoche;', 'E.poche = 1;'],

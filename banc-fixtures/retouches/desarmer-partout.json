@@ -1,0 +1,12 @@
+{
+"serveur/reel.js": [
+[
+"\nconst V = '20261211f';\nconst HOTE = 'https://api.bitvavo.com';",
+"\nconst V = '20261211e';\nconst HOTE = 'https://api.bitvavo.com';"
+],
+[
+"    if (E.cle && E.cle.kid && qui !== E.cle.kid) {\n      // [DÉSARMER DE PARTOUT · 11/12/2026] « désarmer » obéit à TOUT appareil épinglé de Rams (son téléphone comme sa tablette) : il ne fait que couper les achats,\n      // il ne vend ni n'achète rien. Rams, 11/12 06:00, capture du téléphone : « desarmer refusé : seule la tablette qui a lié la clé… » — couper le risque\n      // ne doit jamais dépendre de l'appareil qu'il a sous la main. Armer, essai, tout vendre, oublier : toujours la tablette qui a lié la clé.\n      if (epinglee(E.cle.kid)) { if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\\'argent réel (désarmer, lui, marche de tous tes appareils)'); }\n      // tablette d'origine retirée de serveur/cerveau.json (un push) : la clé est ORPHELINE — rien d'autre que « désarmer » et « relier » (qui exige la clé API ET son",
+"    if (E.cle && E.cle.kid && qui !== E.cle.kid) {\n      if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\\'argent réel'); }\n      // tablette d'origine retirée de serveur/cerveau.json (un push) : la clé est ORPHELINE — rien d'autre que « désarmer » et « relier » (qui exige la clé API ET son"
+]
+]
+}

@@ -42,7 +42,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261211e';
+const V = '20261211f';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -246,7 +246,10 @@ function creerReel(dep) {
   function epinglee(id) { try { return (dep.cles() || []).some(c => c && c.id === id); } catch (e) { return true; } }
   async function agir(a, qui) {
     if (E.cle && E.cle.kid && qui !== E.cle.kid) {
-      if (epinglee(E.cle.kid)) { if (a.action !== 'cle') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel'); }
+      // [DÉSARMER DE PARTOUT · 11/12/2026] « désarmer » obéit à TOUT appareil épinglé de Rams (son téléphone comme sa tablette) : il ne fait que couper les achats,
+      // il ne vend ni n'achète rien. Rams, 11/12 06:00, capture du téléphone : « desarmer refusé : seule la tablette qui a lié la clé… » — couper le risque
+      // ne doit jamais dépendre de l'appareil qu'il a sous la main. Armer, essai, tout vendre, oublier : toujours la tablette qui a lié la clé.
+      if (epinglee(E.cle.kid)) { if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel (désarmer, lui, marche de tous tes appareils)'); }
       // tablette d'origine retirée de serveur/cerveau.json (un push) : la clé est ORPHELINE — rien d'autre que « désarmer » et « relier » (qui exige la clé API ET son
       // secret, qu'un push n'a pas) ; les sorties automatiques continuent (relecture T1)
       else if (['desarmer', 'cle'].indexOf(a.action) < 0) return erreur(a.action + ' refusé : la tablette qui a lié la clé (' + E.cle.kid + ') n\'est plus épinglée — relie la clé (clé API + secret) depuis ta tablette pour reprendre la main');
