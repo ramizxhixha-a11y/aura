@@ -53,8 +53,11 @@
   }
   var usd = function (x, q, u) { return q === 'EUR' ? x / u : x; };   // u = prix USDC-EUR de Bitvavo (euros pour 1 USDC) ; 1 USDC = 1 $
   // l'exécuteur répond, en mode bots, clé liée, solde et prix lus
-  function pret(s) { s = s || st(); return !!(s && s.mode === 'bots' && s.lie === true && s.soldes && typeof s.soldes === 'object' && num(s.usdcEur) > 0 && Math.abs(Date.now() - num(s.t)) < STATUT_MAX_MS); }
-  function reel() { var s = st(); return !!(s && s.mode === 'bots'); }
+  // … et le solde a été relu APRÈS le dernier ordre (reel.js remet soldesAt à 0 à chaque ordre : un statut au solde d'avant l'ordre n'est pas rapproché)
+  function pret(s) { s = s || st(); return !!(s && s.mode === 'bots' && s.lie === true && s.soldes && typeof s.soldes === 'object' && num(s.soldesAt) > 0 && num(s.usdcEur) > 0 && Math.abs(Date.now() - num(s.t)) < STATUT_MAX_MS); }
+  // le RE est-il passé sur Bitvavo ? oui dès que l'exécuteur suit les bots, et pour toujours une fois l'ancien portefeuille archivé (gardé avec le
+  // portefeuille : vrai dès le rechargement de la page, avant même le 1er statut)
+  function reel() { var s = st(); if (s && s.mode === 'bots') return true; try { var w = W(); return !!(w && w._re && w._re.archive); } catch (e) { return false; } }
 
   // ══════════ LE PORTEFEUILLE DU RE = LE COMPTE BITVAVO ══════════
   function engage(w) { var e = 0; (w.openPositions || []).forEach(function (p) { if (p && p._re) e += pos0(p.stakeUsdt); }); return e; }
@@ -69,17 +72,22 @@
     var w = W(); if (!w) return false;
     var E = etat(w); if (!E.archive) return false;
     var libre = libreUsd(s), eng = engage(w), pf = libre + eng;
-    // dépôt ou retrait sur Bitvavo : l'écart du compte (au coût) que les ventes d'AURA n'expliquent pas
-    if (E.base && isFinite(num(E.base.pf))) {
-      var u = num(s.usdcEur), net = 0;
-      (Array.isArray(s.ventes) ? s.ventes : []).forEach(function (v) { if (v && num(v.t) > num(E.base.t)) net += usd(num(v.net) || 0, v.q, u); });
-      var ext = pf - num(E.base.pf) - net;
-      if (Math.abs(ext) > Math.max(1, num(E.base.pf)) * DEPOT_PCT / 100) {
-        decaler(w, ext);
-        journal('💶', 'RE · ' + (ext > 0 ? 'dépôt sur ton compte Bitvavo : +' : 'retrait de ton compte Bitvavo : −') + r2(Math.abs(ext)).toFixed(2) + ' $ (neutre pour le P&L du RE)');
+    // dépôt ou retrait sur Bitvavo : l'écart du compte (au coût) que les ventes d'AURA n'expliquent pas. Mesuré seulement AU CALME — aucune décision en
+    // attente, aucune vente demandée, aucun ordre à l'issue inconnue : pendant une vente le solde et les positions ne bougent pas au même instant
+    // (relecture du 11/12 : le produit d'une vente lu avant sa confirmation passait pour un « dépôt », et le résultat du trade sortait du P&L).
+    var calme = !Object.keys(E.dem).length && !(w.openPositions || []).some(function (p) { return p && p._re && p._re.vente; }) && !(s.attente && typeof s.attente === 'object' && Object.keys(s.attente).length);
+    if (calme) {
+      if (E.base && isFinite(num(E.base.pf))) {
+        var u = num(s.usdcEur), net = num(E.base.estime) || 0;   // estime : résultat estimé des positions closes sans vente confirmée depuis le dernier repère (finir)
+        (Array.isArray(s.ventes) ? s.ventes : []).forEach(function (v) { if (v && num(v.t) > num(E.base.t)) net += usd(num(v.net) || 0, v.q, u); });
+        var ext = pf - num(E.base.pf) - net;
+        if (Math.abs(ext) > Math.max(1, num(E.base.pf)) * DEPOT_PCT / 100) {
+          decaler(w, ext);
+          journal('💶', 'RE · ' + (ext > 0 ? 'dépôt sur ton compte Bitvavo : +' : 'retrait de ton compte Bitvavo : −') + r2(Math.abs(ext)).toFixed(2) + ' $ (neutre pour le P&L du RE)');
+        }
       }
+      E.base = { pf: pf, t: num(s.t), estime: 0 };
     }
-    E.base = { pf: pf, t: num(s.t) };
     if (pos0(w.leverage) > 0) dire('levier', '⚠', 'RE · levier remis à ×0 : Bitvavo est au comptant, le RE n\'emprunte pas');
     w.leverage = 0; w.leverageReserve = 0; w.leverageBorrowed = 0; w._autoLevBorrowed = 0; w._autoLevBase = 0; w.antiNegReserve = 0; w._feesDue = 0;
     if (w.fees && typeof w.fees === 'object') w.fees.feeReserveAccount = 0;
@@ -105,6 +113,9 @@
     if (!w.pnlPeriod || typeof w.pnlPeriod !== 'object') w.pnlPeriod = { day: 0, week: 0, month: 0, history: [] };
     ['todayStartPortfolio', 'weekStartPortfolio', 'monthStartPortfolio'].forEach(function (k) { w.pnlPeriod[k] = pf; });
     w.pnlHistory = [pf]; w.pnl24h = 0;
+    // le Bunker du RE comparait le capital à sa référence d'AVANT (le virtuel) : à la bascule il aurait crié « capital −79 % » (relecture du 11/12).
+    // Référence remise à zéro : 07 checkBunker la repose sur le compte réel à son passage suivant.
+    if (w.bunker && typeof w.bunker === 'object' && w.bunker.active !== true) { w.bunker.capRef = 0; w.bunker.startCapital = 0; }
     journal('💶', 'RE · le portefeuille du RE est maintenant TON COMPTE BITVAVO (' + r2(pf).toFixed(2) + ' $) — l\'ancien portefeuille virtuel (' + r2(E.archive.portfolio).toFixed(2) + ' $) est gardé en archive, plus lu par rien');
   }
 
@@ -175,7 +186,10 @@
   function finir(w, p, s, u) {
     var V0 = (Array.isArray(s.ventes) ? s.ventes : []).filter(function (v) { return v && String(v.id) === String(p._re.id); }), recu = 0;
     V0.forEach(function (v) { recu += usd(num(v.recu) || 0, v.q, u); });
-    var c0 = pos0(p._re.cout0), connu = V0.length > 0 && recu > 0 && c0 > 0, dem = p._re.vente || null, a = {}, bot = false;
+    // « connu » seulement si les ventes notées couvrent TOUTE la quantité achetée : une vente partielle suivie d'un reste parti sans vente notée (vendu à
+    // la main, sous le minimum) donnerait sinon « reçu d'une part − coût entier » = une fausse perte, apprise par les bots (relecture du 11/12)
+    var vendu = 0; V0.forEach(function (v) { vendu += pos0(v.base); });
+    var c0 = pos0(p._re.cout0), connu = V0.length > 0 && recu > 0 && c0 > 0 && vendu >= pos0(p._re.base0) * 0.999, dem = p._re.vente || null, a = {}, bot = false;
     if (!dem || !connu) a.urgence = true;   // vendue sans décision de l'app (« Tout vendre », vente à la main) ou sans vente confirmée : la décision de personne, aucun juge
     else { if (dem.a3.urgence) a.urgence = true; if (dem.a3.main) a.main = true; if (dem.a3.solvabilite) a.solvabilite = true; if (dem.a3.sortie) a.sortie = dem.a3.sortie; bot = dem.bot === true; }
     try {
@@ -184,6 +198,7 @@
         // que l'argent de la vente n'arrive (le solde de Bitvavo le compte déjà) : closePosition rend la mise et le résultat, le compte retombe juste
         var ps = S.pairStates && S.pairStates[p.pair], px = ps ? num(ps.price) : NaN;
         var rendu = connu ? recu : (px > 0 && num(p.entryPrice) > 0 ? c0 * px / num(p.entryPrice) : c0);
+        if (!connu) { var E0 = etat(w); if (E0.base) E0.base.estime = (num(E0.base.estime) || 0) + (rendu - c0); }   // ce résultat estimé n'est pas un virement (comptes)
         if (c0 > 0) { p.stakeUsdt = c0; p.totalExposure = c0; p.currentVal = c0; if (pos0(p._re.base0) > 0) p.amount = p._re.base0; }
         S.tradingAccount = Math.max(0, libreUsd(s) - rendu - pos0(w.cashAccount) - pos0(w.fiscalReserveAccount));   // le solde lu APRÈS la vente, moins ce qu'elle a rendu
         if (connu) p._forcedExitPx = num(p.entryPrice) * (recu / c0);   // closePosition rend alors mise × (sortie / entrée − 1) = reçu − payé : le net réel
@@ -241,8 +256,15 @@
   function pourLanceur() {
     if (role !== 'serveur' || window._stateReady !== true) return null;
     var w = W(); if (!w) return null;
-    var E = etat(w), o = { ouvrir: [], fermer: [] };
-    Object.keys(E.dem).forEach(function (pair) { var d = E.dem[pair]; if (d && d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) o.ouvrir.push({ m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) }); });
+    var E = etat(w), o = { ouvrir: [], fermer: [] }, s = st(), att = (s && s.attente && typeof s.attente === 'object') ? s.attente : {};
+    // RE mis en pause ou passé en MANU depuis la décision : elle est retirée avant d'être remise (l'exécuteur ne voit pas le play du RE) — sauf un achat
+    // déjà envoyé dont Bitvavo n'a pas encore dit l'issue
+    var joue = true; try { joue = S.botAutoMode !== false && (typeof _isModeRunning !== 'function' || !!_isModeRunning(MODE)); } catch (e) {}
+    Object.keys(E.dem).forEach(function (pair) {
+      var d = E.dem[pair]; if (!d) return;
+      if (!joue && att[d.m] !== d.id) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' retiré avant l\'envoi : RE en pause ou MANU — aucune position'); return; }
+      if (d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) o.ouvrir.push({ m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) });
+    });
     (w.openPositions || []).forEach(function (p) { if (p && p._re && p._re.vente && p._re.m && p._re.id) o.fermer.push({ m: p._re.m, id: String(p._re.id) }); });
     return o;
   }

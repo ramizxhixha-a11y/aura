@@ -869,7 +869,7 @@ window._lossCapSweep = function _lossCapSweep() {
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
           var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
           var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
-          if (pnlPct <= -cap) {
+          if (pnlPct <= -cap && !(pos._re && pos._re.vente)) {   // [GO RE BOTS · 11/12/2026] RE : vente déjà demandée à Bitvavo (19g) — ni 2e demande, ni ligne de journal à chaque balayage
             try {
               if (S.chainLog) {
                 S.chainLog.push({ icon:'\u26D4', desc:'Perte max \u00b7 ' + pos.pair + ' ferm\u00e9 \u00e0 ' + pnlPct.toFixed(2) + '% (plafond ' + cap.toFixed(1) + '%)',

@@ -45,16 +45,16 @@ const pres = (a, b, tol) => typeof a === 'number' && isFinite(a) && Math.abs(a -
 
 // ── la page : le RE à plat (S = son portefeuille), vrais closePosition / recordFees / openPosition / _addToPosition de 02, vrai 19g ──
 const PAIRES = { 'BTC/USDT': 50000, 'ETH/USDT': 3000, 'AVAX/USDT': 30 / 0.9, 'XYZ/USDT': 1 };
-function monde(SRC, t0) {
+function monde(SRC, t0, role) {
   const vu = { learn: [], toasts: [], juges: 0 };
-  let clock = t0;
+  let clock = t0; const etatRE = { joue: true };
   class HORLOGE extends Date { constructor(...a) { super(...(a.length ? a : [clock])); } static now() { return clock; } }
   const S = { tradingMode: 'real', botAutoMode: true, cashAccount: 3, tradingAccount: 1142.42, portfolio: 1175.42, _startPortfolio: 1100, fiscalReserveAccount: 7, ownFundsInjected: 1000,
     openPositions: [{ id: 'virt1', pair: 'ETH/USDT', side: 'long', auto: true, entryPrice: 3000, stakeUsdt: 30, totalExposure: 30 }],   // une position VIRTUELLE d'avant : aucun achat réel
     pnlHistory: [1100, 1175.42], pnl24h: 12, pnlPeriod: { todayStartPortfolio: 1150, weekStartPortfolio: 1120, monthStartPortfolio: 1100, history: [] },
     chainLog: [], cashLog: [], totalTrades: 0, winTrades: 0, leverage: 2, leverageReserve: 500, leverageBorrowed: 0, leverageMaxMult: 10, _autoLevBorrowed: 0, antiNegReserve: 4,
     antiNegReserveLog: [], profitSplitCaissePct: 100, feeConfig: { takerRate: 0.001, makerRate: 0.0008, slippage: 0.0003, fundingRate: 0 }, taxConfig: { region: 'BE' },
-    agents: [], botFleet: {}, currentPage: 0, realStatsByPair: {}, realKillSwitch: {}, _lossStreaks: {},
+    agents: [], botFleet: {}, currentPage: 0, bunker: { active: false, capRef: 1175.42, startCapital: 1175.42, triggerTs: 0, pausedByBunker: false }, realStatsByPair: {}, realKillSwitch: {}, _lossStreaks: {},
     fees: { totalTradingFees: 0, totalFunding: 0, totalSlippage: 0, totalGross: 0, totalTaxProvision: 0, totalPnlGross: 0, totalPnlNet: 0, tradeCount: 0, feeReserveAccount: 2, feeLog: [], byPair: {} },
     pairStates: {} };
   Object.keys(PAIRES).forEach(p => { S.pairStates[p] = { price: PAIRES[p], stake: 20, trades: [], totalPnlPct: 0, totalPnlUsd: 0, totalTrades: 0, winTrades: 0 }; });
@@ -65,14 +65,14 @@ function monde(SRC, t0) {
     addAnnualNetRealised() {}, _fiscOnClose: () => ({ movedUsd: 0, regime: 'spec', gainEur: 0 }), checkAntiRevenge: () => { vu.juges++; }, closeDecisionCascade() {}, runBotFleet() {},
     recordDecisionCascade: (p, s, m, q) => { vu.cascade = [p, s, m, q]; }, fmt$: (x) => '$' + x, fmt$2: (x) => '$' + x, notifTradeClose() {}, tgOnTrade: (i) => { vu.tg = i; },
     _manOpenWarnings: () => [], _modeBehind: () => false, setInterval: () => 0, setTimeout: () => 0, clearInterval() {}, document: { getElementById: () => null } };
-  c.window = c; c.__AURA_ROLE = 'serveur'; c._stateReady = true; c._walletFor = () => S;
+  c.window = c; c.__AURA_ROLE = role || 'serveur'; c._stateReady = true; c._walletFor = () => S; c._isModeRunning = () => etatRE.joue;
   vm.createContext(c); require('./banc-fixtures/px-vm.js')(c, ROOT);
   const s10 = rd('js/10e6-frais-slippage.js'), a = s10.indexOf('const COUT_RE_BITVAVO'), b = s10.indexOf('});', a) + 3;
   const noms = ['_computePortfolio', '_computePortfolioSans', 'repayLeverage', 'releaseTradeReserve', 'recordFees', '_posLatent', '_posCloseFees', '_posMark', '_posLevCash', '_repayCashDebt',
-    '_levFreeDebt', '_levCashDebt', '_levNormAuto', '_addToPosition', 'openPosition', 'closePosition'].filter(n => has(SRC.s02, n));
+    '_levFreeDebt', '_levCashDebt', '_levNormAuto', '_addToPosition', 'applyFundingFees', 'openPosition', 'closePosition'].filter(n => has(SRC.s02, n));
   vm.runInContext(s10.slice(a, b) + '\n' + noms.map(n => fnSrc(SRC.s02, n)).join('\n') + '\nvar S = this.S;', c);
   vm.runInContext(SRC.s19g, c);
-  return { c, S, vu, B: c._reBots, run: code => vm.runInContext(code, c), setT: (t) => { clock = t; } };
+  return { c, S, vu, etatRE, B: c._reBots, run: code => vm.runInContext(code, c), setT: (t) => { clock = t; } };
 }
 // la décision des bots, telle que 09c la remet à 19g (demander) : la position qu'il aurait créée
 const decision = (id, pair, mise) => ({ id, pair, side: 'long', entryPrice: PAIRES[pair], openedAt: 1, amount: 1, stakeUsdt: mise, levBorrowed: 0, _levCash: 0, totalExposure: mise, auto: true, tp: null, sl: null,
@@ -105,6 +105,7 @@ async function scenario(SRC) {
     s = await releve(null, 61000);
     ok('B · le RE = le compte Bitvavo : trading = argent libre en $ (110 € ÷ 0,9), ni levier, ni réserve, caisse et dépôt fiscal virtuels remis à zéro',
       pres(S.tradingAccount, 110 / 0.9, 1e-6) && S.cashAccount === 0 && S.fiscalReserveAccount === 0 && S.leverage === 0 && S.leverageReserve === 0 && S.antiNegReserve === 0 && S.fees.feeReserveAccount === 0 && pres(S.portfolio, 110 / 0.9, 1e-6));
+    ok('B · Bunker du RE : la référence de l\'ancien portefeuille virtuel (1 175 $) est remise à zéro — pas de fausse alerte « capital −79 % » à la bascule', S.bunker.capRef === 0 && S.bunker.active === false);
     const A = S._re && S._re.archive;
     ok('B · l\'ancien portefeuille virtuel est GARDÉ en archive (1 175,42 $, sa position virtuelle), plus dans le RE', !!A && A.portfolio === 1175.42 && A.tradingAccount === 1142.42 && A.positions.length === 1 && A.positions[0].id === 'virt1' && S.openPositions.length === 0);
     ok('B · repères du P&L du RE repartis du compte Bitvavo (pas −1 000 $ de « perte »)', pres(S._startPortfolio, 110 / 0.9, 1e-6) && pres(S.pnlPeriod.todayStartPortfolio, 110 / 0.9, 1e-6) && pres(S.pnlPeriod.monthStartPortfolio, 110 / 0.9, 1e-6) && S.pnlHistory.length === 1);
@@ -116,32 +117,44 @@ async function scenario(SRC) {
     ok('A · désarmé : la décision est REFUSÉE par l\'exécuteur (aucun ordre), rendue à la page', achats('BTC-USDC') === 0 && !S._re.dem['BTC/USDT'] && jr(/NON exécuté.*désarmé/) && S.openPositions.length === 0);
     s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })]);
     ok('A · armer en mode bots : sans poche tendance, euros → USDC', s.arme === true && s.soldes.USDC > 60 && !s.err);
-    const libre0 = s.soldes.EUR / s.usdcEur + s.soldes.USDC;
+    const libre0 = s.soldes.EUR / s.usdcEur + s.soldes.USDC, partU = F.B.USDC * 0.995 / 7, partE = F.B.EUR * 0.995 / 4;   // la part d'une paire fixée à l'armement (argent libre ÷ 11)
+    S._re.dem['ETH/USDT'] = { id: 'bavant001', m: 'ETH-USDC', t: s.armeAt - 1000, mise: 10, pos: decision('bavant001', 'ETH/USDT', 10) };
+    s = await releve();
+    ok('A · décision datée d\'AVANT l\'armement : refusée, aucun achat', achats('ETH-USDC') === 0 && !S._re.dem['ETH/USDT'] && jr(/NON exécuté.*avant l'armement/));
+    const sD = await R.tic({ pret: true, auto: true, bots: { ouvrir: [{ m: 'ETH-USDC', id: 'bdup00001', t: NOW, mise: 10 }, { m: 'ETH-USDC', id: 'bdup00002', t: NOW, mise: 10 }], fermer: [] }, ordres: [] });
+    ok('A · deux décisions sur un même marché dans une relève : illisible, rien n\'est acheté, et c\'est dit', achats('ETH-USDC') === 0 && sD.err && /illisibles/.test(sD.err.m));
+    ok('B · statut de plus de 60 s, ou au solde pas encore relu après un ordre : pas rapproché', B.statut(Object.assign({}, s, { t: NOW - 120000 })) === false && B.statut(Object.assign({}, s, { soldesAt: 0 })) === false);
+    const W2 = monde(SRC, NOW, 'ecran'); W2.S.reelBitvavo = s;
+    ok('B · sur un ÉCRAN (tablette, téléphone) : rien n\'est rapproché, demandé ni remis à l\'exécuteur', W2.B.statut(s) === false && W2.S.tradingAccount === 1142.42 && W2.B.peutOuvrir('BTC/USDT', 'long') === false && W2.B.pourLanceur() === null);
 
     // ── ouvrir : la décision des bots devient un vrai achat ──
     ok('B · SHORT en RE : pas d\'ouverture (Bitvavo au comptant), dit au journal', B.peutOuvrir('BTC/USDT', 'short') === false && jr(/signal baissier/));
     ok('B · paire sans marché Bitvavo : pas d\'ouverture', B.peutOuvrir('XYZ/USDT', 'long') === false);
     ok('B · armé, LONG, marché Bitvavo : les bots peuvent ouvrir', B.peutOuvrir('BTC/USDT', 'long') === true);
-    const d1 = decision('bdec0001', 'BTC/USDT', 20);
-    S.tradingAccount -= 20; S.antiNegReserve = 0.05;   // ce que 09c fait avant de remettre la décision : débit et réserve, comme pour une position de l'app
+    const d1 = decision('bdec0001', 'BTC/USDT', 10);
+    S.tradingAccount -= 10; S.antiNegReserve = 0.05;   // ce que 09c fait avant de remettre la décision : débit et réserve, comme pour une position de l'app
     ok('B · décision remise à l\'exécuteur', B.demander(d1) === true && B.enAttente() === 1 && B.enDemande('BTC/USDT') === d1);
     ok('B · AUCUNE position du RE avant l\'achat confirmé ; comptes relus sur Bitvavo (le débit de 09c n\'est pas resté)', S.openPositions.length === 0 && pres(S.tradingAccount, libre0, 1e-6) && S.antiNegReserve === 0);
     ok('B · une 2e décision sur la même paire n\'est pas prise tant que Bitvavo n\'a pas répondu', B.peutOuvrir('BTC/USDT', 'long') === false);
     d1.tp = 51000; d1.sl = 49500;   // 10f pose objectif et stop sur la décision (np = enDemande)
     s = await releve();
     const p1 = S.openPositions[0], o1 = F.ordres[F.ordres.length - 1];
-    ok('A · UN achat réel BTC-USDC de 20 (la mise des bots)', achats('BTC-USDC') === 1 && o1.side === 'buy' && Number(o1.amountQuote) === 20 && s.pos['BTC-USDC'] && s.pos['BTC-USDC'].id === 'bdec0001');
-    ok('B · la position du RE naît aux chiffres RÉELS : mise = coût frais compris (20,01), quantité 0,0004, prix moyen = coût ÷ quantité',
-      S.openPositions.length === 1 && p1 === d1 && pres(p1.stakeUsdt, 20.01, 1e-9) && pres(p1.amount, 0.0004, 1e-12) && pres(p1.entryPrice, 20.01 / 0.0004, 1e-6) && p1.levBorrowed === 0 && p1._reservedAmount === 0 && p1._re.id === 'bdec0001' && p1._re.m === 'BTC-USDC' && !p1._reDemande);
+    ok('A · UN achat réel BTC-USDC de 10 (la mise des bots)', achats('BTC-USDC') === 1 && o1.side === 'buy' && Number(o1.amountQuote) === 10 && s.pos['BTC-USDC'] && s.pos['BTC-USDC'].id === 'bdec0001');
+    ok('B · la position du RE naît aux chiffres RÉELS : mise = coût frais compris (10,005 → 10,01), quantité 0,0002, prix moyen = coût ÷ quantité',
+      S.openPositions.length === 1 && p1 === d1 && pres(p1.stakeUsdt, 10.01, 1e-9) && pres(p1.amount, 0.0002, 1e-12) && pres(p1.entryPrice, 10.01 / 0.0002, 1e-6) && p1.levBorrowed === 0 && p1._reservedAmount === 0 && p1._re.id === 'bdec0001' && p1._re.m === 'BTC-USDC' && !p1._reDemande);
     ok('B · objectif, stop et votes de la décision gardés sur la position ; historique et journal écrits', p1.tp === 51000 && p1.sl === 49500 && p1._votes.a1 === 0.4 && S.pairStates['BTC/USDT'].trades.length === 1 && S.pairStates['BTC/USDT'].trades[0].type === 'open' && jr(/ACHETÉ sur Bitvavo/) && B.enAttente() === 0);
-    ok('B · portefeuille du RE = argent libre + coût des positions tenues', pres(S.tradingAccount, s.soldes.EUR / s.usdcEur + s.soldes.USDC, 1e-6) && pres(S.portfolio, S.tradingAccount + 20.01, 1e-6) && pres(S.portfolio, libre0, 0.02));
+    ok('B · portefeuille du RE = argent libre + coût des positions tenues', pres(S.tradingAccount, s.soldes.EUR / s.usdcEur + s.soldes.USDC, 1e-6) && pres(S.portfolio, S.tradingAccount + 10.01, 1e-6) && pres(S.portfolio, libre0, 0.02));
     s = await releve(); s = await releve();
     ok('A · une décision = un achat : rien de racheté aux relèves suivantes', achats('BTC-USDC') === 1);
 
     // ── à la main, renfort : aucun virtuel ──
     const nT = W.vu.toasts.length;
     ok('B · ouverture À LA MAIN en RE : refusée et dite, aucune position virtuelle', W.run('openPosition("ETH/USDT", "long")') === null && S.openPositions.length === 1 && /aucune position virtuelle/.test(W.vu.toasts[nT] || ''));
-    ok('B · renfort d\'une position tenue sur Bitvavo : refusé (rien ajouté)', W.run('_addToPosition(S.openPositions[0], 10, 50000)') === null && pres(p1.stakeUsdt, 20.01, 1e-9));
+    ok('B · renfort d\'une position tenue sur Bitvavo : refusé (rien ajouté)', W.run('_addToPosition(S.openPositions[0], 10, 50000)') === null && pres(p1.stakeUsdt, 10.01, 1e-9));
+    S.feeConfig.fundingRate = 0.01; W.run('applyFundingFees()'); S.feeConfig.fundingRate = 0;
+    ok('B · position tenue au comptant : aucun frais de financement prélevé', S.fees.totalFunding === 0);
+    p1.auto = false; W.run('closePosition("bdec0001", true)');
+    ok('B · un bot ne vend pas une position qui n\'est pas la sienne (règle de 02 gardée)', !p1._re.vente); p1.auto = true;
 
     // ── fermer : une vente demandée, close au net réel ──
     PX['BTC-USDC'] = 51000; S.pairStates['BTC/USDT'].price = 50900;   // le prix de l'app (Binance) n'est pas celui de la vente
@@ -152,26 +165,39 @@ async function scenario(SRC) {
     auto = false;   // MANU : les sorties restent suivies
     s = await releve(); auto = true;
     const v1 = s.ventes[s.ventes.length - 1], net1 = v1 ? v1.net : NaN, tr = S.pairStates['BTC/USDT'].trades;
-    ok('A · UNE vente réelle BTC, même en MANU ; notée avec l\'id de la position', ventes('BTC-USDC') === 1 && !s.pos['BTC-USDC'] && v1 && v1.id === 'bdec0001' && pres(net1, 20.4 * (1 - 0.0005) - 20.01, 0.011));
-    ok('B · la position est close au NET RÉEL de la vente (reçu − payé), pas au prix de l\'app', S.openPositions.length === 0 && tr.length === 2 && tr[1].type === 'position' && pres(tr[1].pnlUsdt, v1.recu - 20.01, 1e-6) && tr[1].pnlUsdt > 0.3 && tr[1].pnlUsdt < 0.4);
-    ok('B · les bots apprennent le résultat réel (en % de la mise réelle)', W.vu.learn.length === 1 && W.vu.learn[0][0] === 'BTC/USDT' && pres(W.vu.learn[0][1], (v1.recu - 20.01) / 20.01 * 100, 1e-6) && S.totalTrades === 1 && S.winTrades === 1);
-    ok('B · aucun frais compté deux fois : le gain net entier va en caisse (part des gains 100 %), le trading = argent libre − caisse', pres(S.cashAccount, v1.recu - 20.01, 1e-6) && pres(S.tradingAccount, s.soldes.EUR / s.usdcEur + s.soldes.USDC - S.cashAccount, 1e-6) && pres(S.portfolio, s.soldes.EUR / s.usdcEur + s.soldes.USDC, 1e-6));
+    ok('A · UNE vente réelle BTC, même en MANU ; notée avec l\'id de la position', ventes('BTC-USDC') === 1 && !s.pos['BTC-USDC'] && v1 && v1.id === 'bdec0001' && pres(net1, 10.2 * (1 - 0.0005) - 10.01, 0.011));
+    ok('B · la position est close au NET RÉEL de la vente (reçu − payé), pas au prix de l\'app', S.openPositions.length === 0 && tr.length === 2 && tr[1].type === 'position' && pres(tr[1].pnlUsdt, v1.recu - 10.01, 1e-6) && tr[1].pnlUsdt > 0.15 && tr[1].pnlUsdt < 0.25);
+    ok('B · les bots apprennent le résultat réel (en % de la mise réelle)', W.vu.learn.length === 1 && W.vu.learn[0][0] === 'BTC/USDT' && pres(W.vu.learn[0][1], (v1.recu - 10.01) / 10.01 * 100, 1e-6) && S.totalTrades === 1 && S.winTrades === 1);
+    ok('B · aucun frais compté deux fois : le gain net entier va en caisse (part des gains 100 %), le trading = argent libre − caisse', pres(S.cashAccount, v1.recu - 10.01, 1e-6) && pres(S.tradingAccount, s.soldes.EUR / s.usdcEur + s.soldes.USDC - S.cashAccount, 1e-6) && pres(S.portfolio, s.soldes.EUR / s.usdcEur + s.soldes.USDC, 1e-6));
     ok('B · sortie « objectif » transmise (Telegram, notifications)', W.vu.tg && W.vu.tg.sortie && W.vu.tg.sortie.k === 'tp' && W.vu.tg.mode === 'real');
     ok('A · les 0,01 BTC de Rams intacts', Math.abs(F.B.BTC - 0.01) < 1e-8);
 
     // ── plus de garde « 6 jours » ; mise bornée ; marché en euros ──
     PX['BTC-USDC'] = 50000;
-    B.demander(decision('bdec0002', 'BTC/USDT', 3));   // mise des bots sous le minimum de revente : portée à 8
+    B.demander(decision('bdec0002', 'BTC/USDT', 500));   // les bots veulent 500 $ : une décision n'engage jamais plus que la part d'une paire
     s = await releve();
-    ok('A · nouvel achat BTC quelques secondes après la vente (la garde « 6 jours » de la poche ne vaut pas pour les bots) ; mise 3 portée au minimum 8', achats('BTC-USDC') === 2 && Number(F.ordres[F.ordres.length - 1].amountQuote) === 8 && S.openPositions.length === 1);
-    B.demander(decision('bdec0003', 'AVAX/USDT', 500));   // plus que le solde en euros
+    ok('A · nouvel achat BTC quelques secondes après la vente (la garde « 6 jours » de la poche ne vaut pas pour les bots) ; mise 500 bornée à la part d\'une paire (argent libre ÷ 11 à l\'armement)',
+      achats('BTC-USDC') === 2 && pres(Number(F.ordres[F.ordres.length - 1].amountQuote), partU, 0.001) && partU < 12 && S.openPositions.length === 1);
+    W.run('closePosition("bdec0002", true)'); s = await releve();
+    const usdc0 = F.B.USDC; F.B.USDC = 9;   // presque plus d'USDC libres
+    B.demander(decision('bdec002b', 'BTC/USDT', 500)); s = await releve();
+    const oS = F.ordres[F.ordres.length - 1];
+    ok('A · mise bornée au solde libre relu juste avant l\'envoi (9 USDC × 0,995)', oS.side === 'buy' && Number(oS.amountQuote) <= 9 * 0.995 + 1e-9 && Number(oS.amountQuote) >= 8);
+    W.run('closePosition("bdec002b", true)'); s = await releve(); F.B.USDC += usdc0 - 9; s = await releve(null, 61000);
+    B.demander(decision('bdec0003', 'BTC/USDT', 3));   // mise des bots sous le minimum de revente : portée à 8
+    s = await releve();
+    ok('A · mise 3 portée au minimum 8 (revente possible)', Number(F.ordres[F.ordres.length - 1].amountQuote) === 8 && S.openPositions.length === 1);
+    B.demander(decision('bdec0004e', 'AVAX/USDT', 10));
     s = await releve();
     const oE = F.ordres[F.ordres.length - 1], pE = S.openPositions.filter(p => p.pair === 'AVAX/USDT')[0];
-    ok('A · marché en euros, mise 500 $ : bornée au solde libre en euros × 0,995', oE.market === 'AVAX-EUR' && oE.side === 'buy' && Number(oE.amountQuote) > 30 && Number(oE.amountQuote) <= 40 * 0.995 + 1e-9);
+    ok('A · marché en euros : la mise de 10 $ part en euros au prix USDC-EUR (9,00 €), sous la part d\'une paire', oE.market === 'AVAX-EUR' && oE.side === 'buy' && Number(oE.amountQuote) === 9 && partE > 9);
     ok('B · position AVAX : coût en euros compté en $ au prix USDC-EUR de Bitvavo', !!pE && pres(pE.stakeUsdt, s.pos['AVAX-EUR'].cout / 0.9, 1e-6) && pres(pE.entryPrice, pE.stakeUsdt / pE.amount, 1e-9));
+    W.etatRE.joue = false; B.demander(decision('bpause001', 'ETH/USDT', 10));
+    ok('B · RE mis en pause juste après la décision : elle est retirée avant l\'envoi, et c\'est dit', B.pourLanceur().ouvrir.length === 0 && B.enAttente() === 0 && jr(/RE en pause ou MANU/));
+    W.etatRE.joue = true;
 
     // ── refus : périmée, Bitvavo refuse, issue inconnue ──
-    W.run('closePosition("bdec0002", true)'); s = await releve();   // libère BTC
+    W.run('closePosition("bdec0003", true)'); s = await releve();   // libère BTC
     B.demander(decision('bdec0004', 'BTC/USDT', 10)); const nA = achats('BTC-USDC');
     s = await releve(null, 130000);
     ok('A · décision de plus de 2 min : refusée (le prix a pu changer), aucune position', achats('BTC-USDC') === nA && B.enAttente() === 0 && jr(/plus de 2 min/) && !S.openPositions.some(p => p.pair === 'BTC/USDT'));
@@ -191,6 +217,35 @@ async function scenario(SRC) {
     s = await releve(); s = await releve();
     ok('A · issue tranchée par Bitvavo : achat retrouvé, UN seul ordre, la position naît', achats('BTC-USDC') === nA + 2 && S.openPositions.some(p => p.pair === 'BTC/USDT' && p._re.id === 'bdec0006') && B.enAttente() === 0);
 
+    // ── vente partielle, puis le reste ; reste parti sans vente notée ; vente à la réponse perdue ──
+    const pP = S.openPositions.filter(p => p.pair === 'BTC/USDT')[0], cP = pP.stakeUsdt, nLp = W.vu.learn.length, virements = () => S.chainLog.filter(l => /dépôt sur ton compte|retrait de ton compte/.test(l.desc)).length;
+    let nVir = virements(); const start0 = S._startPortfolio;
+    F.panne = 'partiel'; W.run('closePosition("' + pP.id + '", true)'); s = await releve();
+    ok('B · vente partielle (30 %) : la position reste, réduite au reste (quantité et coût réels), rien d\'appris encore', S.openPositions.indexOf(pP) >= 0 && pres(pP.amount, 0.0002 * 0.7, 1e-9) && pres(pP.stakeUsdt, cP * 0.7, 0.01) && W.vu.learn.length === nLp);
+    s = await releve(null, 130000);
+    const vP = s.ventes.filter(v => v.id === pP._re.id), trP = S.pairStates['BTC/USDT'].trades.slice(-1)[0];
+    ok('B · le reste est revendu 2 min après : close au net des DEUX ventes contre le coût entier, appris une fois', vP.length === 2 && S.openPositions.indexOf(pP) < 0 && trP.type === 'position' && pres(trP.pnlUsdt, vP[0].recu + vP[1].recu - cP, 1e-6) && Math.abs(trP.pnlUsdt) < 0.05 && W.vu.learn.length === nLp + 1);
+    const pA = S.openPositions.filter(p => p.pair === 'AVAX/USDT')[0], nLa = W.vu.learn.length;
+    F.panne = 'partiel'; W.run('closePosition("' + pA.id + '", true)'); s = await releve();
+    F.B.AVAX = 0;   // Rams vend le reste à la main dans l'appli Bitvavo
+    s = await releve(null, 130000);
+    const trA = S.pairStates['AVAX/USDT'].trades.slice(-1)[0];
+    ok('B · vente partielle puis reste parti SANS vente notée : pas de fausse perte (« reçu d\'une part − coût entier ») — close sans juge, résultat estimé, rien d\'appris', S.openPositions.indexOf(pA) < 0 && trA.type === 'urgence' && Math.abs(trA.pnlUsdt) < 0.5 && W.vu.learn.length === nLa && jr(/sans vente confirmée/));
+    s = await releve(null, 61000); nVir = virements(); const start1 = S._startPortfolio;
+    B.demander(decision('bdec0008', 'BTC/USDT', 10)); s = await releve();
+    const pL = S.openPositions.filter(p => p.pair === 'BTC/USDT')[0], nLl = W.vu.learn.length, nVb = ventes('BTC-USDC');
+    PX['BTC-USDC'] = 52000; F.panne = 'perdue'; W.run('closePosition("bdec0008", true)'); s = await releve();
+    ok('A · vente exécutée, réponse perdue : la position reste suivie, rien n\'est revendu à l\'aveugle', ventes('BTC-USDC') === nVb + 1 && !!s.pos['BTC-USDC'] && S.openPositions.indexOf(pL) >= 0);
+    s = await releve(null, 61000);
+    ok('B · le produit de la vente déjà au solde n\'est PAS pris pour un dépôt (vente en cours)', virements() === nVir && S._startPortfolio === start1);
+    s = await releve(null, 70000); s = await releve();
+    const vL = s.ventes.filter(v => v.id === 'bdec0008'), trL = S.pairStates['BTC/USDT'].trades.slice(-1)[0];
+    ok('A · vente à l\'issue inconnue TRANCHÉE par Bitvavo : notée (reçu réel), un seul ordre de vente', vL.length === 1 && vL[0].recu > 10.3 && ventes('BTC-USDC') === nVb + 1 && !s.pos['BTC-USDC']);
+    ok('B · le résultat réel de ce trade (+0,38 $) est compté et appris ; ni faux dépôt ni faux retrait, repères du P&L inchangés', S.openPositions.indexOf(pL) < 0 && trL.type === 'position' && trL.pnlUsdt > 0.3 && trL.pnlUsdt < 0.45 && W.vu.learn.length === nLl + 1 && virements() === nVir && S._startPortfolio === start1);
+    PX['BTC-USDC'] = 50000;
+    B.demander(decision('bdec0009', 'BTC/USDT', 10)); s = await releve();
+    B.demander(decision('bdec0010', 'AVAX/USDT', 10)); s = await releve();
+
     // ── vendre : jamais sur une absence, jamais sur un autre id ──
     const nV = F.ordres.filter(o => o.side === 'sell').length, garde = S.openPositions.slice();
     S.openPositions = [];   // le portefeuille RE de la page est vidé / restauré d'un vieux backup
@@ -207,7 +262,7 @@ async function scenario(SRC) {
     const nL2 = W.vu.learn.length, nT2 = S.totalTrades;
     s = await releve([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]);
     ok('A · « Tout vendre » : tout ce qu\'AURA a acheté est vendu, désarmé', !Object.keys(s.pos).length && s.arme === false);
-    ok('B · positions closes dans l\'app au net réel, SANS juge (la décision de personne : rien d\'appris)', S.openPositions.length === 0 && W.vu.learn.length === nL2 && S.totalTrades === nT2 && S.pairStates['AVAX/USDT'].trades.slice(-1)[0].type === 'urgence' && jr(/VENDU sur Bitvavo · AVAX/));
+    ok('B · positions closes dans l\'app au net réel, SANS juge (la décision de personne : rien d\'appris)', S.openPositions.length === 0 && W.vu.learn.length === nL2 && S.totalTrades === nT2 && S.pairStates['AVAX/USDT'].trades.slice(-1)[0].type === 'urgence' && S.pairStates['AVAX/USDT'].trades.slice(-1)[0].pnlUsdt < 0 && jr(/VENDU sur Bitvavo · AVAX/));
     ok('B · après tout : portefeuille du RE = compte Bitvavo', pres(S.portfolio, s.soldes.EUR / s.usdcEur + s.soldes.USDC, 1e-6) && pres(S.portfolio, s.valeur / s.usdcEur, 0.02));
 
     // ── dépôt sur Bitvavo : neutre pour le P&L ──
@@ -215,6 +270,18 @@ async function scenario(SRC) {
     F.B.USDC += 100; s = await releve(null, 61000);
     ok('A · jusqu\'au bout, armé compris : la poche tendance (« voulu » SOL) n\'a jamais rien acheté', achats('SOL-USDC') === 0);
     ok('B · dépôt de 100 USDC : le portefeuille monte, les repères du P&L montent du même montant (pas un gain), dit au journal', pres(S.portfolio, pf0 + 100, 1e-6) && pres(S._startPortfolio, st0 + 100, 1e-6) && pres(S.pnlPeriod.todayStartPortfolio, jour0 + 100, 1e-6) && jr(/dépôt sur ton compte Bitvavo/));
+    S._re.dem['ETH/USDT'] = { id: 'bmuet0001', m: 'ETH-USDC', t: NOW, mise: 10, pos: decision('bmuet0001', 'ETH/USDT', 10) };
+    W.setT(NOW + 250000); B.statut(Object.assign({}, s, { t: NOW + 250000 }));
+    ok('B · décision restée sans réponse (ni achat, ni refus) : retirée après 4 min — elle ne bloque pas le RE pour toujours', B.enAttente() === 0 && jr(/sans réponse de l'exécuteur/));
+    // la bascule poche → bots avec une position déjà tenue : elle reçoit un id, pour que la page l'adopte et que les bots décident sa vente
+    const ETAT2 = fs.mkdtempSync(path.join(os.tmpdir(), 're-bots-b-')), T0 = NOW - 86400000;
+    try {
+      fs.mkdirSync(path.join(ETAT2, 'reel'), { recursive: true });
+      fs.writeFileSync(path.join(ETAT2, 'reel', 'etat.json'), JSON.stringify({ v: 1, pos: { 'ETH-USDC': { base: 0.01, avant: 0, cout: 30, q: 'USDC', t0: T0, t: T0 } } }));
+      const R2 = M.creerReel({ ETAT: ETAT2, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: () => {}, http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+      const s2 = await R2.tic({ pret: true, auto: true, bots: { ouvrir: [], fermer: [] }, ordres: [] });
+      ok('A · bascule poche → bots avec une position tenue : elle garde sa place et reçoit un id', s2.mode === 'bots' && s2.pos['ETH-USDC'] && s2.pos['ETH-USDC'].id === 'p' + T0);
+    } finally { try { fs.rmSync(ETAT2, { recursive: true, force: true }); } catch (e) {} }
   } finally { try { fs.rmSync(ETAT, { recursive: true, force: true }); } catch (e) {} Object.assign(PX, PX0); }
   return C;
 }
@@ -244,8 +311,11 @@ async function scenario(SRC) {
   T('02 : closePosition route le RE vers Bitvavo AVANT toute écriture ; recordFees ne facture rien à une position tenue sur Bitvavo ; injection refusée en RE', () => {
     const f = fnSrc(s02, 'closePosition'), iG = f.indexOf("window._reBots.vendre(pos, botClose, arguments[2])) return;");
     assert.ok(iG > 0 && iG < f.indexOf('checkAntiRevenge(') && iG < f.indexOf('ps.trades.push('));
-    assert.ok(/const _reReel\s+= !!\(pos && pos\._re\);/.test(fnSrc(s02, 'recordFees')));
+    assert.ok(/const _reReel = !!\(pos && pos\._re\), _notionnelReel = notionalUsdt;\n\s*if \(_reReel\) notionalUsdt = 0;/.test(fnSrc(s02, 'recordFees')));
     assert.ok(/reason:'re_bitvavo'/.test(fnSrc(s02, 'confirmFiatInject')));
+    const cp = fnSrc(rd('js/05-v37-19-indicateur-de-fatigue-bot.js'), 'closePartial');
+    assert.ok(/if \(pos\._re\) \{ showToast\([^\n]*\); return; \}/.test(cp) && cp.indexOf('if (pos._re)') < cp.indexOf('_spPaliers'), '05 closePartial : une position tenue sur Bitvavo ne sort pas par paliers');
+    assert.ok(/S\.botAutoMode === true && S\.tradingMode !== 'real' && _convForValidate >= 0\.85/.test(s09c), '09c : jamais de levier monté pour le RE');
   });
   T('19e : la page remet « bots » à l\'exécuteur et rapproche chaque statut ; HTML : 19g chargé après 19e et 10e6', () => {
     assert.ok(/o\.bots = b;/.test(s19e) && /window\._reBots\.statut\(st\)/.test(s19e));
@@ -263,8 +333,14 @@ async function scenario(SRC) {
     ['reel', 'vend sur une fermeture qui nomme un autre id', 'const p = E.pos[f.m]; if (!p || p.id !== f.id) continue;', 'const p = E.pos[f.m]; if (!p) continue;'],
     ['reel', 'achète désarmé ou en MANU', "if (!entrees) { refuser(d, E.arme ? 'MANU : aucun achat' : 'désarmé : aucun achat'); continue; }", ''],
     ['reel', 'achète une décision périmée', 'if (now() - d.t > DEMANDE_MAX_MS) {', 'if (false) {'],
-    ['reel', 'mise non bornée au solde libre', 'const mise = Math.min(Math.max(d.mise * u, MISE_MIN), dispo(q) * MARGE_FRAIS);', 'const mise = Math.max(d.mise * u, MISE_MIN);'],
-    ['reel', 'mise sous le minimum de revente', 'const mise = Math.min(Math.max(d.mise * u, MISE_MIN), dispo(q) * MARGE_FRAIS);', 'const mise = Math.min(d.mise * u, dispo(q) * MARGE_FRAIS);'],
+    ['reel', 'mise non bornée au solde libre', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity);'],
+    ['reel', 'mise non bornée à la part d\'une paire (une décision engage tout le solde)', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), dispo(q) * MARGE_FRAIS);'],
+    ['reel', 'mise sous le minimum de revente', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);', 'const miseDe = () => Math.min(d.mise * u, (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);'],
+    ['reel', 'mise en $ envoyée telle quelle sur un marché en euros', 'const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);', 'const miseDe = () => Math.min(Math.max(d.mise, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);'],
+    ['reel', 'décision d\'avant l\'armement achetée', "if (d.t < E.armeAt) { refuser(d, 'décision d\\'avant l\\'armement'); continue; }", ''],
+    ['reel', 'vente à la réponse perdue jamais retrouvée', 'if (p.id && Array.isArray(p.vcids) && p.vcids.length) await ventePerdue(m, p, R, pourquoi);', ''],
+    ['reel', 'position de la poche sans id à la bascule', "Object.keys(E.pos).forEach(m => { if (!E.pos[m].id) E.pos[m].id = 'p' + E.pos[m].t0; });", ''],
+    ['reel', 'deux décisions sur un marché acceptées', '|| vus[d.m]) return null;', ') return null;'],
     ['reel', 'achat incertain racheté à l\'aveugle', 'if (T0 && T0.inconnu) continue;   // un achat encore à trancher', 'if (false) continue;   //'],
     ['reel', 'la poche commande encore après le passage aux bots', 'const voulu = !bots && e && e.pret === true ? voulValide(e.voulu) : null;', 'const voulu = e && e.pret === true ? voulValide(e.voulu) : null;', "E.mode = 'bots'; E.poche = null;", "E.mode = 'bots';", 'E.poche = bots ? null : vuPoche;', 'E.poche = 1;'],
     ['reel', 'refus jamais rendu à la page', "mode: E.mode === 'bots' ? 'bots' : 'poche', refus: (E.refus && typeof E.refus === 'object') ? E.refus : {},", "mode: E.mode === 'bots' ? 'bots' : 'poche', refus: {},"],
@@ -277,9 +353,20 @@ async function scenario(SRC) {
     ['19g', 'refus ignoré : la décision reste', "if (r) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' NON exécuté", "if (false) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' NON exécuté"],
     ['19g', 'vente hors de l\'app jugée comme une décision des bots', 'if (!dem || !connu) a.urgence = true;', 'if (!connu) a.urgence = true;'],
     ['19g', 'dépôt compté comme un gain', 'decaler(w, ext);', ''],
-    ['19g', 'ouverture à la main : garde levée (statut jamais « réel »)', "function reel() { var s = st(); return !!(s && s.mode === 'bots'); }", 'function reel() { return false; }'],
+    ['19g', 'vente partielle : reçu d\'une part contre le coût entier (fausse perte apprise)', ' && vendu >= pos0(p._re.base0) * 0.999,', ','],
+    ['19g', 'produit d\'une vente en cours pris pour un dépôt', 'if (calme) {', 'if (true) {'],
+    ['19g', 'un écran rapproche et écrit le portefeuille', "if (role !== 'serveur' || window._stateReady !== true) return false;\n    if (!pret(s)) return false;", 'if (!pret(s)) return false;'],
+    ['19g', 'décision sans réponse gardée pour toujours', 'if (now - num(d.t) > SANS_REPONSE_MS) {', 'if (false) {'],
+    ['19g', 'statut périmé rapproché', ' && Math.abs(Date.now() - num(s.t)) < STATUT_MAX_MS); }', '); }'],
+    ['19g', 'solde d\'avant l\'ordre rapproché', ' && num(s.soldesAt) > 0 && num(s.usdcEur) > 0', ' && num(s.usdcEur) > 0'],
+    ['19g', 'décision remise alors que le RE est en pause', 'if (!joue && att[d.m] !== d.id) {', 'if (false) {'],
+    ['19g', 'un bot vend une position de Rams', 'if (botClose && pos.auto !== true) return true;', ''],
+    ['19g', 'vente partielle : la position garde la quantité entière', 'p.amount = num(b.base); p.stakeUsdt = c1; p.totalExposure = c1; p.currentVal = c1;', ''],
+    ['19g', 'Bunker : référence du virtuel gardée (fausse alerte −79 %)', 'w.bunker.capRef = 0;', ''],
+    ['19g', 'ouverture à la main : garde levée (statut jamais « réel »)', "function reel() { var s = st(); if (s && s.mode === 'bots') return true; try { var w = W(); return !!(w && w._re && w._re.archive); } catch (e) { return false; } }", 'function reel() { return false; }'],
     ['02', 'fermeture du RE faite dans l\'app sans vente', "window._reBots.vendre(pos, botClose, arguments[2])) return;", "false) return;"],
-    ['02', 'frais de l\'app comptés en plus du net réel', 'const _reReel    = !!(pos && pos._re);', 'const _reReel    = false;'],
+    ['02', 'frais de l\'app comptés en plus du net réel', 'const _reReel = !!(pos && pos._re), _notionnelReel = notionalUsdt;', 'const _reReel = false, _notionnelReel = notionalUsdt;'],
+    ['02', 'frais de financement prélevés sur une position au comptant', 'if (pos && pos._re) return;   // [GO RE BOTS · 11/12/2026] position du RE tenue au comptant', 'if (false) return;   //'],
     ['02', 'renfort virtuel d\'une position réelle', "if (pos._re) { try { showToast('💶 ' + pos.pair + ' : position tenue sur Bitvavo — un renfort", "if (false) { try { showToast('💶 ' + pos.pair + ' : position tenue sur Bitvavo — un renfort"],
   ];
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 're-bots-mut-'));

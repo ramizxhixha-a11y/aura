@@ -248,7 +248,7 @@ const ctxOf = (o) => { const c = Object.assign({ console, Math, Object, JSON, Ar
     const AV = { s02: sansA3(C.s02, F.s02), s07: sansA3(C.s07, F.s07), s10f: sansA3(C.s10f, F.s10f) };
     const _R = require('./banc-fixtures/retouches.js'), CR = { s02: _R(C.s02), s07: _R(C.s07), s10f: _R(C.s10f) };   // [GO MÉTHODE · 06/12/2026] le texte livré sans les retouches d'après go méthode, comme AV
     ['closePosition', 'estimateStakes', 'recordFees', 'applyFundingFees', 'applyLeverageBorrowFees', 'borrowLeverage', 'repayLeverage', '_computePortfolio', '_pnlBasis', 'syncLeverageReserve',
-     '_tradingCapitalBase', '_isCloseRow'].forEach(n => assert.strictEqual(need(C.s02, n), need(AV.s02, n), '02 ' + n + ' a changé'));
+     '_tradingCapitalBase', '_isCloseRow'].forEach(n => assert.strictEqual(need(CR.s02, n), need(AV.s02, n), '02 ' + n + ' a changé'));   // [GO RE BOTS · 11/12/2026] CR (texte sans les retouches d'après go méthode), comme les trois comparaisons qui suivent — avant : C, qui voyait la retouche de go RE bots dans closePosition / recordFees / applyFundingFees
     const hors = (s, re) => s.split('\n').filter(l => !re.test(l)).join('\n');
     assert.strictEqual(hors(need(CR.s02, 'openPosition'), /const priceTag=/), hors(need(AV.s02, 'openPosition'), /const priceTag=/), '02 openPosition : autre chose que priceTag');
     assert.strictEqual(hors(need(CR.s07, 'learnFromOpenPositions'), /S\.chainLog\.push\(\{ icon:'(🎯|💥|🛑)', desc:`(TP atteint|LIQUIDATION|SL déclenché)/),

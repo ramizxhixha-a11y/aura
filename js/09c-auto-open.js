@@ -687,7 +687,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
     // [RÈGLE RAMS 06/07, garde ajoutée 15/08] le bot n'emprunte QUE si les fonds
     // manquent (on est ici) ET si la conviction est forte (≥ 85%). Avant cette garde,
     // il empruntait pour n'importe quel trade que le capital ne couvrait pas.
-    if (S.botAutoMode === true && _convForValidate >= 0.85 && (S.leverage || 0) < (S.leverageMaxMult || 10)) {
+    if (S.botAutoMode === true && S.tradingMode !== 'real' && _convForValidate >= 0.85 && (S.leverage || 0) < (S.leverageMaxMult || 10)) {   // [GO RE BOTS · 11/12/2026] jamais en RE : Bitvavo est au comptant, le RE n'emprunte pas (ni levier, ni Plein Régime allumé pour lui)
       const prevIdx    = S.leverage || 0;
       // [RÈGLE RAMS 15/08] le bot choisit ×combien : toute la plage jusqu'au plafond,
       // il s'arrête au PREMIER cran qui suffit (emprunt minimal nécessaire, jamais plus).

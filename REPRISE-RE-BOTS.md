@@ -13,11 +13,11 @@ But (Rams 11/12 02:39–02:46) : « dans le RE je ne veux pas du virtuel, c'est 
 
 ## Étapes (cocher, un commit poussé sur travail/re-bots par étape)
 - [x] E1 (lu le 11/12, voir « Chemin lu ») · lire le chemin d'ouverture / fermeture du RE : 09c:53 `autoOpenPosition` (branche `real` l.62), 02:6269 `openPosition`, 02 `closePosition`, 10f sorties, 19e `voulu()` (aujourd'hui depuis `S.tendance.pos`), serveur/reel.js `suivre(voulu, entrees)`, `pourLanceur()`
-- [ ] E2 · protocole page → lanceur : `voulu` = positions RE des BOTS (marché, sens LONG, t0, id), plus la poche ; le lanceur rend `pos` exécutées ; la page crée / retire la position RE SEULEMENT sur la réponse (achat confirmé → position avec coût et quantité réels ; refus → rien, et c'est dit)
-- [ ] E3 · RE sans virtuel : `walletStore.real` lu depuis Bitvavo (trading = libre, positions = Bitvavo) ; archive du virtuel ; 19f déjà branché pour l'affichage
-- [ ] E4 · n°122 : seuil appris du RE au coût Bitvavo de la paire
-- [ ] E5 · banc : faux Bitvavo (banc-reel.js) + vrai 09c / 10f dans une vm : décision des bots → vrai ordre ; refus Bitvavo → aucune position ; SHORT → rien ; témoins (mutants)
-- [ ] E6 · relecture adverse (agent séparé, CLAUDE.md 10b), banc-all LIVRABLE, squash sur main, serveur vérifié (aura_etat, aura_lire S reelBitvavo), écran vérifié (aura_voir_ecran)
+- [x] E2 · protocole page → lanceur : `voulu` = positions RE des BOTS (marché, sens LONG, t0, id), plus la poche ; le lanceur rend `pos` exécutées ; la page crée / retire la position RE SEULEMENT sur la réponse (achat confirmé → position avec coût et quantité réels ; refus → rien, et c'est dit)
+- [x] E3 · RE sans virtuel : `walletStore.real` lu depuis Bitvavo (trading = libre, positions = Bitvavo) ; archive du virtuel ; 19f déjà branché pour l'affichage
+- [ ] E4 (NON FAIT : les jugements du seuil appris ne portent pas leur paire, registre n° 122) · n°122 : seuil appris du RE au coût Bitvavo de la paire
+- [x] E5 · banc : faux Bitvavo (banc-reel.js) + vrai 09c / 10f dans une vm : décision des bots → vrai ordre ; refus Bitvavo → aucune position ; SHORT → rien ; témoins (mutants)
+- [ ] E6 (relecture faite : /home/claude/relecture-re-bots.md, remèdes appliqués ; reste : squash sur main, vérification app) · relecture adverse (agent séparé, CLAUDE.md 10b), banc-all LIVRABLE, squash sur main, serveur vérifié (aura_etat, aura_lire S reelBitvavo), écran vérifié (aura_voir_ecran)
 - [x] E7 · connecteur 1.4.0 LIVRÉ (main 2255118, aura8-connecteur 9cf4069, Vercel « Deployment has completed ») : `aura_verifier_re` + ligne ARGENT RÉEL de `aura_etat` + etat.json « reel » (valeur, soldes, usdcEur, k, ventes). Verdict du 11/12 02:16 UTC (*app*) : NON — « le portefeuille interne du RE des bots vaut 1 145,42 $, le compte Bitvavo 239,26 $ ». C'est le TÉMOIN de la mission : elle est finie quand ce verdict dit OUI, écran RE ouvert.
 
 ## Données

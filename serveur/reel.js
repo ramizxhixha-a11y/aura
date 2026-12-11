@@ -5,8 +5,8 @@
 //   • VENTE : seulement sur une fermeture NOMMÉE (l'id de la position tenue) — jamais sur une absence : un portefeuille RE restauré, vidé ou remplacé ne
 //     vend rien. Suivie armé ou non, en AUTO comme en MANU (réduire le risque), comme avant.
 //   • ACHAT : seulement ARMÉ et en AUTO (les deux gestes de Rams), décision datée d'après l'armement et de moins de 2 min (DEMANDE_MAX_MS), UNE tentative
-//     par décision (id), jamais deux positions sur un marché ; mise = celle des bots, au moins MISE_MIN (revente possible), jamais plus que le solde libre de
-//     la monnaie du marché ; au comptant (LONG seulement : aucun appel ne vend à découvert). Une décision non exécutée est RENDUE à la page (« refus », avec
+//     par décision (id), jamais deux positions sur un marché ; mise = celle des bots, au moins MISE_MIN (revente possible), au plus la part d'une paire
+//     fixée à l'armement (argent libre ÷ 11), jamais plus que le solde libre de la monnaie du marché ; au comptant (LONG seulement : aucun appel ne vend à découvert). Une décision non exécutée est RENDUE à la page (« refus », avec
 //     la raison) : aucune position du RE n'existe sans achat confirmé. La garde « une entrée par marché et par 6 jours » était la mesure de la poche
 //     hebdomadaire : elle ne vaut pas pour les bots (leur porte — le seuil appris après frais Bitvavo — juge déjà l'aller-retour) ; restent 14 achats / jour.
 // [GO RÉEL BRIQUES · 11/12/2026] VERSION 20261211a · + le statut porte ce que l'écran RE affiche dans ses briques (js/19f) : prix USDC-EUR (`usdcEur`), prix des
@@ -216,7 +216,7 @@ function creerReel(dep) {
         await lireSoldes(true); base = dispo(R.base) - (num(T.avant) || 0); cout = T.mise || 0;
         if (!(base >= Math.max(R.minB * 0.5, 1e-12))) base = 0;
       }
-      if (base > 0) { E.pos[m] = { base, avant: num(T.avant) || 0, cout: r2(cout), q: MARCHES[m], t0: T.t0, t: now(), retrouve: true }; if (T.id) E.pos[m].id = T.id; E.entrees[m] = T.t; T.n = ESSAIS_MAX; noter({ quoi: 'achat à l\'issue inconnue : retrouvé', m, ok: true, base }); }
+      if (base > 0) { E.pos[m] = { base, avant: num(T.avant) || 0, cout: r2(cout), q: MARCHES[m], t0: T.t0, t: now(), retrouve: true }; if (T.id) E.pos[m].id = T.id; else if (E.mode === 'bots') E.pos[m].id = 'p' + T.t0; E.entrees[m] = T.t; T.n = ESSAIS_MAX; noter({ quoi: 'achat à l\'issue inconnue : retrouvé', m, ok: true, base }); }
       else { noter({ quoi: 'achat à l\'issue inconnue : jamais passé', m, ok: true }); if (T.id) refuser({ id: T.id, m }, 'achat jamais passé chez Bitvavo (issue tranchée)'); }
       T.inconnu = false; garder();
     }
@@ -313,12 +313,17 @@ function creerReel(dep) {
     const R = await regles(m); await lireSoldes(true);
     const q = Math.min(num(p.base), Math.max(0, dispo(R.base) - (num(p.avant) || 0)));
     if (!(q > 0) || (R.minB > 0 && q < R.minB)) {
+      if (p.id && Array.isArray(p.vcids) && p.vcids.length) await ventePerdue(m, p, R, pourquoi);   // [GO RE BOTS] une vente à la réponse perdue est retrouvée chez Bitvavo AVANT de retirer la position
       delete E.pos[m]; garder();
       noter({ quoi: pourquoi + (q > 0 ? ' : reste sous le minimum de Bitvavo (≈ 5) — à vendre à la main (bouton « max » de l\'appli)' : ' : plus rien à vendre (déjà vendu ?)'), m, ok: q > 0 ? false : true });
       return;
     }
     const pb0 = num(p.base), c0 = num(p.cout);
-    const s = await ordre(m, 'sell', q, pourquoi);
+    // [GO RE BOTS · 11/12/2026] une vente dont la réponse se perd (position des bots) garde son clientOrderId : Bitvavo dira ce qui a été exécuté (ventePerdue)
+    const vcid = crypto.randomUUID();
+    let s;
+    try { s = await ordre(m, 'sell', q, pourquoi, vcid); }
+    catch (e) { if (e.inconnu && p.id) { p.vcids = (Array.isArray(p.vcids) ? p.vcids : []).concat([vcid]).slice(-6); garder(); } throw e; }
     const reste = q - s.base;   // un ordre au marché peut être exécuté en partie puis annulé (protection de glissement de Bitvavo) : le non-vendu reste suivi
     // [GO RÉEL BRIQUES · 11/12/2026] résultat NET de la part vendue = reçu (frais déduits, ordre()) − coût d'achat de cette part (frais compris), au prorata
     // de la quantité achetée ; le coût de ce qui reste suit le même prorata. Noté APRÈS la vente (affichage seul, aucun ordre n'en dépend).
@@ -335,6 +340,29 @@ function creerReel(dep) {
     if (reste > 0 && R.minB > 0 && reste >= R.minB) { p.base = reste; noter({ quoi: pourquoi + ' : vente partielle, le reste sera revendu', m, ok: false }); }
     else delete E.pos[m];
     garder(); return s;
+  }
+  // [GO RE BOTS · 11/12/2026] Une vente à l'issue inconnue est TRANCHÉE par Bitvavo (GET /v2/order par clientOrderId), comme un achat (trancher) : sans
+  // cela le résultat réel du trade n'était noté nulle part (ni bilan, ni ce que les bots apprennent — relecture du 11/12). Bitvavo injoignable : l'erreur
+  // remonte, la position reste, on réessaie à la vente suivante. Coût de la part vendue : au prorata de la quantité, comme une vente ordinaire.
+  async function ventePerdue(m, p, R, pourquoi) {
+    for (const cid of p.vcids.slice()) {
+      let o = null;
+      try { o = await appel('GET', '/order?market=' + encodeURIComponent(m) + '&clientOrderId=' + encodeURIComponent(cid), null, cleEnClair()); }
+      catch (e) { if (e.inconnu) throw e; o = null; }   // introuvable chez Bitvavo : cet ordre n'est jamais passé
+      p.vcids = p.vcids.filter(x => x !== cid);
+      const fa = num(o && o.filledAmount) || 0; if (!(fa > 0)) continue;
+      const fq = num(o.filledAmountQuote) || 0, fee = num(o.feePaid) || 0, fc = String(o.feeCurrency || ''), recu = fq - (fc === R.quote ? fee : 0);
+      const pb = num(p.base), pc = num(p.cout), partR = pb > 0 && pc > 0 ? pc * Math.min(1, fa / pb) : 0, netR = r2(recu - partR);
+      if (!E.bilan || typeof E.bilan !== 'object') E.bilan = {};
+      if (!Array.isArray(E.ventes)) E.ventes = [];
+      const B = E.bilan[m] || (E.bilan[m] = { n: 0, gagnants: 0, net: 0, q: MARCHES[m] });
+      B.n++; if (netR > 0) B.gagnants++; B.net = r2(B.net + netR);
+      E.ventes.push({ m, t: now(), net: netR, q: MARCHES[m], recu: r2(recu), cout: r2(partR), quoi: txt(pourquoi + ' (retrouvée)', 40), id: p.id || null, base: fa });
+      if (E.ventes.length > VENTES_MAX) E.ventes.splice(0, E.ventes.length - VENTES_MAX);
+      if (pb > 0 && pc > 0) { p.base = Math.max(0, pb - fa); p.cout = r2(pc * Math.max(0, pb - fa) / pb); }
+      noter({ quoi: 'vente à l\'issue inconnue : retrouvée', m, ok: true, base: fa, quote: r2(recu) });
+    }
+    garder();
   }
   // ── suivre la poche tendance ──
   // SORTIES : toujours suivies tant qu'une clé est liée et que la poche est celle de l'armement (réduire le risque ne demande aucun interrupteur) ;
@@ -395,9 +423,12 @@ function creerReel(dep) {
       let u = 1;   // la mise des bots est en $ (= USDC) ; un marché en euros la reçoit au prix USDC-EUR de Bitvavo
       if (q === 'EUR') { u = (prixBv && now() - prixAt <= 300000) ? num(prixBv[CONV]) : 0; if (!(u > 0)) { try { u = await prix(CONV); } catch (e) { u = 0; } } if (!(u > 0)) { refuser(d, 'prix USDC-EUR illisible'); continue; } }
       n++;
-      if (!(Math.min(Math.max(d.mise * u, MISE_MIN), dispo(q) * MARGE_FRAIS) >= MISE_MIN)) { const mm = 'pas assez de ' + q + ' libre (' + r2(dispo(q)) + ' ; minimum ' + MISE_MIN + ')'; refuser(d, mm); alerte('entree', 'entrée ' + d.m + ' non exécutée : ' + mm); continue; }
+      // la mise : celle des bots (en $ → monnaie du marché), au moins MISE_MIN (revente possible), au plus la part d'UNE paire fixée à l'armement (E.mises :
+      // argent libre ÷ 11, ce que Rams a accepté en armant — une seule décision n'engage jamais tout le compte), jamais plus que le solde libre
+      const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);
+      if (!(miseDe() >= MISE_MIN)) { const mm = 'pas assez de ' + q + ' libre (' + r2(dispo(q)) + ' ; minimum ' + MISE_MIN + ')'; refuser(d, mm); alerte('entree', 'entrée ' + d.m + ' non exécutée : ' + mm); continue; }
       const R = await regles(d.m); await lireSoldes(true);
-      const mise = Math.min(Math.max(d.mise * u, MISE_MIN), dispo(q) * MARGE_FRAIS);   // jamais plus que le solde libre, relu juste avant l'envoi
+      const mise = miseDe();   // solde relu juste avant l'envoi
       // PESSIMISTE, gardé sur disque avant l'envoi (ordre() garde l'état) : un lanceur coupé pendant l'envoi retrouvera l'achat (trancher())
       const T = E.tentes[d.m] = { id: d.id, t0: d.t, n: ESSAIS_MAX, t: now(), avant: dispo(R.base), inconnu: true, cid: crypto.randomUUID(), mise };
       try { const b = await ordre(d.m, 'buy', mise, 'bots : entrée', T.cid); E.pos[d.m] = { base: b.base, avant: T.avant, cout: r2(b.quote), q, t0: d.t, t: now(), id: d.id }; T.inconnu = false; garder(); }

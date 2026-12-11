@@ -4659,15 +4659,18 @@ function recordFees(pair, notionalUsdt, pnlUsd, tradeType, reservedAmount, pos, 
   // Ouverture : le bot ouvre au marche -> toujours taker.
   // Fermeture : maker ou taker selon le type de sortie.
   // [GO RE BOTS · 11/12/2026] une position du RE tenue sur Bitvavo (pos._re) : son résultat est le NET réel de la vente (reçu − payé), frais et
-  // glissement de Bitvavo déjà dedans — rien n'est facturé une 2e fois ici (barème de l'app : 0). L'impôt, lui, reste calculé plus bas (registre 16).
-  const _reReel    = !!(pos && pos._re);
-  const entryFee   = _reReel ? 0 : notionalUsdt * fc.takerRate;
-  const exitFee    = _reReel ? 0 : notionalUsdt * (tradeType === 'maker' ? fc.makerRate : fc.takerRate);
+  // glissement de Bitvavo déjà dedans — rien n'est facturé une 2e fois ici : le barème de l'app s'applique à un notionnel de 0 le temps du calcul des
+  // frais, puis le notionnel est rendu (journal des frais, plus bas). L'impôt, lui, reste calculé plus bas (registre 16).
+  const _reReel = !!(pos && pos._re), _notionnelReel = notionalUsdt;
+  if (_reReel) notionalUsdt = 0;
+  const entryFee   = notionalUsdt * fc.takerRate;
+  const exitFee    = notionalUsdt * (tradeType === 'maker' ? fc.makerRate : fc.takerRate);
   const tradingFee = entryFee + exitFee;
   // Slippage subi des deux cotes
-  const slipFee    = _reReel ? 0 : notionalUsdt * fc.slippage * 2;
+  const slipFee    = notionalUsdt * fc.slippage * 2;
   // Total frais du trade
   const totalFee   = tradingFee + slipFee;
+  if (_reReel) notionalUsdt = _notionnelReel;
 
   // ── Frais réglés : d'abord la réserve anti-négatif mise de côté à l'ouverture, le manque sur le trading ──
   const _reservedForThis = (typeof reservedAmount === 'number' && reservedAmount >= 0) ? reservedAmount : totalFee;
@@ -4787,6 +4790,7 @@ function applyFundingFees() {
   // funding reel est quasi nul.
   const _FUNDING_FRACTION = 30 / (8 * 3600);
   S.openPositions.forEach(pos => {
+    if (pos && pos._re) return;   // [GO RE BOTS · 11/12/2026] position du RE tenue au comptant sur Bitvavo : aucun financement (ce frais est celui d'un contrat à terme)
     const fundFee = (pos.stakeUsdt || 0) * S.feeConfig.fundingRate * _FUNDING_FRACTION;
     if(fundFee <= 0) return;
     S.fees.totalFunding += fundFee;
