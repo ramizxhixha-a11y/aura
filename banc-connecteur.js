@@ -230,9 +230,10 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const s = (await appel(g, 'aura_ordres')).content[0].text; assert.ok(/JWK hors forme ou dont le code ne correspond pas/.test(s)); assert.ok(!/CLÉ À APPAIRER/.test(s));
   });
 
-  await t('C13 aura_regles : ETAT et CLAUDE.md du dépôt PUBLIC, sans jeton', async () => {
+  await t('C13 aura_regles : SUIVI-RAMS (d\'abord), ETAT et CLAUDE.md du dépôt PUBLIC, sans jeton', async () => {
     const g = fauxGitHub(); const s = (await appel(g, 'aura_regles')).content[0].text;
     assert.ok(/═══ ETAT-AURA8\.md ═══/.test(s) && /═══ CLAUDE\.md ═══/.test(s) && /aura8-mission/.test(s));
+    assert.ok(/═══ SUIVI-RAMS\.md ═══\n# SUIVI-RAMS\.md\ncontenu/.test(s) && s.indexOf('═══ SUIVI-RAMS.md') < s.indexOf('═══ ETAT-AURA8.md'), 'le suivi des ordres vient en premier');   // [SUIVI · 11/12/2026]
   });
 
   await t('C15 [GO GUARDIAN · 06/12/2026] demandes mortes (nom de plus de 65 min, ou déjà servies) : ne comptent plus, sont dites (15 coincées le 06/12 bloquaient tout) ; témoin : 3 récentes sans réponse → refus', async () => {

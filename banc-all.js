@@ -71,6 +71,21 @@ else {
   if (taille <= ETAT_MAX) ok(ETAT + ' : ' + taille + ' octets (≤ ' + ETAT_MAX + ')');
   else ko(ETAT + ' : ' + taille + ' octets > ' + ETAT_MAX + ' — l\'état court doit le rester (le détail va dans la passation, les bancs, les scripts)');
 }
+// [SUIVI · 11/12/2026] Rams : « Je veux un suivi strict et point par point de ta part à vie » — SUIVI-RAMS.md : chaque ordre, dans ses mots, avec un état.
+// BLOQUE si : absent, 1re ligne sans le token, une ligne d'ordre hors forme, un numéro en double, plus de 12 Ko, ou CLAUDE.md qui ne le fait plus lire.
+const SUIVI = 'SUIVI-RAMS.md', SUIVI_MAX = 12000, RE_SUIVI = /^- \*\*S\d+[a-z]?\*\* · \d\d\/\d\d( \d\d:\d\d)?( \([^)]{1,60}\))? · « [^»]{8,} » (\([^)]{1,80}\) )?→ \*\*(FAIT|EN COURS|NON FAIT)\*\* · \S.{15,}$/;
+if (!fs.existsSync(path.join(ROOT, SUIVI))) ko(SUIVI + ' ABSENT de la racine — le suivi des ordres de Rams ne doit jamais disparaître');
+else {
+  const su = rd(SUIVI), L = su.split('\n'), ordres = L.filter(x => /^- \*\*S\d/.test(x)), hors = ordres.filter(x => !RE_SUIVI.test(x)), ids = ordres.map(x => /^- \*\*(S\d+[a-z]?)\*\*/.exec(x)[1]);
+  if (TOK && L[0].includes('`' + TOK + '`')) ok(SUIVI + ' : 1re ligne au token ' + TOK);
+  else ko(SUIVI + ' : 1re ligne sans le token ' + TOK + ' — suivi NON relu à cette livraison');
+  if (ordres.length && !hors.length && new Set(ids).size === ids.length) ok(SUIVI + ' : ' + ordres.length + ' ordres, chacun avec ses mots et un état (' + ordres.filter(x => /→ \*\*FAIT\*\*/.test(x)).length + ' faits, ' + ordres.filter(x => /→ \*\*(EN COURS|NON FAIT)\*\*/.test(x)).length + ' ouverts)');
+  else ko(SUIVI + ' : ' + (ordres.length ? (hors.length ? hors.length + ' ordre(s) hors forme (« - **S<n>** · JJ/MM [HH:MM] · « ses mots » → **FAIT | EN COURS | NON FAIT** · preuve ou raison ») : ' + hors[0].slice(0, 80) : 'numéro en double') : 'aucun ordre'));
+  if (Buffer.byteLength(su, 'utf8') <= SUIVI_MAX) ok(SUIVI + ' : ' + Buffer.byteLength(su, 'utf8') + ' octets (≤ ' + SUIVI_MAX + ')');
+  else ko(SUIVI + ' : plus de ' + SUIVI_MAX + ' octets — déplacer les FAIT de plus de 30 jours dans rejeu/suivi-archive.md');
+  if (fs.existsSync(path.join(ROOT, 'CLAUDE.md')) && /SUIVI-RAMS\.md/.test(rd('CLAUDE.md'))) ok('CLAUDE.md fait lire ' + SUIVI + ' au démarrage');
+  else ko('CLAUDE.md ne cite plus ' + SUIVI + ' — le suivi doit être lu à chaque session');
+}
 if (fs.existsSync(path.join(ROOT, 'CLAUDE.md'))) ok('CLAUDE.md présent (règles de travail de Claude)');
 else ko('CLAUDE.md ABSENT de la racine — les règles de travail de Claude ne doivent pas disparaître');
 

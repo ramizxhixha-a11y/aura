@@ -209,6 +209,40 @@ T('19b bonjour, 17b, pont.js, connecteur, lanceur : le bonjour n\'est signé que
   assert.ok(/var RE_URL = \/\^https:\\\/\\\/\[a-z0-9-\]\{3,80\}\\\.trycloudflare\\\.com\$\//.test(c), '19c : adresse trycloudflare.com seulement');
 });
 
+// [GO ÉCRANS COORDONNÉS · 11/12/2026] Rams (03:34) : « GSM et tablette n'est pas coordonné et mis à jour » — relevé *app* : tablette 20261211a, téléphone et
+// serveur 20261211b ; chrono 599 h / 4 h / 660 h. Par le VRAI lien (serveur réel, 19c réel en vm) : la vue porte doc + ch ; un écran en retard se recharge seul.
+T('[GO ÉCRANS COORDONNÉS · 11/12/2026] écran en retard d\'une version → il se RECHARGE seul (1 fois, essai noté) ; chrono de l\'en-tête = celui du serveur (vue entière puis différences) ; gardes : saisie en cours, 3 essais faits, essai de moins de 90 s, écran PLUS récent que le serveur → aucun rechargement ; TÉMOIN : le 19c d\'avant (main 327aa6f) ne se recharge pas et garde son chrono local', async () => {
+  const Z = await monde(), cp = require('child_process');
+  const mk = (doc, o) => { o = o || {}; const ls = new Map(o.ls || []), recharges = [], toasts = [], chrono = { sim: 1, paperReal: 2, real: 14400 };   // 14 400 s = les « 04:0x » du téléphone
+    return { ls, recharges, toasts, chrono, extra: { _sans19d: true, _src19c: o.src, AuraChrono: { state: { chronoSeconds: chrono } }, localStorage: { getItem: k => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => { ls.set(k, String(v)); } },
+      location: { reload: () => recharges.push(1) }, showToast: m => toasts.push(String(m)),
+      document: { hidden: false, visibilityState: 'visible', addEventListener() {}, getElementById: () => null, querySelector: () => null, currentScript: { src: 'js/19c-lien.js?v=' + doc }, activeElement: o.saisie ? { tagName: 'INPUT' } : null } } }; };
+  const ouvrir = async (doc, o) => { const M = mk(doc, o), E = await Z.ecran(Z.cleOk, M.extra); assert.ok(await attendre(() => E.st().etat === 'vivant' && E.st().bases >= 1), 'écran branché'); await dort(1800); return Object.assign(M, { E }); };
+  try {
+    Z.srv.doc = '20261211c'; Z.srv.ch = { sim: 3590000, paperReal: 4612000, real: 2378535 };   // 2 378 535 s = les 660 h du serveur (*app* etat.json 11/12)
+    // 1. écran à la version du serveur : chrono du serveur, aucun rechargement ; puis une différence (le serveur a battu 5 s)
+    const A = await ouvrir('20261211c');
+    assert.deepStrictEqual([A.chrono.real, A.chrono.paperReal, A.chrono.sim, A.recharges.length, A.toasts.length], [2378535, 4612000, 3590000, 0, 0]);
+    avancer(Z.srv, Z.r, 1); Z.srv.ch.real = 2378540; assert.ok(await attendre(() => A.chrono.real === 2378540, 4000), 'chrono suivi par différences : ' + A.chrono.real);
+    assert.strictEqual(A.E.st().bases, 1, 'pas de vue entière redemandée'); A.E.fin();
+    // 2. écran en retard (la tablette du 11/12 : 20261211a) : UN rechargement, essai noté, dit par un toast
+    const B = await ouvrir('20261211a');
+    assert.strictEqual(B.recharges.length, 1, 'rechargé une fois'); assert.deepStrictEqual([JSON.parse(B.ls.get('aura_ecran_maj')).doc, JSON.parse(B.ls.get('aura_ecran_maj')).n], ['20261211c', 1]);
+    assert.ok(/nouvelle version du serveur \(20261211c\)/.test(B.toasts.join('|')), B.toasts.join('|')); assert.strictEqual(B.chrono.real, 2378540); B.E.fin();
+    // 3. gardes
+    const C = await ouvrir('20261211a', { saisie: true }); assert.strictEqual(C.recharges.length, 0, 'jamais pendant une saisie'); C.E.fin();
+    const D = await ouvrir('20261211a', { ls: [['aura_ecran_maj', JSON.stringify({ doc: '20261211c', n: 3, t: 1 })]] });
+    assert.strictEqual(D.recharges.length, 0, '3 essais faits : plus de rechargement'); assert.strictEqual(D.toasts.filter(t => /le serveur est en 20261211c, cet écran reste en 20261211a : relance l'app/.test(t)).length, 1, 'dit UNE fois : ' + D.toasts.join('|')); D.E.fin();
+    const F = await ouvrir('20261211a', { ls: [['aura_ecran_maj', JSON.stringify({ doc: '20261211c', n: 1, t: Date.now() })]] }); assert.strictEqual(F.recharges.length, 0, 'essai de moins de 90 s : on attend'); F.E.fin();
+    const G = await ouvrir('20261211d'); assert.strictEqual(G.recharges.length, 0, 'écran plus récent que le serveur : rien'); assert.strictEqual(G.chrono.real, 2378540); G.E.fin();
+    // 4. TÉMOIN : le 19c d'avant ne voit ni la version ni le chrono
+    const H = await ouvrir('20261211a', { src: cp.execSync('git show 327aa6f:js/19c-lien.js', { cwd: ROOT, encoding: 'utf8' }) });
+    assert.deepStrictEqual([H.recharges.length, H.chrono.real], [0, 14400], 'le code d\'avant : pas de rechargement, chrono local'); H.E.fin();
+    // 5. côté serveur : la vue de la page porte doc et ch
+    const c = rd('js/19c-lien.js'); assert.ok(/return propre\(JSON\.stringify\(\{ v: 1, doc: DOC, ch: ch, t: now\(\)/.test(c));
+  } finally { await Z.fin(); }
+});
+
 // ── le monde du banc : serveur du lien réel (127.0.0.1), état du serveur mutable, relais réel, écrans = 19c réel dans une vm ──
 async function monde() {
   const WC = globalThis.crypto;
@@ -264,7 +298,7 @@ async function monde() {
         suivreAuto: on => { autoVus.push(on); S.botAutoMode = on; }, bouton() {} },
       document: { hidden: false, visibilityState: 'visible', addEventListener() {}, getElementById: () => null, querySelector: () => null } };
     if (extra) Object.assign(ctx, extra);
-    ctx.window = ctx; vm.createContext(ctx); vm.runInContext(SRC19C, ctx); if (extra) vm.runInContext(rd('js/19d-ecran-vivant.js'), ctx, { filename: 'js/19d-ecran-vivant.js' });
+    ctx.window = ctx; vm.createContext(ctx); vm.runInContext((extra && extra._src19c) || SRC19C, ctx); if (extra && !extra._sans19d) vm.runInContext(rd('js/19d-ecran-vivant.js'), ctx, { filename: 'js/19d-ecran-vivant.js' });   // [GO ÉCRANS COORDONNÉS] _sans19d, _src19c (témoin : le 19c d'avant)
     const E = { S, cs, autoVus, ctx, lien: ctx._auraLien, st: () => ctx._auraLienSt, chainLog0: S.chainLog, fin: () => { minuteries.forEach(clearInterval); try { ctx._auraLien.couper(); } catch (e) {} } };
     await ctx._auraLien.brancher(); Z.ecrans.push(E); return E;
   };
