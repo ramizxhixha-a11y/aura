@@ -3,7 +3,7 @@
 // Avant (03 _dcConsensus, 27/09) : TOUS les analystes votaient en direct la décision commune, pesés par leur bilan ; trois bots seulement
 // (Scalper, Arbitrage, DCA) avaient une voix ; le composite et le marché aussi ; aucun bot ne payait personne depuis le 16/09.
 // Maintenant :
-//  1. SEULS LES 9 BOTS VOTENT la décision commune (ouvrir, fermer). Un analyste ne vote plus : assis auprès d'un bot, il le CONSEILLE ; en
+//  1. SEULS LES BOTS VOTENT la décision commune (ouvrir, fermer) — les 9 bots de la flotte et, depuis 20261211h, le Bot Fibonacci (12c). Un analyste ne vote plus : assis auprès d'un bot, il le CONSEILLE ; en
 //     pépinière, il attend son tour (l'Évolueur y prépare la relève).
 //  2. LE BOT JUGE SES DISCIPLES AVANT DE VOTER : son vote = l'avis de chacun de SES disciples sur la paire, pesé par la crédibilité qu'il lui
 //     donne (son bilan auprès de CE bot ; tant qu'il a moins de FIT_MIN_N résultats auprès de lui : le poids mesuré de sa voix, 03) ; un bot
@@ -114,6 +114,8 @@
     var b = bilan(h.concat(r.j));
     return b !== null ? Math.max(0, b) : poidsMesure(a);
   }
+  function ligneLect(botId, k) { var E = etat(); if (!E.lect || typeof E.lect !== 'object') E.lect = {}; var c = cle(botId, k); return E.lect[c] || (E.lect[c] = { j: [] }); }
+  function credLecture(botId, k) { var E = etat(), r = E.lect && E.lect[cle(botId, k)], b = r ? bilan(r.j) : null; return b !== null ? Math.max(0, b) : 1; }
   // Vote d'UN bot sur la paire : il pèse les avis de ses disciples, ajoute sa propre lecture s'il en a une, et décide seul
   function voteBot(botId, pair, voteOf) {
     var out = { V: 0, o: 0, W: 0, avis: [] }, numr = 0, den = 0, sc = 0, nc = 0;
@@ -129,22 +131,38 @@
       var vw = (typeof _botView === 'function') ? _botView(botId, pair) : null;
       if (vw && vw.dir && ba && typeof _dcMerit === 'function') { var c0 = Math.max(0, num(_dcMerit(ba))); numr += c0 * (vw.dir > 0 ? 1 : -1); den += c0; out.lu = vw.dir > 0 ? 1 : -1; }
     } catch (e) {}
+    // [BOT FIBONACCI · 11/12/2026] un bot peut avoir ses LECTURES (12c : une par unité de temps et par recul) : chacune donne un sens ou se tait ;
+    // il les pèse comme des disciples — crédibilité = le bilan de la lecture auprès de lui (≥ FIT_MIN_N résultats), égale entre elles avant.
+    try {
+      var fl = window._bdLectures && window._bdLectures[botId], L = (typeof fl === 'function') ? fl(pair) : null;
+      if (Array.isArray(L) && L.length) {
+        out.l = []; out.sansEquipe = (nc === 0);
+        L.forEach(function (x) {
+          if (x[1] === null || x[1] === undefined) return;         // série illisible (courte, trouée, périmée) : cette lecture n'existe pas à ce battement — elle ne retient pas le bot
+          var k = String(x[0]), s = x[1] > 0 ? 1 : x[1] < 0 ? -1 : 0, c = credLecture(botId, k);
+          out.l.push([k, s]); den += c; if (s) numr += c * s;      // une lecture qui LIT et se tait (pas dans la zone) retient le bot, comme un veto
+        });
+      } else if (typeof fl === 'function' && nc === 0) out.muet = 1;   // bot à lectures qui ne lit rien ici (école) et sans disciple : il ne pèse pas
+    } catch (e) {}
     out.V = den > 0 ? Math.max(-1, Math.min(1, numr / den)) : 0;
     out.o = Math.abs(out.V) >= VETO ? (out.V > 0 ? 1 : -1) : 0;
     // Poids du bot dans la décision commune : son bilan (résultats finals) ; pas encore de bilan → la crédibilité moyenne de son équipe
     wb = bilan(ligneBot(botId).j);
-    out.W = wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0);
+    out.W = out.muet ? 0 : (wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0));
     return out;
   }
   // LA DÉCISION COMMUNE : seuls les bots votent. Appelée à la fin de 03 _dcConsensus (anc = la décision d'avant, gardée pour mesure).
   function decide(pair, voteOf, anc) {
     try {
       if (!actif() || typeof S === 'undefined' || !S || !bots().length) return null;
-      var numr = 0, den = 0, n = 0, top = [], B = {};
+      var numr = 0, den = 0, n = 0, top = [], B = {}, sw = 0, nw = 0;
+      bots().forEach(function (botId) { if (agent(botId)) { var r0 = voteBot(botId, pair, voteOf); B[botId] = r0; if (!r0.sansEquipe && !r0.muet) { sw += Math.max(0, r0.W); nw++; } } });
+      // [BOT FIBONACCI · 11/12/2026] un bot à lectures, sans disciple ni bilan encore : il pèse comme un bot MOYEN (la moyenne des poids de TOUS les autres
+      // bots, ceux qui ne pèsent rien compris — relecture séparée : la moyenne des seuls bots qui pèsent lui aurait donné le poids du meilleur) —
+      // il compte dès le départ, sans chiffre posé à la main ; dès FIT_MIN_N résultats, son propre bilan (0 s'il se trompe autant qu'il a raison)
+      Object.keys(B).forEach(function (b) { var r1 = B[b]; if (r1.sansEquipe && bilan(ligneBot(b).j) === null) r1.W = nw > 0 ? sw / nw : 0; });
       bots().forEach(function (botId) {
-        if (!agent(botId)) return;
-        var r = voteBot(botId, pair, voteOf);
-        B[botId] = r;
+        var r = B[botId]; if (!r) return;
         if (!(r.W > 0)) return;
         den += r.W;
         if (r.o) { numr += r.W * r.V; n++; top.push({ id: botId, c: r.W * r.V }); }
@@ -190,7 +208,7 @@
       if (!d || !d.bots || FRAIS[pair] !== 1) return null;      // pas la décision de CE battement, ou photo déjà prise (une ouverture par décision) : pas de photo
       FRAIS[pair] = 2;
       var P = { t: d.t, C: d.C, d: d.repli ? 0 : (d.C > 0 ? 1 : d.C < 0 ? -1 : 0), b: {} };
-      Object.keys(d.bots).forEach(function (b) { var r = d.bots[b]; P.b[b] = { o: r.o, a: (r.avis || []).map(function (x) { return [x[0], x[1]]; }) }; });
+      Object.keys(d.bots).forEach(function (b) { var r = d.bots[b]; P.b[b] = { o: r.o, a: (r.avis || []).map(function (x) { return [x[0], x[1]]; }) }; if (r.l) P.b[b].l = r.l.map(function (x) { return [x[0], x[1]]; }); });
       return P;
     } catch (e) { return null; }
   }
@@ -297,6 +315,8 @@
             else if (vb.s < 0) { var p = tsBouge(ba, -RETRAIT_MAX * vb.w, PLAFOND_BOT); lb.repris = num(lb.repris) - p; R.bots.repris++; R.bots.ts += p; }
           }
         }
+        // ses lectures (12c) : chacune jugée sur le sens qu'elle donnait — sa crédibilité auprès de son bot évolue à chaque résultat
+        (pb.l || []).forEach(function (x) { if (!x[1]) return; var vl = verdict(x[1]); if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w); });
         // ses disciples (ceux qui sont encore assis auprès de lui)
         (pb.a || []).forEach(function (x) {
           var id = x[0], o = x[1], da = agent(id);
@@ -418,8 +438,9 @@
   if (typeof window !== 'undefined') {
     window._bdDecide = decide; window._bdPhoto = photo; window._bdJuge = juge; window._bdGouverne = gouverne; window._bdAssis = assis;
     window._bdOpp = oppose; window._bdLigne = ligne; window._bdTient = tient; window._bdMuet = muet;
+    if (!window._bdLectures || typeof window._bdLectures !== 'object') window._bdLectures = {};   // lectures propres d'un bot : { botId: function (pair) → [[clé, sens], …] } (12c)
     window._bdRegle = { PAIE_MAX: PAIE_MAX, RETRAIT_MAX: RETRAIT_MAX, ECHELON: ECHELON, SERIE_ECHELON: SERIE_ECHELON, PLAFOND_DISCIPLE: PLAFOND_DISCIPLE, PLAFOND_BOT: PLAFOND_BOT,
-      enveloppe: enveloppe, voteBot: voteBot, credibilite: credibilite, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };
+      enveloppe: enveloppe, voteBot: voteBot, credibilite: credibilite, credLecture: credLecture, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };
   }
   if (typeof setInterval === 'function') {
     var boot = setInterval(function () { if (typeof window !== 'undefined' && window._stateReady === true) { clearInterval(boot); tenir(); } }, 500);
