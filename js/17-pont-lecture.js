@@ -1,4 +1,5 @@
 // ═══ [PONT DIRECT · 11/10/2026] VERSION 20261011a · LECTURE de l'app pour le pont (17b-pont-direct.js) · « go pont » (Rams, 11/10 00:25) ═══
+// [GO RE BOTS · 11/12/2026] etat.json « reel » : + valeur (€), soldes libres, prix USDC-EUR, base de l'armement, ventes — l'argent réel lisible d'un coup (aura_etat, aura_verifier_re)
 // Ce fichier ne fait que LIRE, et seulement quand le pont (17b) le lui demande. Il ne connaît NI le PAT NI le réseau : aucun fetch,
 // aucune minuterie durable, aucun écouteur, aucun accès à localStorage hors la clé « aura_throttle_log » (journal des arrêts de 00).
 //   • il n'écrit RIEN dans S, n'appelle AUCUNE fonction de l'app, jamais Math.random ;
@@ -211,7 +212,12 @@
       sur(o, 'reel', function () {   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo du lanceur (19e, serveur/reel.js) : lié, armé, positions, dernière erreur — aucun secret
         var r = lu(S0, 'reelBitvavo'); if (!r || typeof r !== 'object') return undefined;
         var rp = lu(r, 'pos'), re = lu(r, 'err');
-        return { lie: lu(r, 'lie') === true, arme: lu(r, 'arme') === true, pos: (rp && typeof rp === 'object') ? Object.keys(rp).slice(0, 12) : [], err: (re && typeof re === 'object') ? String(lu(re, 'm') || '').slice(0, 160) : null, t: ent(lu(r, 't')), v: String(lu(r, 'v') || '').slice(0, 12), ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(String(lu(r, 'ip'))) ? String(lu(r, 'ip')) : null };
+        return { lie: lu(r, 'lie') === true, arme: lu(r, 'arme') === true, pos: (rp && typeof rp === 'object') ? Object.keys(rp).slice(0, 12) : [], err: (re && typeof re === 'object') ? String(lu(re, 'm') || '').slice(0, 160) : null, t: ent(lu(r, 't')), v: String(lu(r, 'v') || '').slice(0, 12), ip: /^\d{1,3}(\.\d{1,3}){3}$/.test(String(lu(r, 'ip'))) ? String(lu(r, 'ip')) : null,
+          // [GO RE BOTS · 11/12/2026] l'ARGENT RÉEL dans etat.json : valeur du compte en € (calculée par le lanceur au prix Bitvavo), soldes libres, prix USDC-EUR,
+          // base de l'armement, nombre de ventes d'AURA — pour aura_etat et aura_verifier_re (le RE sans virtuel se vérifie sans demande à l'app)
+          valeur: num(lu(r, 'valeur')), eur: num(lu(lu(r, 'soldes'), 'EUR')), usdc: num(lu(lu(r, 'soldes'), 'USDC')), usdcEur: num(lu(r, 'usdcEur'), 4), soldesAt: ent(lu(r, 'soldesAt')),
+          k: (function () { var K = lu(r, 'K'); if (!K || typeof K !== 'object') return null; var v = num(lu(K, 'val')); return v === null ? num(lu(K, 'eur')) : v; })(),
+          ventes: (function () { var B = lu(r, 'bilan'), n = 0; if (B && typeof B === 'object') Object.keys(B).slice(0, 20).forEach(function (m) { n += ent(lu(lu(B, m), 'n')); }); return n; })() };
       });
       sur(o, 'perf', function () {   // le DERNIER de chaque journal (ces journaux sont plafonnés par l'app : leur longueur ne dit rien)
         var pl = lu(S0, 'perfLog'); if (!pl || typeof pl !== 'object') return undefined;
