@@ -6,13 +6,18 @@ Chaque bots donne des ts a son disciple qui trouve la reponse juste apres result
 Si un ficiples Agent n'ets pas prêt il peut répondre veto.
 Si le bot avais la réponse juste finzl il reçois 50 ts Jusqu'à cumulable max 1800. Ou il en perd 25 si il avait faux. »
 
+Correction de Rams (11/12 20:31) : « Point 4 il paye seulement le ou les diciples avec résultat positif dans le sens du vote pas le veto et celui qui avait faux. Un point de compétitivité doit être prévu entre diciples su meme bot et aussi une competitivite entre bots aussi. »
+
 ## Lecture de Claude (à corriger par Rams si elle trahit ses mots)
 1. **Qui vote** : seuls les BOTS votent la décision commune (ouvrir / fermer). Les disciples ne votent pas la décision : chacun conseille SON bot, dans sa spécialité.
 2. **Le bot juge ses disciples avant de voter** : il pèse la crédibilité de chaque analyse reçue, puis décide SEUL de son propre vote.
 3. **Veto** : un disciple qui n'est pas prêt répond « veto » (il s'abstient) : ni récompense, ni retrait.
-4. **Paie du disciple, par son bot, au résultat final** : juste → jusqu'à +50 T$ (plafond du disciple : 1 500 T$) ; faux → jusqu'à −25 T$.
+4. **Paie du disciple, par son bot, au résultat final** (corrigé par Rams à 20:31) : le bot paie SEULEMENT le ou les disciples dont l'avis allait dans le sens du vote ET dont le résultat est positif — jusqu'à +50 T$ (plafond du disciple : 1 500 T$). Le veto n'est pas payé. Celui qui avait faux n'est pas payé et perd jusqu'à 25 T$. Lecture de Claude pour le cas que ses mots ne disent pas : un disciple qui était CONTRE un trade qui a perdu n'est ni payé (aucun résultat positif dans son sens) ni repris.
 5. **Échelon = 75 T$** : 3 erreurs de suite (3 × 25) = un échelon perdu. Un 2e échelon perdu à la suite (6 erreurs de suite) : le bot prépare un remplaçant dans la pépinière. L'erreur suivante (la 7e) : le disciple est remplacé ; le remplaçant n'hérite QUE de ses résultats positifs.
 6. **Paie du bot** : juste au résultat final → +50 T$ (plafond du bot : 1 800 T$) ; faux → −25 T$.
+8. **Compétition** (demandée par Rams à 20:31 ; la forme est une PROPOSITION de Claude, pas ses mots) :
+   - entre les disciples d'un même bot : classement sur les T$ gagnés auprès de CE bot (justes − faux). Le 1er : son avis pèse le plus quand le bot juge avant de voter. Le dernier : premier sur la liste de remplacement.
+   - entre les bots : classement sur leurs T$ (justes − faux, au net après frais). Le 1er : son vote pèse le plus dans la décision commune, et il choisit le premier dans la pépinière (ce choix par rang existe déjà, *code* `js/12-bots-disciples.js:200`).
 7. Les chiffres (50, 25, 75, 1 500, 1 800, 3 erreurs) sont ceux de Rams : source de la règle `CLAUDE.md` 10 (« un chiffre posé à la main a une source »).
 
 ## Points que la lecture tranche, dits à Rams le 11/12
