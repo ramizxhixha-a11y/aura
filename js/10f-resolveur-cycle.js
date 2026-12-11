@@ -359,9 +359,8 @@ function _resolvePairCycleCore(pair, ps) {
     const hardTime=botPos._holdCycles>=maxHold*3;
     // [PHASE 1] sortie « Signal inversé » : poids des agents qui votent CONTRE la position SUR CETTE paire (ex : a.score global,
     // où les bots comptaient avec leur score de statut) ; bots/méta sans vote (0) ne pèsent plus au numérateur.
-    // [GO DISCIPLES · 11/12/2026] seuls les bots votent : la part du poids des BOTS qui votent contre la position (12b _bdOpp) ; règle débranchée : le calcul d'avant
-    const _bdO=(typeof window!=='undefined'&&typeof window._bdOpp==='function')?window._bdOpp(pair,posDir):null;
-    const oppWeight=(_bdO!==null)?_bdO:S.agents.filter(a=>{const _va=_voteOf(a);const ad=_va>0.05?1:_va<-0.05?-1:0;return ad!==0&&ad!==posDir;}).reduce((s,a)=>s+(a.fitness||1),0)/totalFitness;
+    // [GO DISCIPLES · 11/12/2026] seuls les bots votent : la part du poids des BOTS qui votent contre la position (12b _bdOpp) ; règle débranchée ou aucun bot avec un poids (null) : le calcul d'avant
+    const oppWeight=(typeof _bdOpp==='function'&&_bdOpp(pair,posDir)!==null)?_bdOpp(pair,posDir):S.agents.filter(a=>{const _va=_voteOf(a);const ad=_va>0.05?1:_va<-0.05?-1:0;return ad!==0&&ad!==posDir;}).reduce((s,a)=>s+(a.fitness||1),0)/totalFitness;
     const consRev=oppWeight>0.75&&effectiveConviction>0.55;
 
     const canBotClose = S.botAutoMode !== false;
@@ -648,7 +647,7 @@ function _resolvePairCycleCore(pair, ps) {
 
   const pt=pxTxt(pair,ps.price), tt=pxTxt(pair,tpE), st=pxTxt(pair,slE);   // [GO AFFICHAGE 3 · 15/11/2026] (n° 86b) le texte du prix de l'écran (02 pxTxt) — avant : l'entier tronqué sous dec 4 (« BOT … @0 »)
   S.chainLog.push({icon:side==='long'?'🟢':'🔴',
-    desc:`BOT ${side.toUpperCase()} ${pair} @${pt}${np._reDemande ? ' · achat demandé à Bitvavo' : ''} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + ' voix) ' : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
+    desc:`BOT ${side.toUpperCase()} ${pair} @${pt}${np._reDemande ? ' · achat demandé à Bitvavo' : ''} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + (_dcR.mode === 'bots' ? ' bots) ' : ' voix) ') : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
     hash:rndHash(),time:nowStr()});
   showToast(`🤖 Bot ${side.toUpperCase()} ${pair} · AT${atScore>=0?'+':''}${(atScore*100).toFixed(0)}% AF${fundScore>=0?'+':''}${(fundScore*100).toFixed(0)}% · ${(effectiveConviction*100).toFixed(0)}%`);
 

@@ -1567,9 +1567,7 @@ function learnFromOutcome(source, pnlPct, pair) {
   try { if (typeof _fitHzFirst === 'function') _fitHzFirst(); } catch(e) {}
 
   // ── Déclenchement évolution si agent très faible ──────────
-  // [GO DISCIPLES · 11/12/2026] un disciple ASSIS n'est plus recyclé par l'Évolueur : c'est son bot qui le garde ou le remplace (12b) ; l'Évolueur
-  // travaille la pépinière (la relève). Règle débranchée : tous les sièges, comme avant.
-  const sorted = [...S.agents].filter(a=>!a.isBot&&!a.isMeta&&!(typeof window!=='undefined'&&typeof window._bdAssis==='function'&&window._bdAssis(a.id))).sort((a,b)=>a.fitness-b.fitness);
+  const sorted = [...S.agents].filter(a=>!a.isBot&&!a.isMeta).sort((a,b)=>a.fitness-b.fitness);
   // v6.8: évolution infinie & agressive — déclenchement permanent
   // [ÉVOLUTION APPRISE · 28/09/2026] _evoOk : le niveau appris (gain / nuisance) quand il est prouvé, sinon le nombre posé à la main de chaque déclencheur (150, aucun, 300) ;
   // le déclencheur est transmis (A / B / C) : chaque évolution jugée devient une observation de la règle
@@ -6652,12 +6650,7 @@ function _dcConsensus(pair, voteOf, composite) {
   const fin = A => { A.top.sort((x, y) => Math.abs(y.c) - Math.abs(x.c)); return { C: A.den > 0 ? Math.max(-1, Math.min(1, A.num / A.den)) : 0, n: A.n, den: A.den, top: A.top.slice(0, 3) }; };
   const O = fin(P.o), H = fin(P.h), mode = _vjMode(), L = (mode === 'hz') ? H : O;
   try { const ps = S.pairStates && S.pairStates[pair]; if (ps) ps._dcVj = { t: Date.now(), v: snap, C1: O.C, Ch: H.C }; } catch (e) {}
-  const _anc = { C: L.C, n: L.n, den: L.den, top: L.top, C1: O.C, Ch: H.C, mode: mode };
-  // [GO DISCIPLES · 11/12/2026] SEULS LES BOTS VOTENT (Rams 11/12 20:19, REGLE-BOTS-DISCIPLES.md) : la décision commune est celle des 9 bots, chacun
-  // ayant pesé les avis de SES disciples (12b _bdDecide). Les deux pesées d'avant restent calculées ci-dessus et notées (ps._dcVj : bilan des voix
-  // aux horizons, garde-fou) — rien n'est effacé de la mesure. Règle débranchée (S.bdRegle.on = 0) ou aucun bot avec un poids : la décision d'avant.
-  try { if (typeof window !== 'undefined' && typeof window._bdDecide === 'function') { const _B = window._bdDecide(pair, voteOf, _anc); if (_B) return _B; } } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} }
-  return _anc;
+  return { C: L.C, n: L.n, den: L.den, top: L.top, C1: O.C, Ch: H.C, mode: mode };
 }
 // Composite jugé comme un agent : sens de sa valeur au moment du pari contre le mouvement survenu ensuite (EV / RE seulement).
 function _dcJudgeComposite(comp, movePct, decay) {
@@ -7363,9 +7356,6 @@ function _fitHz(a) {
 // 'hz' ; sinon (et bots / méta / composite) sa fenêtre de jugements ; null = pas de preuve, la valeur en place reste (fitness de naissance).
 function _fitCurrent(a) {
   if (!a) return null;
-  // [GO DISCIPLES · 11/12/2026] le T$ d'un bot de la règle et d'un disciple ASSIS est tenu par la règle (12b : paie et retrait de son bot au résultat
-  // final) : la mesure ne le recalcule plus — la valeur en place EST sa fitness. En pépinière (et règle débranchée) : la mesure, comme avant.
-  try { if (typeof window !== 'undefined' && typeof window._bdGouverne === 'function' && window._bdGouverne(a) && isFinite(Number(a.fitness))) return Number(a.fitness); } catch (e) {}
   if (_fjMode() === 'hz') { const f = _fitHz(a); if (f !== null) return f; }
   return _fitOf(Array.isArray(a._judgments) ? a._judgments : [], _fitWindow());
 }

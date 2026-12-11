@@ -1,4 +1,4 @@
-# RÈGLE BOTS / DISCIPLES — édictée par Rams le 11/12/2026 (20:19) — PAS ENCORE DANS LE CODE (mission « go disciples », `SUIVI-RAMS.md` S20)
+# RÈGLE BOTS / DISCIPLES — édictée par Rams le 11/12/2026 (20:19) — DANS LE CODE depuis le token `20261211g` (« Go disiples » 20:42 ; `js/12b-regle-disciples.js`, `banc-disciples.js` ; `SUIVI-RAMS.md` S20)
 
 ## Ses mots (tels quels)
 « Chaqu'un des bot a ses agents disciples spécialiser pour son domaine spécifique dedier. Seulement les bots votents pour une decisions final commune à prendre. C'est le bot qui décide de la décision final du résultat du vote qui lui concerne. En analysant les votes de ses disciples, il décides de lui meme avant de voter la crédibilité de l'analyses fournis pzs ses diciples avant vote.
@@ -30,5 +30,20 @@ Correction de Rams (11/12 20:31) : « Point 4 il paye seulement le ou les dicipl
 3. **Le veto est gratuit** : un disciple qui répond toujours veto ne perd jamais et n'est jamais remplacé. RÈGLE : le veto ne coûte pas de T$, mais il compte au classement (qui ne se prononce pas ne monte pas).
 4. **« Pas suivi = rien » enferme un bon disciple** : s'il avait raison sans être suivi, le bot n'en garde aucune trace → il continue de ne pas l'écouter. Et seuls les trades PRIS paient : dire « n'ouvre pas » à raison ne rapporte jamais, ce qui pousse à trop trader (frais). RÈGLE : aucun T$ (sa règle), mais le bot note « avait raison sans être suivi » dans la crédibilité du disciple pour le vote suivant.
 
-## Ce que l'app fait aujourd'hui (*code* `js/12-bots-disciples.js`, en-tête du 15/08 et du 16/09)
-3 sièges de disciples par bot, pépinière ≥ 7, succession quand l'Évolueur recycle un disciple (l'héritier reprend TOUT le savoir) ; plus aucun versement de T$ du bot à ses disciples depuis le 16/09 (redistribution retirée) ; la richesse d'un siège suit une formule (350 + 1 000 × espérance nette, 16/09). Qui vote exactement au consensus (10f) : à relire au début de « go disciples », avant d'écrire une ligne.
+## Ce que le code fait (20261211g — *code* `js/12b-regle-disciples.js`, *test* `banc-disciples.js`)
+- **Qui vote** : les 9 bots, et eux seuls (03 `_dcConsensus` rend la décision de 12b `_bdDecide`). Un analyste assis conseille SON bot ; en pépinière il ne vote plus. L'analyse technique + fondamentale (« composite ») et le « marché » ne votent plus non plus ; ils restent mesurés.
+- **Vote d'un bot** : l'avis de chacun de ses disciples sur la paire × la crédibilité qu'il lui donne (son bilan auprès de CE bot, suivi ou non ; avant 5 résultats : son poids mesuré), plus sa propre lecture pour le Scalper, l'Arbitrage et le DCA. Veto = |vote| < 0,03 : il retient son bot.
+- **Poids d'un bot** dans la décision : son bilan (justes − faux, pesés par la taille) ; avant 5 résultats : la crédibilité moyenne de son équipe.
+- **Résultat final** = la fermeture de la position prise sur la décision (EV et RE ; pas une urgence ni un palier), au net après frais. Paie jusqu'à 50, retrait jusqu'à 25, à la taille du net (1 ATR de la paire = plein tarif). Plafonds 1 500 / 1 800, plancher 50.
+- **Série** : 3 erreurs de suite = un échelon (journal 📉) ; 6 = remplaçant préparé (🌱) ; la 7e = remplacé (🎓), l'héritier reprend les seuls résultats positifs ; le sortant retourne en pépinière.
+- **Compétition** : rang de chaque disciple auprès de son bot (T$ gagnés sur la période, veto pour départager) et rang de chaque bot — affichés sous leur nom, page Agents. Fin de période (la fenêtre de la fitness : 60 résultats, apprise) : le dernier sort s'il n'a rien gagné.
+- **Les T$** (`a.fitness`) d'un bot et d'un disciple assis : seule la règle y touche (03 `_fitCurrent`). L'Évolueur ne recycle plus un disciple assis : il travaille la pépinière.
+- **Débrancher** (réversible) : `S.bdRegle.on = 0`.
+
+## Choix de lecture faits par Claude en codant — à corriger par Rams s'ils trahissent sa règle
+1. **Un bot qui avait raison CONTRE la décision des autres** : aucun T$, noté dans son poids (la même règle que pour un disciple pas suivi, 20:34).
+2. **Échelon** : compté à 3 erreurs de suite, même quand les trois retraits font moins de 75 T$ (remède 1) ; rien n'est retiré en plus.
+3. **Dernier du classement** : il sort seulement s'il n'a RIEN gagné sur la période — un disciple qui gagne n'est pas renvoyé.
+4. **Aucun bot n'a de poids** (aucun disciple assis avec un bilan positif) : la décision d'avant reste en service, les avis sont jugés quand même ; les bots reprennent dès qu'un bilan existe. La règle ne fait jamais taire le système.
+5. **Au départ** chacun garde ses T$ du jour (rien n'est effacé) : un disciple peut être au-dessus de son bot tant que les bots n'ont pas gagné les leurs.
+6. **L'école (AA)** : mêmes bots, même vote ; aucune paie (elle ne note pas, 17/09).

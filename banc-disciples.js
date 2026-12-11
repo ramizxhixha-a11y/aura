@@ -3,7 +3,8 @@
 //   A · la décision : seuls les bots votent ; le bot pèse ses disciples (crédibilité) ; veto ; poids des bots ; repli sans poids ; signal inversé
 //   B · le résultat final : net après frais, paie ≤ 50 / retrait ≤ 25 à la taille, plafonds 1 500 / 1 800, veto, « juste sans être suivi »,
 //       série, échelon, préparation, remplacement (résultats positifs seuls), fin de période, école et écran muets
-//   C · les T$ : 03 _fitCurrent rend la valeur en place pour un bot / un disciple assis ; l'Évolueur ne recycle pas un disciple assis ; branchements
+//   C · les T$ : 03 _fitCurrent rend la valeur en place pour un bot / un disciple assis ; l'Évolueur ne recycle pas un disciple assis ; branchements.
+//       03 n'est PAS retouché : 12b enveloppe ses trois portes (_dcConsensus, _fitCurrent, _evoOk), comme 18b enveloppe _thLevel
 //   D · TÉMOINS : chaque mutant retire UNE règle — le scénario doit le voir
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
@@ -31,7 +32,7 @@ const s02 = rd('js/02-state-init.js'), s09c = rd('js/09c-auto-open.js'), s10f = 
 const s19c = rd('js/19c-lien.js'), html = rd('AURA8_v118.html');
 const BOTS = ['exec_bot_v1', 'risk_bot_v1', 'arb_bot_v1', 'scalper_bot_v1', 'fiscal_bot_v1', 'dca_bot_v1', 'rescue_bot_v1', 'rebalance_bot_v1', 'smart_sizer_v1'];
 const SRC12 = ['_assignableHybrids', '_allSeatIds', '_pepiniere'].map(n => fnSrc(s12, n)).join('\n');
-const SRC03 = ['_fitWindow', '_fitScale', '_fitProven', '_fitOf', '_fitCurrent', '_dcConsensus'].map(n => fnSrc(s03, n)).join('\n');
+const SRC03 = ['_fitWindow', '_fitScale', '_fitProven', '_fitOf', '_fitCurrent', '_dcConsensus', '_evoOk'].map(n => fnSrc(s03, n)).join('\n');
 
 // Un monde : 9 bots, des analystes « Hybrid » (assis ou en pépinière). m = poids mesuré (03) d'un analyste ; votes = vote sur la paire.
 function monde(src12b, opt) {
@@ -43,7 +44,7 @@ function monde(src12b, opt) {
   const c = { S, Math, Number, Object, Array, JSON, isFinite, String, Date, Set, console, window: {}, votes, env, FIT_WINDOW: 60, FIT_MIN_N: 5, FIT_KEEP: 240,
     _DISCIPLE_BOTS: BOTS.slice(), _DC_BOTS: ['scalper_bot_v1', 'arb_bot_v1', 'dca_bot_v1'], ROSTER_TIERS: { guardians: [] },
     _dcMerit: a => (a && a._m) || 0, _dcMeritHz: id => (id in env.hz ? env.hz[id] : null), _vjMode: () => env.mode, _fjMode: () => 'bg', _fitHz: () => null,
-    _botView: (b) => (env.view[b] ? { dir: env.view[b] } : null), _botAtrPct: () => env.atr, _coutPairePct: () => env.cout, _mktOn: () => false, _dcVoice: () => ({ _judgments: [] }),
+    _botView: (b) => (env.view[b] ? { dir: env.view[b] } : null), _botAtrPct: () => env.atr, _coutPairePct: () => env.cout, _mktOn: () => false, _dcVoice: () => ({ _judgments: [] }), _evoLevels: () => null,
     nowStr: () => 'hh:mm', rndHash: () => 'h' };
   vm.createContext(c);
   vm.runInContext(SRC12 + '\n' + SRC03, c);
@@ -231,17 +232,21 @@ T('C1 · 03 _fitCurrent (vraie) : bot de la règle et disciple ASSIS → la vale
   const fc = id => vm.runInContext('_fitCurrent(S.agents.find(a => a.id === ' + JSON.stringify(id) + '))', w.c);
   assert.strictEqual(fc('d1'), 777); assert.strictEqual(fc('exec_bot_v1'), 777);
   assert.strictEqual(fc('p1'), 50, 'pépinière : 6 jugements faux → mesure (50)');
-  w.c.window._bdRegle.tenir(); w.R().on = 0; assert.strictEqual(fc('d1'), 50, 'témoin : règle débranchée → la mesure reprend');
+  // l'Évolueur (vraie _evoOk de 03, enveloppée) : un disciple assis n'est pas recyclable par un déclencheur automatique ; la pépinière l'est
+  const eo = (id, d) => vm.runInContext('_evoOk(S.agents.find(a => a.id === ' + JSON.stringify(id) + '), ' + d + ')', w.c);
+  w.ag('d1').fitness = 10; w.ag('p1').fitness = 10;
+  assert.strictEqual(eo('d1', 150), false, 'disciple assis à 10 T$ : pas recyclé par l\'Évolueur'); assert.strictEqual(eo('p1', 150), true, 'pépinière à 10 T$ : recyclable');
+  w.c.window._bdRegle.tenir(); w.R().on = 0; assert.strictEqual(fc('d1'), 50, 'témoin : règle débranchée → la mesure reprend'); assert.strictEqual(eo('d1', 150), true, 'témoin : règle débranchée → recyclable');
 });
-T('C2 · BRANCHEMENTS : 03 (décision, évolution sans les assis), 02 (jugement hors urgence, avec le %), 09c (photo), 10f (signal inversé), sauvegarde + manifeste, écrans, page (12b après 12), libellés', () => {
-  assert.ok(/window\._bdDecide\(pair, voteOf, _anc\); if \(_B\) return _B;/.test(s03));
-  assert.ok(/const sorted = \[\.\.\.S\.agents\]\.filter\(a=>!a\.isBot&&!a\.isMeta&&!\(typeof window!=='undefined'&&typeof window\._bdAssis==='function'&&window\._bdAssis\(a\.id\)\)\)/.test(s03));
+T('C2 · BRANCHEMENTS : 03 enveloppé sans être retouché (trois portes, une fois, l\'originale gardée), 02 (jugement hors urgence, avec le %), 09c (photo), 10f (signal inversé), sauvegarde + manifeste, écrans, page (12b après 12), libellés', () => {
+  assert.ok(!/_bd[A-Z]/.test(s03), '03 ne connaît pas la règle : elle l\'enveloppe');
+  { const w0 = simple(); ['_dcConsensus', '_fitCurrent', '_evoOk'].forEach(n => assert.ok(w0.c[n]._bd === true && typeof w0.c[n]._avant === 'function' && !w0.c[n]._avant._bd, n + ' enveloppée')); assert.strictEqual(w0.c.window._bdRegle.enveloppe(), 0, 'une seule fois'); }
   assert.ok(/if \(!_urg && typeof window\._bdJuge === 'function'\) window\._bdJuge\(pos, realisedUsd, realisedPct\);/.test(s02));
   assert.ok(/_bd:\s+\(\(typeof window\._bdPhoto === 'function'\) \? window\._bdPhoto\(pair, side\) : null\),/.test(s09c));
-  assert.ok(/const oppWeight=\(_bdO!==null\)\?_bdO:S\.agents\.filter/.test(s10f));
+  assert.ok(/const oppWeight=\(typeof _bdOpp==='function'&&_bdOpp\(pair,posDir\)!==null\)\?_bdOpp\(pair,posDir\):S\.agents\.filter/.test(s10f));
   assert.ok(/bdRegle:\s+S\.bdRegle\s+\|\| null,/.test(s9b1) && /snap\.bdRegle\.v === 1\) S\.bdRegle = snap\.bdRegle;/.test(s9b2));
   const man = s9b2.slice(s9b2.indexOf('window._APPLYSNAP_MANIFEST')); assert.ok(/'bdRegle'/.test(man.slice(0, man.indexOf('];'))), 'manifeste');
-  assert.ok(/'botDisciples', 'discipleTasks', 'bdRegle'\];/.test(s19c));
+  assert.ok(/CLES_S\.push\('botDisciples', 'discipleTasks', 'bdRegle'\);/.test(s19c));
   const i12 = html.indexOf('js/12-bots-disciples.js'), i12b = html.indexOf('js/12b-regle-disciples.js'), i13 = html.indexOf('js/13-veille-ecran.js');
   assert.ok(i12 > 0 && i12b > i12 && i13 > i12b, '12b chargé juste après 12');
   assert.strictEqual((s12.match(/window\._bdLigne\(a\)/g) || []).length, 2);
@@ -264,6 +269,7 @@ const scen = {
   periode: src => { const w = simple(src); w.S.fitWindowRule = { armed: true, window: 10 }; for (let i = 0; i < 10; i++) tour(w, { d1: 0.5, d2: 0.01, d3: 0.5 }, 'long', 2); return w.S.botDisciples.exec_bot_v1.indexOf('d2') === -1; }
 };
 const mutants = [
+  ['pepiniere', 'la décision commune n\'est plus enveloppée (tous les analystes revotent)', 'c1._bd = true; c1._avant = c0; G._dcConsensus = c1; n++;', 'n++;'],
   ['suivi', 'payé même quand son bot a voté contre lui', 'if (o === sd && pb.o === sd) { var gd', 'if (o === sd) { var gd'],
   ['frais', 'frais oubliés (brut pris pour net)', 'var net = reel ? brut : brut - cout;', 'var net = brut;'],
   ['ecole', 'l\'école note', "S.tradingMode === 'sim' || ecran()", 'ecran()'],

@@ -27,7 +27,9 @@
 //     le premier dans la pépinière (12 _ensureDisciples, inchangé).
 // LES T$ : pour un bot de la règle et pour un disciple ASSIS, a.fitness (le T$ affiché partout) n'est plus recalculée par la mesure (03
 // _fitCurrent rend la valeur en place) : seule la règle y touche. Un analyste en pépinière garde sa note mesurée, comme avant. L'Évolueur
-// ne recycle plus un disciple assis (03 learnFromOutcome) : c'est son bot qui décide de le garder ou de le remplacer.
+// ne recycle plus un disciple assis par un déclencheur automatique (03 _evoOk) : c'est son bot qui décide de le garder ou de le remplacer.
+// 03 N'EST PAS RETOUCHÉ : ses trois portes (_dcConsensus, _fitCurrent, _evoOk) sont ENVELOPPÉES ici, comme 18b enveloppe _thLevel — les
+// bancs qui épinglent le texte de 03 restent vrais, et débrancher la règle rend chaque porte telle qu'elle est écrite dans 03.
 // Chiffres : 50, 25, 75, 3, 1 500, 1 800 = ceux de Rams (REGLE-BOTS-DISCIPLES.md). 0,03, FIT_MIN_N, la fenêtre : règles déjà en service (03).
 // Débrancher (réversible, rien n'est effacé) : S.bdRegle.on = 0 → la décision et les notes reviennent à 03 telles qu'avant.
 (function () {
@@ -313,14 +315,49 @@
     } catch (e) { return ''; }
   }
 
+  // ENVELOPPES des trois portes de 03 (une fois chacune ; l'originale reste sous ._avant)
+  var G = (typeof globalThis !== 'undefined') ? globalThis : window;
+  function enveloppe() {
+    var n = 0;
+    try {
+      var c0 = G._dcConsensus;   // la décision commune : celle des bots ; les pesées d'avant restent calculées et notées par l'originale (ps._dcVj)
+      if (typeof c0 === 'function' && !c0._bd) {
+        var c1 = function (pair, voteOf, composite) {
+          var anc = c0.apply(this, arguments);
+          try { var B = decide(pair, voteOf, anc); if (B) return B; } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} }
+          return anc;
+        };
+        c1._bd = true; c1._avant = c0; G._dcConsensus = c1; n++;
+      }
+      var f0 = G._fitCurrent;    // la fitness « telle qu'elle doit être » d'un bot de la règle ou d'un disciple assis = la valeur en place (son T$)
+      if (typeof f0 === 'function' && !f0._bd) {
+        var f1 = function (a) {
+          try { if (gouverne(a) && isFinite(Number(a.fitness))) return Number(a.fitness); } catch (e) {}
+          return f0.apply(this, arguments);
+        };
+        f1._bd = true; f1._avant = f0; G._fitCurrent = f1; n++;
+      }
+      var e0 = G._evoOk;         // un disciple assis n'est pas recyclé par un déclencheur automatique de l'Évolueur (A à E) ; « Faire évoluer » de Rams ne passe pas par ici
+      if (typeof e0 === 'function' && !e0._bd) {
+        var e1 = function (a, dflt) {
+          try { if (a && assis(a.id)) return false; } catch (e) {}
+          return e0.apply(this, arguments);
+        };
+        e1._bd = true; e1._avant = e0; G._evoOk = e1; if (typeof window !== 'undefined') window._evoOk = e1; n++;
+      }
+    } catch (e) {}
+    return n;
+  }
+  enveloppe();
+
   if (typeof window !== 'undefined') {
     window._bdDecide = decide; window._bdPhoto = photo; window._bdJuge = juge; window._bdGouverne = gouverne; window._bdAssis = assis;
     window._bdOpp = oppose; window._bdLigne = ligne;
     window._bdRegle = { PAIE_MAX: PAIE_MAX, RETRAIT_MAX: RETRAIT_MAX, ECHELON: ECHELON, SERIE_ECHELON: SERIE_ECHELON, PLAFOND_DISCIPLE: PLAFOND_DISCIPLE, PLAFOND_BOT: PLAFOND_BOT,
-      voteBot: voteBot, credibilite: credibilite, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };
+      enveloppe: enveloppe, voteBot: voteBot, credibilite: credibilite, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };
   }
   if (typeof setInterval === 'function') {
     var boot = setInterval(function () { if (typeof window !== 'undefined' && window._stateReady === true) { clearInterval(boot); tenir(); } }, 500);
-    setInterval(function () { if (typeof window !== 'undefined' && window._stateReady === true) tenir(); }, 20000);
+    setInterval(function () { enveloppe(); if (typeof window !== 'undefined' && window._stateReady === true) tenir(); }, 20000);
   }
 })();
