@@ -354,7 +354,7 @@ const mutants = [
   ['taille', 'paie au nombre (plein tarif toujours)', "return (atr > 0) ? Math.max(0.01, Math.min(1, Math.abs(pct) / atr)) : 1;", "return 1;"],
   ['unefois', 'jugée deux fois', "if (!P || !P.b || P.fait) return null;", "if (!P || !P.b) return null;"],
   ['nonsuivi', '« juste sans être suivi » pas noté', "return contre > 0 ? { s: 1, w: taille(contre) } : null;", "return null;"],
-  ['periode', 'fin de période sans remplacement', "if (d.entier && !(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id,", "if (false) remplacer(botId, d.id,"]
+  ['periode', 'fin de période sans remplacement', "if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id,", "if (false) remplacer(botId, d.id,"]
 ];
 T('D0 · les scénarios témoins passent sur le VRAI code ; la pépinière ne vote pas (mutant de 03 : crochet retiré → elle revote)', () => {
   Object.keys(scen).forEach(k => assert.strictEqual(scen[k](s12b), true, 'scénario ' + k + ' sur le vrai code'));

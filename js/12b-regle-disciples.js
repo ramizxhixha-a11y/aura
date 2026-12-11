@@ -258,7 +258,7 @@
       var cl = classement(botId);
       // le dernier sort s'il a été assis TOUTE la période, n'y a rien gagné et n'a pas eu raison plus souvent que tort (remède 4 : « juste sans être suivi » compte)
       var el = cl.filter(function (x) { return x.entier; });
-      if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (d.entier && !(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
+      if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
       sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
     });
     E.per.n = 0; E.per.k = num(E.per.k) + 1;
