@@ -300,20 +300,23 @@ T('F1 · un 10e bot « Bot Fibonacci », dans la liste des bots de la règle ; s
   assert.ok(a && a.isBot && a.fitness === 350 && w.c._DISCIPLE_BOTS.indexOf('fib_bot_v1') === 9 && w.S.agents.filter(x => x.id === 'fib_bot_v1').length === 1);
   w.c.window._botFib.assure(); assert.strictEqual(w.S.agents.filter(x => x.id === 'fib_bot_v1').length, 1, 'une seule fois');
   const L = JSON.parse(JSON.stringify(w.c.window._botFib.lectures('A/USDT')));
-  assert.strictEqual(L.length, 10); assert.deepStrictEqual(L.filter(x => x[1]), [['1h/55', 1]], JSON.stringify(L));
+  assert.strictEqual(L.length, 10); assert.deepStrictEqual(L.filter(x => x[1] !== null), [['1h/21', 0], ['1h/55', 1]], '1 h lisible (21 : lit et se tait ; 55 : LONG), les 4 autres unités sans série : illisibles (null) → ' + JSON.stringify(L));
+  w.S.realCandles['A/USDT']['1h'].push({ ts: Date.now() - 500, o: 1, h: 9999, l: 0.01, c: 5000 }); assert.strictEqual(w.c.window._botFib.lectures('A/USDT').filter(x => x[0] === '1h/55')[0][1], 1, 'la bougie en cours (aberrante) n\'est pas lue');
   assert.strictEqual(w.c.window._bdGouverne(a), true, 'ses T$ sont tenus par la règle');
   w.S.realCandles['A/USDT']['1h'] = bougies(3600000, Date.now() - 1000 - 60000); w.S.realCandles['A/USDT']['1h'][30]._gap = true;
-  assert.ok(w.c.window._botFib.lectures('A/USDT').every(x => x[1] === 0), 'un bouche-trou dans la fenêtre : la lecture se tait');
+  assert.ok(w.c.window._botFib.lectures('A/USDT').filter(x => x[0] === '1h/55')[0][1] === null && w.c.window._botFib.lectures('A/USDT').filter(x => x[0] === '1h/21')[0][1] === 0, 'un bouche-trou dans la fenêtre de 55 : illisible ; la fenêtre de 21, sans trou, lit encore');
   w.S.realCandles['A/USDT']['1h'] = bougies(3600000, Date.now() - 2 * 3600000);
-  assert.ok(w.c.window._botFib.lectures('A/USDT').every(x => x[1] === 0), 'la dernière bougie close manque : périmé, elle se tait');
+  assert.ok(w.c.window._botFib.lectures('A/USDT').every(x => x[1] === null), 'la dernière bougie close manque : périmé, illisible');
   w.S.realCandles['A/USDT']['1h'] = bougies(3600000, Date.now() - 1000 - 120000); w.S.tradingMode = 'sim';
   assert.strictEqual(w.c.window._botFib.lectures('A/USDT'), null, 'école : il se tait');
 });
-T('F2 · IL COMPTE DANS LA DÉCISION : son vote = ses lectures (1 sur 10 dit LONG → +0,1) ; sans bilan il pèse comme un bot MOYEN (moyenne des autres : 0,4) ; photographié avec ses lectures', () => {
+T('F2 · IL COMPTE DANS LA DÉCISION : son vote = ses lectures LISIBLES (2 lisent, 1 dit LONG → +0,5 ; les séries illisibles ne le retiennent pas) ; sans bilan il pèse comme un bot MOYEN (moyenne de TOUS les autres : 0,8 / 9) ; photographié avec ses lectures ; école : il ne pèse pas', () => {
   const w = fibMonde(s12b); Object.assign(w.votes, { d1: 0.5, d2: 0.5, d3: -0.5 });
   const r = w.decide(), b = w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1;
-  assert.ok(pres(b.V, 0.1) && b.o === 1 && pres(b.W, 0.4), JSON.stringify({ V: b.V, W: b.W }));
-  assert.ok(pres(r.C, (0.4 * 0.5 - 0.4 * 0.5 + 0.4 * 0.1) / 1.2) && r.n === 3, 'exec + et risk − s\'annulent : c\'est lui qui fait pencher la décision → ' + r.C);
+  assert.ok(pres(b.V, 0.5) && b.o === 1 && pres(b.W, 0.8 / 9), JSON.stringify({ V: b.V, W: b.W }));
+  assert.ok(pres(r.C, (0.4 * 0.5 - 0.4 * 0.5 + (0.8 / 9) * 0.5) / (0.8 + 0.8 / 9)) && r.n === 3, 'exec + et risk − s\'annulent : c\'est lui qui fait pencher la décision → ' + r.C);
+  { const wa = fibMonde(s12b); wa.R(); wa.c.window._bdRegle.tenir(); wa.R().bots.fib_bot_v1 = { j: [1, 1, 1, 1, 1].map(() => ({ s: 1, w: 1 })) }; wa.S.tradingMode = 'sim'; Object.assign(wa.votes, { d1: 0.5, d2: 0.5, d3: 0.5 }); const ra = wa.decide();
+    assert.ok(wa.S.pairStates['A/USDT']._bd.bots.fib_bot_v1.W === 0 && pres(ra.C, 0.5), 'école : même avec un bilan gagné en EV, il ne pèse pas au diviseur → ' + ra.C); }
   const p = w.ouvre('long'); assert.deepStrictEqual(JSON.parse(JSON.stringify(p._bd.b.fib_bot_v1.l.filter(x => x[1]))), [['1h/55', 1]]);
 });
 T('F3 · IL ÉVOLUE EN CONTINU : payé et repris comme un bot ; après 5 résultats son poids = SON bilan ; une lecture qui se trompe autant qu\'elle a raison s\'éteint (crédibilité 0) et ne porte plus son vote', () => {
@@ -323,9 +326,9 @@ T('F3 · IL ÉVOLUE EN CONTINU : payé et repris comme un bot ; après 5 résult
   assert.ok(w.R().lect['fib_bot_v1|1h/55'].j.length === 5 && pres(w.c.window._bdRegle.credLecture('fib_bot_v1', '1h/55'), 1) && pres(w.c.window._bdRegle.credLecture('fib_bot_v1', '4h/21'), 1));
   w.decide(); assert.ok(pres(w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1.W, 1), 'son propre bilan (5 justes) : poids 1');
   for (let i = 0; i < 5; i++) tour(w, { d1: 0.5, d2: 0.5, d3: 0.5 }, 'long', -2);
-  assert.ok(pres(w.ag('fib_bot_v1').fitness, 525), '3 fois faux (−75 T$), puis il ne vote plus : sa lecture perd son crédit, son vote passe sous 0,03 → ' + w.ag('fib_bot_v1').fitness);
+  assert.ok(pres(w.ag('fib_bot_v1').fitness, 475), '5 fois faux : −125 T$ → ' + w.ag('fib_bot_v1').fitness);
   assert.strictEqual(w.c.window._bdRegle.credLecture('fib_bot_v1', '1h/55'), 0, 'lecture 1 h / 55 : 5 justes, 5 fausses → éteinte');
-  w.decide(); const b = w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1; assert.ok(b.V === 0 && b.o === 0 && pres(b.W, 0.25), 'il ne porte plus ce vote ; son poids = son bilan (5 justes, 3 faux) : ' + JSON.stringify({ V: b.V, W: b.W }));
+  w.decide(); const b = w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1; assert.ok(b.V === 0 && b.o === 0 && b.W === 0, 'il ne porte plus ce vote, et son bilan (5 justes, 5 faux) ne pèse plus : ' + JSON.stringify({ V: b.V, W: b.W }));
 });
 
 // ── C · LES T$ ET LES BRANCHEMENTS ──
@@ -362,7 +365,7 @@ T('C2 · BRANCHEMENTS : 03 enveloppé sans être retouché (trois portes, une fo
 
 // ── D · TÉMOINS : chaque mutant retire UNE règle ; le scénario qui la garde doit le voir ──
 const scen = {
-  fibmoyen: src => { const w = fibMonde(src); Object.assign(w.votes, { d1: 0.5, d2: 0.5, d3: -0.5 }); const r = w.decide(); return pres(w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1.W, 0.4) && r.C > 0; },
+  fibmoyen: src => { const w = fibMonde(src); Object.assign(w.votes, { d1: 0.5, d2: 0.5, d3: -0.5 }); const r = w.decide(); return pres(w.S.pairStates['A/USDT']._bd.bots.fib_bot_v1.W, 0.8 / 9) && r.C > 0; },
   fibevolue: src => { const w = fibMonde(src); for (let i = 0; i < 5; i++) tour(w, { d1: 0.5, d2: 0.5, d3: 0.5 }, 'long', 2); for (let i = 0; i < 5; i++) tour(w, { d1: 0.5, d2: 0.5, d3: 0.5 }, 'long', -2); return w.c.window._bdRegle.credLecture('fib_bot_v1', '1h/55') === 0; },
   fit: src => { const w = simple(src); w.ag('d1')._judgments = [1, 1, 1, 1, 1, 1].map(() => ({ s: -1, w: 1 })); w.ag('d1').fitness = 777; return vm.runInContext("_fitCurrent(S.agents.find(a => a.id === 'd1'))", w.c) === 777; },
   evo: src => { const w = simple(src); w.ag('d1').fitness = 10; return vm.runInContext("_evoOk(S.agents.find(a => a.id === 'd1'), 150)", w.c) === false; },
@@ -385,6 +388,7 @@ const scen = {
   periode: src => { const w = simple(src); w.S.fitWindowRule = { armed: true, window: 10 }; for (let i = 0; i < 10; i++) tour(w, { d1: 0.5, d2: 0.01, d3: 0.5 }, 'long', 2); return w.S.botDisciples.exec_bot_v1.indexOf('d2') === -1; }
 };
 const mutants = [
+  ['fibmoyen', 'le Bot Fibonacci prend au départ le poids des seuls bots qui pèsent (celui du meilleur)', 'if (!r0.sansEquipe && !r0.muet) { sw += Math.max(0, r0.W); nw++; }', 'if (!r0.sansEquipe && !r0.muet && r0.W > 0) { sw += r0.W; nw++; }'],
   ['fibmoyen', 'le Bot Fibonacci ne pèse rien au départ (il ne compte pas dans la décision)', 'r1.W = nw > 0 ? sw / nw : 0;', 'r1.W = 0;'],
   ['fibevolue', 'les lectures du Bot Fibonacci ne sont jamais jugées (il n\'évolue pas)', 'if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w);', ''],
   ['fit', 'le T$ d\'un disciple assis est de nouveau recalculé par la mesure', 'f1._bd = true; f1._avant = f0; G._fitCurrent = f1; n++;', 'n++;'],

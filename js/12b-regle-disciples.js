@@ -138,16 +138,17 @@
       if (Array.isArray(L) && L.length) {
         out.l = []; out.sansEquipe = (nc === 0);
         L.forEach(function (x) {
+          if (x[1] === null || x[1] === undefined) return;         // série illisible (courte, trouée, périmée) : cette lecture n'existe pas à ce battement — elle ne retient pas le bot
           var k = String(x[0]), s = x[1] > 0 ? 1 : x[1] < 0 ? -1 : 0, c = credLecture(botId, k);
-          out.l.push([k, s]); den += c; if (s) numr += c * s;      // une lecture qui se tait retient le bot, comme un veto
+          out.l.push([k, s]); den += c; if (s) numr += c * s;      // une lecture qui LIT et se tait (pas dans la zone) retient le bot, comme un veto
         });
-      }
+      } else if (typeof fl === 'function' && nc === 0) out.muet = 1;   // bot à lectures qui ne lit rien ici (école) et sans disciple : il ne pèse pas
     } catch (e) {}
     out.V = den > 0 ? Math.max(-1, Math.min(1, numr / den)) : 0;
     out.o = Math.abs(out.V) >= VETO ? (out.V > 0 ? 1 : -1) : 0;
     // Poids du bot dans la décision commune : son bilan (résultats finals) ; pas encore de bilan → la crédibilité moyenne de son équipe
     wb = bilan(ligneBot(botId).j);
-    out.W = wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0);
+    out.W = out.muet ? 0 : (wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0));
     return out;
   }
   // LA DÉCISION COMMUNE : seuls les bots votent. Appelée à la fin de 03 _dcConsensus (anc = la décision d'avant, gardée pour mesure).
@@ -155,8 +156,9 @@
     try {
       if (!actif() || typeof S === 'undefined' || !S || !bots().length) return null;
       var numr = 0, den = 0, n = 0, top = [], B = {}, sw = 0, nw = 0;
-      bots().forEach(function (botId) { if (agent(botId)) { var r0 = voteBot(botId, pair, voteOf); B[botId] = r0; if (!r0.sansEquipe && r0.W > 0) { sw += r0.W; nw++; } } });
-      // [BOT FIBONACCI · 11/12/2026] un bot à lectures, sans disciple ni bilan encore : il pèse comme un bot MOYEN (la moyenne des poids des autres) —
+      bots().forEach(function (botId) { if (agent(botId)) { var r0 = voteBot(botId, pair, voteOf); B[botId] = r0; if (!r0.sansEquipe && !r0.muet) { sw += Math.max(0, r0.W); nw++; } } });
+      // [BOT FIBONACCI · 11/12/2026] un bot à lectures, sans disciple ni bilan encore : il pèse comme un bot MOYEN (la moyenne des poids de TOUS les autres
+      // bots, ceux qui ne pèsent rien compris — relecture séparée : la moyenne des seuls bots qui pèsent lui aurait donné le poids du meilleur) —
       // il compte dès le départ, sans chiffre posé à la main ; dès FIT_MIN_N résultats, son propre bilan (0 s'il se trompe autant qu'il a raison)
       Object.keys(B).forEach(function (b) { var r1 = B[b]; if (r1.sansEquipe && bilan(ligneBot(b).j) === null) r1.W = nw > 0 ? sw / nw : 0; });
       bots().forEach(function (botId) {
