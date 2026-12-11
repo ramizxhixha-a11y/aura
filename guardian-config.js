@@ -89,6 +89,11 @@ window.GUARDIAN_CONFIG = {
       label: 'Portfolio affiché',
       stateRead: s => {
         if(!s) return null;
+        // [GO RÉEL BRIQUES · 11/12/2026] écran RE : #heroVal = ton argent Bitvavo (js/19f, S.reelBitvavo.valeur en €) ; sans valeur, « — » (rien à comparer)
+        if (s.tradingMode === 'real' && typeof window !== 'undefined' && window._reelBriques) {
+          const r = s.reelBitvavo, w = (r && r.lie && typeof r.valeur === 'number' && isFinite(r.valeur)) ? r.valeur : null;
+          return w == null ? null : Math.round(w);
+        }
         // #heroVal affiche S.portfolioTotal (EUR converti), PAS S.portfolio (USD interne)
         const v = (typeof s.portfolioTotal==='number') ? s.portfolioTotal : null;
         return v==null ? null : Math.round(v);
