@@ -1,0 +1,326 @@
+// ═══ [GO DISCIPLES · 11/12/2026] VERSION 20261211g · LA RÈGLE BOTS / DISCIPLES ═══
+// Rams (11/12 20:19 → 20:40 ; texte entier, ses mots et la lecture : REGLE-BOTS-DISCIPLES.md ; SUIVI-RAMS.md S20 ; « Go disiples » 20:42).
+// Avant (03 _dcConsensus, 27/09) : TOUS les analystes votaient en direct la décision commune, pesés par leur bilan ; trois bots seulement
+// (Scalper, Arbitrage, DCA) avaient une voix ; le composite et le marché aussi ; aucun bot ne payait personne depuis le 16/09.
+// Maintenant :
+//  1. SEULS LES 9 BOTS VOTENT la décision commune (ouvrir, fermer). Un analyste ne vote plus : assis auprès d'un bot, il le CONSEILLE ; en
+//     pépinière, il attend son tour (l'Évolueur y prépare la relève).
+//  2. LE BOT JUGE SES DISCIPLES AVANT DE VOTER : son vote = l'avis de chacun de SES disciples sur la paire, pesé par la crédibilité qu'il lui
+//     donne (son bilan auprès de CE bot ; tant qu'il a moins de FIT_MIN_N résultats auprès de lui : le poids mesuré de sa voix, 03) ; un bot
+//     qui a sa propre lecture de la paire (Scalper, Arbitrage, DCA : 03 _botView) l'ajoute, pesée par son propre bilan, comme avant.
+//  3. VETO : un disciple pas prêt (|vote| < 0,03 : le seuil d'abstention de la décision commune) répond veto — ni paie ni retrait ; il retient
+//     son bot (il compte au diviseur, comme une voix prouvée qui s'abstient dans 03) et il est compté au classement.
+//  4. AU RÉSULTAT FINAL (fermeture d'une position prise sur la décision commune, EV et RE — pas l'AA : l'école ne note pas, 17/09), au NET
+//     après frais (10e6 _coutPairePct ; RE tenu sur Bitvavo : le net réel des ventes) :
+//       · disciple juste, dans le sens du vote de son bot et de la décision : son bot le paie, jusqu'à 50 T$ (plafond 1 500) ;
+//       · disciple qui s'est trompé : son bot lui retire jusqu'à 25 T$ ;
+//       · veto : rien ; « avait raison sans être suivi » : aucun T$ (Rams 20:34), mais noté dans sa crédibilité (remède 4) ;
+//       · le bot lui-même : juste → jusqu'à +50 T$ (plafond 1 800) ; faux → jusqu'à −25 T$ ; juste contre la décision des autres : aucun T$,
+//         noté dans son poids (même règle que pour un disciple — lecture de Claude, à corriger par Rams).
+//     REMÈDE 1 : la paie et le retrait suivent la TAILLE du résultat net — plein tarif quand le net atteint 1 ATR de la paire au pas du mode
+//     (03 _botAtrPct : la borne déjà en service pour juger une affirmation de bot) ; ATR inconnu → plein tarif (la règle de départ).
+//  5. ÉCHELON = 75 T$ = 3 erreurs de suite. Un 2e échelon perdu à la suite (6 erreurs) : le bot PRÉPARE un remplaçant dans la pépinière. La
+//     7e erreur : le disciple est REMPLACÉ ; le remplaçant ne reprend QUE ses résultats positifs. Un résultat juste remet la série à zéro.
+//  6. COMPÉTITION : entre disciples d'un bot, classement sur les T$ gagnés auprès de CE bot dans la période (les veto départagent) ; REMÈDE 2 :
+//     en fin de période (la fenêtre de la fitness, 03 _fitWindow — résultats jugés), le dernier laisse son siège s'il n'y a rien gagné ;
+//     entre bots : le poids d'un bot dans la décision commune = son bilan (justes − faux, pesés par la taille) ; le bot le plus riche choisit
+//     le premier dans la pépinière (12 _ensureDisciples, inchangé).
+// LES T$ : pour un bot de la règle et pour un disciple ASSIS, a.fitness (le T$ affiché partout) n'est plus recalculée par la mesure (03
+// _fitCurrent rend la valeur en place) : seule la règle y touche. Un analyste en pépinière garde sa note mesurée, comme avant. L'Évolueur
+// ne recycle plus un disciple assis (03 learnFromOutcome) : c'est son bot qui décide de le garder ou de le remplacer.
+// Chiffres : 50, 25, 75, 3, 1 500, 1 800 = ceux de Rams (REGLE-BOTS-DISCIPLES.md). 0,03, FIT_MIN_N, la fenêtre : règles déjà en service (03).
+// Débrancher (réversible, rien n'est effacé) : S.bdRegle.on = 0 → la décision et les notes reviennent à 03 telles qu'avant.
+(function () {
+  'use strict';
+  var PAIE_MAX = 50, RETRAIT_MAX = 25, ECHELON = 75, SERIE_ECHELON = 3, PLAFOND_DISCIPLE = 1500, PLAFOND_BOT = 1800;   // Rams, 11/12
+  var VETO = 0.03;        // 03 _dcConsensus : |vote| < 0,03 = la voix ne dit rien
+  var PLANCHER = 50;      // 03 _fitScale : aucune note sous 50 T$
+  var J_GARDE = 240;      // 03 FIT_KEEP : jugements gardés (mémoire, pas une limite de marché)
+  var PHOTO_MAX_MS = 60000;   // la photo d'une ouverture = la décision du cycle qui ouvre (même battement) ; plus vieille : pas de photo, pas de jugement
+
+  function num(x) { x = Number(x); return isFinite(x) ? x : 0; }
+  function bots() { return (typeof _DISCIPLE_BOTS !== 'undefined' && Array.isArray(_DISCIPLE_BOTS)) ? _DISCIPLE_BOTS : []; }
+  function agent(id) { var A = (typeof S !== 'undefined' && S && S.agents) || []; for (var i = 0; i < A.length; i++) if (A[i] && A[i].id === id) return A[i]; return null; }
+  function ecran() { try { var c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; } }
+  function etat() {
+    if (typeof S === 'undefined' || !S) return null;
+    var E = S.bdRegle;
+    if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegle = { v: 1, on: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };
+    if (!E.bots || typeof E.bots !== 'object') E.bots = {};
+    if (!E.dis || typeof E.dis !== 'object') E.dis = {};
+    if (!E.per || typeof E.per !== 'object') E.per = { n: 0, k: 0 };
+    return E;
+  }
+  function actif() { var E = (typeof S !== 'undefined' && S) ? S.bdRegle : null; return !(E && E.on === 0); }
+  function sieges(botId) { var s = (typeof S !== 'undefined' && S && S.botDisciples && S.botDisciples[botId]) || []; return s.filter(Boolean); }
+  function maitre(id) {
+    var B = (typeof S !== 'undefined' && S && S.botDisciples) || {}, r = null;
+    Object.keys(B).forEach(function (b) { if ((B[b] || []).indexOf(id) !== -1) r = b; });
+    return r;
+  }
+  function assis(id) { return actif() && !!id && maitre(id) !== null; }
+  // Le T$ de cet agent est-il tenu par la règle ? (un bot de la règle, un disciple assis) — lu par 03 _fitCurrent
+  function gouverne(a) { return !!(a && actif() && ((a.isBot && bots().indexOf(a.id) !== -1) || (!a.isBot && !a.isMeta && assis(a.id)))); }
+  function fenetre() { try { if (typeof _fitWindow === 'function') return _fitWindow(); } catch (e) {} return 60; }
+  function minN() { return (typeof FIT_MIN_N !== 'undefined') ? FIT_MIN_N : 5; }
+  function cle(botId, id) { return botId + '|' + id; }
+  function ligneBot(botId) { var E = etat(); return E.bots[botId] || (E.bots[botId] = { j: [], gagne: 0, repris: 0 }); }
+  function ligneDis(botId, id) { var E = etat(), k = cle(botId, id); return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0 }); }
+  // Bilan d'une liste de jugements {s: ±1, w: taille} sur la fenêtre : (justes − faux) pesés ; null = moins de FIT_MIN_N (pas encore de bilan)
+  function bilan(js) {
+    js = Array.isArray(js) ? js.slice(-fenetre()) : [];
+    if (js.length < minN()) return null;
+    var sw = 0, se = 0;
+    js.forEach(function (j) { var w = Math.max(0.01, num(j && j.w)); sw += w; se += ((j && j.s) >= 0 ? 1 : -1) * w; });
+    return sw > 0 ? se / sw : 0;
+  }
+  // Poids mesuré d'une voix avant la règle (03) : aux horizons quand la pesée vivante est celle-là et que la voix y est jugée, sinon à la bougie
+  function poidsMesure(a) {
+    try {
+      if ((typeof _vjMode === 'function') && _vjMode() === 'hz' && typeof _dcMeritHz === 'function') { var h = _dcMeritHz(a.id); if (h !== null) return Math.max(0, num(h)); }
+      if (typeof _dcMerit === 'function') return Math.max(0, num(_dcMerit(a)));
+    } catch (e) {}
+    return 0;
+  }
+  // Crédibilité qu'un bot donne à son disciple : son bilan auprès de CE bot (suivi ou non : remède 4) ; pas encore de bilan → son poids mesuré
+  function credibilite(botId, a) {
+    var E = etat(), r = E.dis[cle(botId, a.id)], b = r ? bilan(r.j) : null;
+    return b !== null ? Math.max(0, b) : poidsMesure(a);
+  }
+  // Vote d'UN bot sur la paire : il pèse les avis de ses disciples, ajoute sa propre lecture s'il en a une, et décide seul
+  function voteBot(botId, pair, voteOf) {
+    var out = { V: 0, o: 0, W: 0, avis: [] }, numr = 0, den = 0, sc = 0, nc = 0;
+    sieges(botId).forEach(function (id) {
+      var a = agent(id); if (!a) return;
+      var c = credibilite(botId, a), v = num(voteOf(a));
+      sc += c; nc++;
+      if (Math.abs(v) < VETO) { out.avis.push([id, 0]); den += c; return; }   // veto : pas prêt — il retient son bot
+      out.avis.push([id, v > 0 ? 1 : -1]); numr += c * v; den += c;
+    });
+    var ba = agent(botId), wb = null;
+    try {   // sa propre lecture (Scalper, Arbitrage, DCA), pesée par son bilan d'actes — comme dans 03 avant la règle
+      var vw = (typeof _botView === 'function') ? _botView(botId, pair) : null;
+      if (vw && vw.dir && ba && typeof _dcMerit === 'function') { var c0 = Math.max(0, num(_dcMerit(ba))); numr += c0 * (vw.dir > 0 ? 1 : -1); den += c0; out.lu = vw.dir > 0 ? 1 : -1; }
+    } catch (e) {}
+    out.V = den > 0 ? Math.max(-1, Math.min(1, numr / den)) : 0;
+    out.o = Math.abs(out.V) >= VETO ? (out.V > 0 ? 1 : -1) : 0;
+    // Poids du bot dans la décision commune : son bilan (résultats finals) ; pas encore de bilan → la crédibilité moyenne de son équipe
+    wb = bilan(ligneBot(botId).j);
+    out.W = wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0);
+    return out;
+  }
+  // LA DÉCISION COMMUNE : seuls les bots votent. Appelée à la fin de 03 _dcConsensus (anc = la décision d'avant, gardée pour mesure).
+  function decide(pair, voteOf, anc) {
+    try {
+      if (!actif() || typeof S === 'undefined' || !S || !bots().length) return null;
+      var numr = 0, den = 0, n = 0, top = [], B = {};
+      bots().forEach(function (botId) {
+        if (!agent(botId)) return;
+        var r = voteBot(botId, pair, voteOf);
+        B[botId] = r;
+        if (!(r.W > 0)) return;
+        den += r.W;
+        if (r.o) { numr += r.W * r.V; n++; top.push({ id: botId, c: r.W * r.V }); }
+      });
+      top.sort(function (x, y) { return Math.abs(y.c) - Math.abs(x.c); });
+      var C = den > 0 ? Math.max(-1, Math.min(1, numr / den)) : 0;
+      var ps = S.pairStates && S.pairStates[pair];
+      // Aucun bot n'a de poids (aucun disciple assis n'a de bilan positif) : la règle ne fait pas taire le système — la décision d'avant (03) reste.
+      // Les votes des bots et les avis de leurs disciples sont quand même photographiés et jugés au résultat : c'est ainsi que les bilans se
+      // forment ; dès qu'un bot pèse, ce sont les bots qui décident.
+      if (!(den > 0)) { if (ps) ps._bd = { t: Date.now(), C: null, anc: anc ? num(anc.C) : null, n: 0, den: 0, repli: 1, bots: B }; return null; }
+      if (ps) ps._bd = { t: Date.now(), C: C, anc: anc ? num(anc.C) : null, n: n, den: den, bots: B };
+      return { C: C, n: n, den: den, top: top.slice(0, 3), C1: anc ? anc.C1 : C, Ch: anc ? anc.Ch : C, mode: 'bots', anc: anc ? anc.C : null };
+    } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
+  }
+  // Sortie « Signal inversé » (10f) : part du poids des bots qui votent CONTRE la position ; null = règle débranchée ou repli (10f garde son calcul)
+  function oppose(pair, posDir) {
+    try {
+      if (!actif()) return null;
+      var ps = S.pairStates && S.pairStates[pair], d = ps && ps._bd;
+      if (d && d.repli) return null;                              // aucun bot n'a de poids : la décision d'avant est en service, 10f garde son calcul
+      if (!d || !d.bots || !(Date.now() - num(d.t) < PHOTO_MAX_MS)) return 0;
+      var den = 0, opp = 0;
+      Object.keys(d.bots).forEach(function (b) { var r = d.bots[b]; if (!(r && r.W > 0)) return; den += r.W; if (r.o && r.o !== posDir) opp += r.W; });
+      return den > 0 ? opp / den : 0;
+    } catch (e) { return 0; }
+  }
+  // Photo de la décision à l'OUVERTURE (09c) : le vote de chaque bot et l'avis de chacun de ses disciples — jugés au résultat final
+  function photo(pair, side) {
+    try {
+      if (!actif()) return null;
+      var ps = S.pairStates && S.pairStates[pair], d = ps && ps._bd;
+      if (!d || !d.bots || !(Date.now() - num(d.t) < PHOTO_MAX_MS)) return null;
+      var P = { t: d.t, C: d.C, b: {} };
+      Object.keys(d.bots).forEach(function (b) { var r = d.bots[b]; P.b[b] = { o: r.o, a: (r.avis || []).map(function (x) { return [x[0], x[1]]; }) }; });
+      return P;
+    } catch (e) { return null; }
+  }
+  function journal(icon, desc) {
+    try {
+      if (!S.chainLog) return;
+      S.chainLog.push({ icon: icon, desc: desc, hash: (typeof rndHash === 'function') ? rndHash() : Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString() });
+      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+    } catch (e) {}
+  }
+  function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }
+  function note(js, s, w) { js.push({ s: s, w: w, t: Date.now() }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
+  // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé
+  function tsBouge(a, delta, plafond) {
+    if (!a) return 0;
+    var f0 = num(a.fitness), f1 = Math.max(PLANCHER, Math.min(plafond, f0 + delta));
+    if (delta > 0 && f0 >= plafond) f1 = f0;            // déjà au-dessus du plafond : rien de plus (rien n'est retiré non plus)
+    if (delta < 0 && f0 <= PLANCHER) f1 = f0;
+    a.fitness = Math.round(f1 * 100) / 100;
+    try { if (typeof _lmsrRefill === 'function') _lmsrRefill(a); } catch (e) {}
+    return a.fitness - f0;
+  }
+  function pepiniere() { try { return (typeof _pepiniere === 'function') ? _pepiniere().slice().sort(function (x, y) { return num(y.fitness) - num(x.fitness); }) : []; } catch (e) { return []; } }
+  function prepares() { var E = etat(), o = {}; Object.keys(E.dis).forEach(function (k) { if (E.dis[k] && E.dis[k].prep) o[E.dis[k].prep] = 1; }); return o; }
+  function candidat(row) {
+    var pep = pepiniere(); if (!pep.length) return null;
+    if (row && row.prep) { for (var i = 0; i < pep.length; i++) if (pep[i].id === row.prep) return pep[i]; }
+    var pris = prepares();
+    for (var k = 0; k < pep.length; k++) if (!pris[pep[k].id]) return pep[k];
+    return pep[0];
+  }
+  // REMPLACEMENT : le remplaçant prend le siège et ne reprend QUE les résultats positifs du sortant ; le sortant retourne en pépinière
+  function remplacer(botId, id, pourquoi) {
+    var E = etat(), seats = S.botDisciples && S.botDisciples[botId], idx = seats ? seats.indexOf(id) : -1;
+    if (idx < 0) return false;
+    var old = E.dis[cle(botId, id)] || null, heir = candidat(old);
+    if (!heir || heir.id === id) { if (old) old.prep = null; return false; }   // pépinière vide : il garde le siège
+    var pos = ((old && old.j) || []).filter(function (j) { return j && j.s > 0; });
+    seats[idx] = heir.id;
+    delete E.dis[cle(botId, id)];
+    E.dis[cle(botId, heir.id)] = { j: pos, serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, de: id };
+    if (num(heir.fitness) > PLAFOND_DISCIPLE) heir.fitness = PLAFOND_DISCIPLE;
+    try { if (S.discipleAngles && S.discipleAngles[id]) { S.discipleAngles[heir.id] = S.discipleAngles[id]; delete S.discipleAngles[id]; } } catch (e) {}
+    try { if (S.discipleTasks && S.discipleTasks[id]) { S.discipleTasks[heir.id] = S.discipleTasks[id]; delete S.discipleTasks[id]; } } catch (e) {}
+    journal('🎓', 'Remplacement · ' + nom(heir.id) + ' remplace ' + nom(id) + ' auprès de ' + nom(botId) + ' (' + pourquoi + ') · ' + pos.length + ' résultat(s) positif(s) repris · ' + nom(id) + ' retourne en pépinière');
+    return true;
+  }
+  // Classement des disciples d'un bot sur la période : T$ gagnés auprès de lui, puis le moins de veto (remède 3)
+  function classement(botId) {
+    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), veto: num(r.veto), avis: num(r.avis) }; })
+      .sort(function (x, y) { return (y.gain - x.gain) || (x.veto - y.veto) || (y.avis - x.avis); });
+  }
+  function classementBots() {
+    return bots().map(function (b) { var a = agent(b); return a ? { id: b, ts: num(a.fitness) } : null; }).filter(Boolean).sort(function (x, y) { return y.ts - x.ts; });
+  }
+  // Fin de période (remède 2) : chez chaque bot qui a au moins deux disciples, le dernier laisse son siège s'il n'y a rien gagné
+  function finPeriode() {
+    var E = etat();
+    bots().forEach(function (botId) {
+      var cl = classement(botId);
+      if (cl.length >= 2) { var d = cl[cl.length - 1]; if (!(d.gain > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
+      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; });
+    });
+    E.per.n = 0; E.per.k = num(E.per.k) + 1;
+  }
+  // LE JUGEMENT AU RÉSULTAT FINAL (02 closePosition) : pnlPct = mouvement de la position en % (RE tenu sur Bitvavo : déjà le net réel)
+  function juge(pos, pnlUsd, pnlPct) {
+    try {
+      if (!actif() || typeof S === 'undefined' || !S || S.tradingMode === 'sim' || ecran()) return null;   // l'école ne note pas ; un écran ne juge pas (le serveur le fait)
+      var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;
+      if (pos.side !== 'long' && pos.side !== 'short') return null;
+      var sd = pos.side === 'long' ? 1 : -1, brut = num(pnlPct), reel = !!pos._re, cout = 0;
+      try { cout = Math.max(0, num((typeof _coutPairePct === 'function') ? _coutPairePct(pos.pair) : 0)); } catch (e) {}
+      var net = reel ? brut : brut - cout;                          // net après frais du trade pris
+      var contre = reel ? -brut - 2 * cout : -brut - cout;          // net qu'aurait eu le trade CONTRAIRE (mêmes frais)
+      if (!(Math.abs(net) > 0)) return null;
+      var atr = null; try { atr = (typeof _botAtrPct === 'function') ? num(_botAtrPct(pos.pair)) * 100 : null; } catch (e) {}
+      var taille = function (pct) { return (atr > 0) ? Math.max(0.01, Math.min(1, Math.abs(pct) / atr)) : 1; };
+      var gagne = net > 0, R = { pair: pos.pair, side: pos.side, net: net, bots: { payes: 0, repris: 0, ts: 0 }, dis: { payes: 0, repris: 0, veto: 0, nonSuivi: 0, ts: 0 }, faits: [] };
+      // verdict d'un avis o (±1) : +1 juste, −1 faux, 0 rien à dire ; w = taille du résultat qui le juge
+      var verdict = function (o) {
+        if (o === sd) return gagne ? { s: 1, w: taille(net) } : { s: -1, w: taille(net) };
+        if (gagne) return { s: -1, w: taille(net) };               // il était contre un trade qui a gagné
+        return contre > 0 ? { s: 1, w: taille(contre) } : null;    // contre un trade perdant : juste seulement si son sens aurait payé ses frais
+      };
+      P.fait = 1;
+      Object.keys(P.b).forEach(function (botId) {
+        var pb = P.b[botId], ba = agent(botId); if (!pb || !ba || bots().indexOf(botId) === -1) return;
+        // le bot
+        if (pb.o) {
+          var vb = verdict(pb.o), lb = ligneBot(botId);
+          if (vb) {
+            note(lb.j, vb.s, vb.w);
+            if (vb.s > 0 && pb.o === sd) { var g = tsBouge(ba, PAIE_MAX * vb.w, PLAFOND_BOT); lb.gagne = num(lb.gagne) + g; R.bots.payes++; R.bots.ts += g; }
+            else if (vb.s < 0) { var p = tsBouge(ba, -RETRAIT_MAX * vb.w, PLAFOND_BOT); lb.repris = num(lb.repris) - p; R.bots.repris++; R.bots.ts += p; }
+          }
+        }
+        // ses disciples (ceux qui sont encore assis auprès de lui)
+        (pb.a || []).forEach(function (x) {
+          var id = x[0], o = x[1], da = agent(id);
+          if (!da || sieges(botId).indexOf(id) === -1) return;
+          var r = ligneDis(botId, id);
+          if (!o) { r.veto = num(r.veto) + 1; R.dis.veto++; return; }
+          r.avis = num(r.avis) + 1;
+          var v = verdict(o); if (!v) return;
+          note(r.j, v.s, v.w);
+          if (v.s > 0) {
+            r.serie = 0; r.ech = 0; r.prep = null;
+            if (o === sd && pb.o === sd) { var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + gd; R.dis.payes++; R.dis.ts += gd; }
+            else R.dis.nonSuivi++;                                  // il avait raison, son bot ou la décision ne l'a pas suivi : aucun T$, noté (crédibilité)
+            return;
+          }
+          var pd = tsBouge(da, -RETRAIT_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + pd; R.dis.repris++; R.dis.ts += pd;
+          r.serie = num(r.serie) + 1;
+          if (r.serie > 2 * SERIE_ECHELON) { if (remplacer(botId, id, (r.serie) + ' erreurs de suite')) R.faits.push('remplacé ' + nom(id)); return; }
+          if (r.serie % SERIE_ECHELON === 0) {
+            r.ech = num(r.ech) + 1;
+            journal('📉', nom(id) + ' perd un échelon (' + ECHELON + ' T$) auprès de ' + nom(botId) + ' · ' + r.serie + ' erreurs de suite');
+            if (r.ech >= 2) { var c = candidat(r); r.prep = c ? c.id : null; journal('🌱', nom(botId) + ' prépare un remplaçant pour ' + nom(id) + (c ? ' : ' + nom(c.id) : ' (pépinière vide)')); R.faits.push('remplaçant préparé pour ' + nom(id)); }
+          }
+        });
+      });
+      var E = etat(); E.per.n = num(E.per.n) + 1;
+      var sg = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };
+      journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');
+      if (E.per.n >= fenetre()) finPeriode();
+      E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };
+      return R;
+    } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
+  }
+  // Tenue : plafonds (1 500 / 1 800) et lignes des sièges ; lignes d'un disciple qui n'est plus assis auprès de ce bot : retirées
+  function tenir() {
+    try {
+      if (!actif() || ecran() || typeof S === 'undefined' || !S || !Array.isArray(S.agents) || !S.botDisciples) return;
+      var E = etat();
+      bots().forEach(function (b) {
+        var a = agent(b); if (a && num(a.fitness) > PLAFOND_BOT) a.fitness = PLAFOND_BOT;
+        sieges(b).forEach(function (id) { var d = agent(id); if (d && num(d.fitness) > PLAFOND_DISCIPLE) d.fitness = PLAFOND_DISCIPLE; ligneDis(b, id); });
+      });
+      Object.keys(E.dis).forEach(function (k) { var p = k.split('|'); if (sieges(p[0]).indexOf(p[1]) === -1) delete E.dis[k]; });
+    } catch (e) {}
+  }
+  // Ligne de la page Agents (12 _filiationLabel) : rang, série, remplaçant
+  function ligne(a) {
+    try {
+      if (!a || !actif() || !S.bdRegle) return '';
+      if (a.isBot && bots().indexOf(a.id) !== -1) {
+        var cb = classementBots(), rb = -1; cb.forEach(function (x, i) { if (x.id === a.id) rb = i + 1; });
+        return rb > 0 ? ' · ' + rb + (rb === 1 ? 'er' : 'e') + ' des ' + cb.length + ' bots' : '';
+      }
+      var m = maitre(a.id); if (!m) return '';
+      var cl = classement(m), rg = -1; cl.forEach(function (x, i) { if (x.id === a.id) rg = i + 1; });
+      var r = S.bdRegle.dis && S.bdRegle.dis[cle(m, a.id)], t = '';
+      if (cl.length > 1 && rg > 0) t += ' · rang ' + rg + '/' + cl.length;
+      if (r && r.serie > 0) t += ' · ' + r.serie + ' erreur' + (r.serie > 1 ? 's' : '') + ' de suite';
+      if (r && r.prep) t += ' · remplaçant prêt';
+      return t;
+    } catch (e) { return ''; }
+  }
+
+  if (typeof window !== 'undefined') {
+    window._bdDecide = decide; window._bdPhoto = photo; window._bdJuge = juge; window._bdGouverne = gouverne; window._bdAssis = assis;
+    window._bdOpp = oppose; window._bdLigne = ligne;
+    window._bdRegle = { PAIE_MAX: PAIE_MAX, RETRAIT_MAX: RETRAIT_MAX, ECHELON: ECHELON, SERIE_ECHELON: SERIE_ECHELON, PLAFOND_DISCIPLE: PLAFOND_DISCIPLE, PLAFOND_BOT: PLAFOND_BOT,
+      voteBot: voteBot, credibilite: credibilite, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };
+  }
+  if (typeof setInterval === 'function') {
+    var boot = setInterval(function () { if (typeof window !== 'undefined' && window._stateReady === true) { clearInterval(boot); tenir(); } }, 500);
+    setInterval(function () { if (typeof window !== 'undefined' && window._stateReady === true) tenir(); }, 20000);
+  }
+})();

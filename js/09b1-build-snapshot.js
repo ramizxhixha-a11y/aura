@@ -154,6 +154,7 @@ function buildSnapshot() {
       pnlAlerts:      (S.pnlAlerts && typeof S.pnlAlerts === 'object') ? Object.keys(S.pnlAlerts).reduce(function (o, k) {
                         var a = S.pnlAlerts[k]; if (a && typeof a === 'object') o[k] = { enabled: a.enabled === true, value: Number(a.value) }; return o; }, {}) : null,
       botDisciples:   S.botDisciples   || {},   // [15/08] sièges des disciples par bot
+      bdRegle:        S.bdRegle        || null, // [GO DISCIPLES · 11/12/2026] la règle bots / disciples : bilans, séries, période (12b)
       discipleTasks:  S.discipleTasks  || {},   // [15/08] tâche élue de chaque disciple
       discipleAngles: S.discipleAngles || {},   // [15/08] angle mesurable de chaque disciple
       discipleTaskSkill: S.discipleTaskSkill || {},   // [15/08] mérite par tâche (jugé à chaque clôture)

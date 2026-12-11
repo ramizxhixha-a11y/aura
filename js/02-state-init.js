@@ -6919,6 +6919,9 @@ function closePosition(id, botClose = false) {
       // [SPÉCIALISATION · 15/08/2026] les trois juges notent les réponses du jury
       // capturé à l'ouverture — mérite par tâche des disciples (module 12).
       try { if (!_urg && typeof window._judgeDisciples === 'function') window._judgeDisciples(pos, realisedUsd); } catch(e) {}
+      // [GO DISCIPLES · 11/12/2026] la règle bots / disciples au résultat FINAL de la décision commune (12b _bdJuge : paie, retrait, série,
+      // échelon, remplacement) — EV et RE, au net après frais ; pas une urgence ni une sortie par paliers (comme les autres juges)
+      try { if (!_urg && typeof window._bdJuge === 'function') window._bdJuge(pos, realisedUsd, realisedPct); } catch(e) {}
 
       // [MASQUE CORRIGÉ · 26/09/2026] « v6.0 · AGENT LEARNING » RETIRÉ — un second juge, caché. Il retrouvait l'agent par le PRÉFIXE de son
       // nom (_openAgents garde name.split(' ')[0] = « Hybrid ») : S.agents.find(name.includes('Hybrid')) = toujours le PREMIER

@@ -925,6 +925,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
     _sizerMult:    _appliedSizerMult,   // impact Smart Sizer crédité à la clôture (audit 09/08)
     _twap:         _twapPlan,
     _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)
+    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null),   // [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)
     _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »
     entryPrice:    ps.price,
     openedAt:      Date.now(),
