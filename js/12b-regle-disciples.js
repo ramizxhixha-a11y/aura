@@ -3,7 +3,7 @@
 // Avant (03 _dcConsensus, 27/09) : TOUS les analystes votaient en direct la décision commune, pesés par leur bilan ; trois bots seulement
 // (Scalper, Arbitrage, DCA) avaient une voix ; le composite et le marché aussi ; aucun bot ne payait personne depuis le 16/09.
 // Maintenant :
-//  1. SEULS LES 9 BOTS VOTENT la décision commune (ouvrir, fermer). Un analyste ne vote plus : assis auprès d'un bot, il le CONSEILLE ; en
+//  1. SEULS LES BOTS VOTENT la décision commune (ouvrir, fermer) — les 9 bots de la flotte et, depuis 20261211h, le Bot Fibonacci (12c). Un analyste ne vote plus : assis auprès d'un bot, il le CONSEILLE ; en
 //     pépinière, il attend son tour (l'Évolueur y prépare la relève).
 //  2. LE BOT JUGE SES DISCIPLES AVANT DE VOTER : son vote = l'avis de chacun de SES disciples sur la paire, pesé par la crédibilité qu'il lui
 //     donne (son bilan auprès de CE bot ; tant qu'il a moins de FIT_MIN_N résultats auprès de lui : le poids mesuré de sa voix, 03) ; un bot
