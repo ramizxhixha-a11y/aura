@@ -104,7 +104,9 @@ T('C · capFree et _mcPxText ne sont lus que par l\'écran (07 carte capital, 03
   const files = [...html.matchAll(/<script[^>]+src="([^"?]+)/g)].map(m => m[1]).filter(f => fs.existsSync(path.join(ROOT, f)));
   ['js/native-bridge.js', 'guardian-core.js', 'guardian-embed.js'].forEach(f => { if (fs.existsSync(path.join(ROOT, f)) && !files.includes(f)) files.push(f); });
   const who = re => files.filter(f => re.test(rd(f))).sort();
-  assert.deepStrictEqual(who(/['"]capFree['"]/), ['js/07-v90-mode-bunker-sos.js'], 'capFree : ' + who(/['"]capFree['"]/));
+  // [GO RÉEL BRIQUES · 11/12/2026] 19f ÉCRIT #capFree sur l'écran RE (libre Bitvavo) — affichage seul, jamais relu pour une mise
+  assert.deepStrictEqual(who(/['"]capFree['"]/), ['js/07-v90-mode-bunker-sos.js', 'js/19f-reel-briques.js'], 'capFree : ' + who(/['"]capFree['"]/));
+  assert.ok(!/parseFloat|Number\(|\.textContent\)/.test(rd('js/19f-reel-briques.js').split('\n').filter(l => /capFree/.test(l)).join('\n')), '19f ne relit pas capFree');
   assert.deepStrictEqual(who(/_mcPxText/), ['js/03-per-pair-position-buttons-controls-buid.js', 'js/11-gestion-paires.js'], '_mcPxText : ' + who(/_mcPxText/));
   assert.ok(!/capFree|_mcPxText/.test(html.replace(/id="capFree"/g, '')), 'le HTML ne les lit pas');
 });
