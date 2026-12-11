@@ -291,7 +291,7 @@ function _filiationLabel(a) {
         var d = (S.agents || []).find(function (x) { return x.id === id; });
         return d ? String(d.name).replace('Hybrid ', '') : '?';
       });
-      return { txt: '\ud83c\udf93 ' + ids.length + ' disciple(s) : ' + names.join(', '), col: '#5cd6c0' };
+      return { txt: '\ud83c\udf93 ' + ids.length + ' disciple(s) : ' + names.join(', ') + ((typeof window._bdLigne === 'function') ? window._bdLigne(a) : ''), col: '#5cd6c0' };   // [GO DISCIPLES · 11/12/2026] + son rang parmi les bots (12b)
     }
     if (String(a.name || '').indexOf('Hybrid') !== 0) return null;   // Contrarian etc. : rien
     var master = null;
@@ -301,7 +301,7 @@ function _filiationLabel(a) {
     if (master) {
       var bAgent = (S.agents || []).find(function (x) { return x.id === master; });
       var task = (S.discipleTasks && S.discipleTasks[a.id]) || '';
-      return { txt: '\ud83c\udf93 disciple de ' + (bAgent ? bAgent.name : master) + (task ? ' \u00b7 \u00ab ' + task + ' \u00bb' : ''), col: '#b48cff' };
+      return { txt: '\ud83c\udf93 disciple de ' + (bAgent ? bAgent.name : master) + (task ? ' \u00b7 \u00ab ' + task + ' \u00bb' : '') + ((typeof window._bdLigne === 'function') ? window._bdLigne(a) : ''), col: '#b48cff' };   // [GO DISCIPLES · 11/12/2026] + rang, série d'erreurs, remplaçant prêt (12b)
     }
     return { txt: '\ud83c\udf31 p\u00e9pini\u00e8re', col: '#7bd88f' };
   } catch (e) { return null; }

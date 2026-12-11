@@ -403,7 +403,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
         const rosterSide = roster.verdict === 'LONG' ? 'long'
                          : roster.verdict === 'SHORT' ? 'short'
                          : null;
-        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6) {
+        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6 && !(typeof _bdTient === 'function' && _bdTient(pair))) {   // [GO DISCIPLES · 11/12/2026] seuls les bots votent : le conseil ne retourne pas le sens d'une décision des bots (12b)
           _brainSideFlip = true;
           side = rosterSide;
           _brainReason = `Coalition ${roster.verdict} renversé · consensus ${(roster.consensus * 100).toFixed(0)}%`;
@@ -925,6 +925,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
     _sizerMult:    _appliedSizerMult,   // impact Smart Sizer crédité à la clôture (audit 09/08)
     _twap:         _twapPlan,
     _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)
+    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null),   // [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)
     _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »
     entryPrice:    ps.price,
     openedAt:      Date.now(),

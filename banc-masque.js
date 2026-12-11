@@ -79,7 +79,8 @@ T('D4 · invariant sur TOUT le code : la fitness ne s\'écrit que par le jugemen
     // [GO NETTOYAGE · 18/10/2026] (ETAT G4 n° 22) la réparation (18) est retirée : son écriture sort de la liste — avant : ['18', 'if (ag) ag.fitness = x.a;', 1]
     ['03', 'a._judgments = []; a.fitness = 350; a.streak = 0;', 2], ['07', 'weak.fitness = Math.max(350,', 1],
     ['09b2', 'a.fitness        = sa.fitness;', 1], ['09b2', 'a.fitness = r.f;', 1], ['09b2', 'a.fitness = 350; a.lmsrWallet = 350;', 1],
-    ['03', 'sec._judgments = []; sec.fitness = 350; sec.streak = 0;', 1]];   // [DÉGEL DES VOIX · 02/10/2026] record de security_v1 gagné par le faux achat du feu vert, effacé une fois (migration)   // [MARCHÉ LMSR À PART · 28/09/2026] plus d'écriture additive du marché (08) ; résidu des sauvegardes d'avant remis à 350 une fois (09b2)
+    ['03', 'sec._judgments = []; sec.fitness = 350; sec.streak = 0;', 1],
+    ['12b', 'a.fitness = Math.round(f1 * 100) / 100;', 1], ['12b', 'heir.fitness = PLAFOND_DISCIPLE;', 1], ['12b', 'a.fitness = PLAFOND_BOT;', 1], ['12b', 'd.fitness = PLAFOND_DISCIPLE;', 1]];   // [GO DISCIPLES · 11/12/2026] la règle bots / disciples : paie et retrait d'un bot / d'un disciple assis (tsBouge), plafonds 1 500 / 1 800   // [DÉGEL DES VOIX · 02/10/2026] record de security_v1 gagné par le faux achat du feu vert, effacé une fois (migration)   // [MARCHÉ LMSR À PART · 28/09/2026] plus d'écriture additive du marché (08) ; résidu des sauvegardes d'avant remis à 350 une fois (09b2)
   const found = [];
   fs.readdirSync(path.join(ROOT, 'js')).filter(f => /\.js$/.test(f)).forEach(f => rd('js/' + f).split('\n').forEach((l, i) => {
     if (/^\s*\/\//.test(l)) return;
