@@ -364,7 +364,9 @@
     render: render, toggle: toggle, state: T, LOOK: LOOK, WEEK: WEEK };
   window._tlToggle = toggle;
   setInterval(function () { try { tick(); } catch (e) {} }, 60000);
-  setInterval(function () { try { var b = el('tlBar'); if (b && b.classList.contains('open')) render(); } catch (e) {} }, 5000);
+  // [GO ÉCRANS COORDONNÉS · 11/12/2026] barre FERMÉE comprise : ses compteurs (« 0 tenue · +24,2 % ») restaient « — · — » sur le téléphone (*app* 11/12), peints
+  // seulement à la fin d'un battement ; render() ne dessine la grille que barre ouverte
+  setInterval(function () { try { if (el('tlBar')) render(); } catch (e) {} }, 5000);
   var boot = setInterval(function () { try { if (window._stateReady === true) { clearInterval(boot); setTimeout(function () { tick(); }, 20000); } } catch (e) {} }, 1000);
   try { document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') setTimeout(function () { try { tick(); } catch (e) {} }, 5000); }); } catch (e) {}
 })();

@@ -230,9 +230,10 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const s = (await appel(g, 'aura_ordres')).content[0].text; assert.ok(/JWK hors forme ou dont le code ne correspond pas/.test(s)); assert.ok(!/CLÉ À APPAIRER/.test(s));
   });
 
-  await t('C13 aura_regles : ETAT et CLAUDE.md du dépôt PUBLIC, sans jeton', async () => {
+  await t('C13 aura_regles : SUIVI-RAMS (d\'abord), ETAT et CLAUDE.md du dépôt PUBLIC, sans jeton', async () => {
     const g = fauxGitHub(); const s = (await appel(g, 'aura_regles')).content[0].text;
     assert.ok(/═══ ETAT-AURA8\.md ═══/.test(s) && /═══ CLAUDE\.md ═══/.test(s) && /aura8-mission/.test(s));
+    assert.ok(/═══ SUIVI-RAMS\.md ═══\n# SUIVI-RAMS\.md\ncontenu/.test(s) && s.indexOf('═══ SUIVI-RAMS.md') < s.indexOf('═══ ETAT-AURA8.md'), 'le suivi des ordres vient en premier');   // [SUIVI · 11/12/2026]
   });
 
   await t('C15 [GO GUARDIAN · 06/12/2026] demandes mortes (nom de plus de 65 min, ou déjà servies) : ne comptent plus, sont dites (15 coincées le 06/12 bloquaient tout) ; témoin : 3 récentes sans réponse → refus', async () => {
@@ -370,6 +371,14 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const g2 = fauxGitHub(); g2.poser('etat.json', Object.assign({}, ETAT, { reel: { lie: true, arme: false, pos: ['BTC-USDC'], err: null } }));
     const s2 = (await appel(g2, 'aura_etat')).content[0].text;
     assert.ok(/ARGENT RÉEL · Bitvavo : lié · désarmé · valeur inconnue/.test(s2) && /positions \["BTC-USDC"\]/.test(s2), s2);
+  });
+  await t('C23 [GO TOUS LES APPAREILS · 11/12/2026] aura_etat dit chaque appareil et sa version : à la version du serveur ✅, en retard ❌ + rappel « livraison finie quand tous y sont » (témoin : tous à jour → pas de rappel)', async () => {
+    const g = fauxGitHub(), M = monde(g); g.poser('etat.json', RE_ETAT(g, { doc: '20261211c' })); await M.E.ecrireEtat(true);
+    await M.E.fiche(CLE, 'tablette', fiche(g, null, { doc: '20261211a' }), false); await M.E.fiche(CLE2, 'téléphone', fiche(g, null, { doc: '20261211c' }), false);
+    const s = (await appel(g, 'aura_etat')).content[0].text;
+    assert.ok(/APPAREILS \(serveur "20261211c"\) : .*tablette "20261211a" ❌ EN RETARD/.test(s) && /téléphone "20261211c" ✅/.test(s) && /n'est FINIE que quand tous les appareils/.test(s), s);
+    const g2 = fauxGitHub(), M2 = monde(g2); g2.poser('etat.json', RE_ETAT(g2, { doc: '20261211c' })); await M2.E.ecrireEtat(true); await M2.E.fiche(CLE, 'tablette', fiche(g2, null, { doc: '20261211c' }), false);
+    const s2 = (await appel(g2, 'aura_etat')).content[0].text; assert.ok(/tablette "20261211c" ✅/.test(s2) && !/EN RETARD|n'est FINIE/.test(s2), s2);
   });
   await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ou ecrans/voir-<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);

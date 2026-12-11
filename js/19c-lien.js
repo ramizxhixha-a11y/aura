@@ -23,6 +23,12 @@
   if (typeof window === 'undefined' || window._auraLien) return;
 
   var V = '20261206k', PROTO = 'aura8-lien-1';
+  // [GO ÉCRANS COORDONNÉS · 11/12/2026] Rams (03:34, photos tablette + téléphone) : « GSM et tablette n'est pas coordonné et mis à jour ». Relevé (*app*,
+  // aura_ecrans 02:31 UTC) : tablette en 20261211a, téléphone et serveur en 20261211b ; chrono de l'en-tête 599 h (tablette) / 4 h (téléphone) / 660 h (serveur).
+  // La vue porte donc en plus : « doc » (la version que le SERVEUR fait tourner) et « ch » (son chrono par mode). Un écran en retard se recharge SEUL (jamais
+  // pendant une saisie, 3 essais au plus par version, 90 s entre deux) ; l'en-tête de tout écran montre le chrono du serveur.
+  var DOC = (function () { try { var cs = document.currentScript, m = cs && /[?&]v=([0-9]{8}[a-z])\b/.exec(cs.src || ''); return m ? m[1] : null; } catch (e) { return null; } })();
+  var RE_DOC = /^[0-9]{8}[a-z]$/, MAJ_CLE = 'aura_ecran_maj', MAJ_ESSAIS = 3, MAJ_ECART = 90000, majVoulue = null, majDite = null;
   var MODES = ['sim', 'paperReal', 'real'];
   // ce que la vue porte en plus de walletStore — LISTE FERMÉE, la même des deux côtés (l'écran n'écrit jamais une clé hors liste)
   var CLES_S = ['chainLog', 'pendingActions', 'proposals', 'paperRealConfig', 'paperRealStats', 'realStatsByPair', 'paperRealActivePairs', 'realActivePairs',
@@ -70,7 +76,8 @@
       ag[String(a.id)] = o;
     });
     MODES.forEach(function (m) { play[m] = joueIci(m); });
-    return propre(JSON.stringify({ v: 1, t: now(), cycle: S.cycle, auto: S.botAutoMode === true, play: play, gdn: resumeIci(), ws: S.walletStore, s: s, ag: ag }));   // [GO GUARDIAN] gdn : { t, crit, warn, ok } de la dernière analyse du serveur (pastille du bouclier des écrans)
+    var ch = {}; try { var cz = window.AuraChrono.state.chronoSeconds; MODES.forEach(function (m) { var x = Number(cz[m]); if (isFinite(x) && x >= 0) ch[m] = Math.floor(x); }); } catch (e) {}
+    return propre(JSON.stringify({ v: 1, doc: DOC, ch: ch, t: now(), cycle: S.cycle, auto: S.botAutoMode === true, play: play, gdn: resumeIci(), ws: S.walletStore, s: s, ag: ag }));   // [GO GUARDIAN] gdn : { t, crit, warn, ok } de la dernière analyse du serveur (pastille du bouclier des écrans)
   }
   function snap() {   // la MÊME enveloppe que le backup du pont (17b backup) : la tablette la relit par le même chemin (09b2 _chosenStateRefus / _writeChosenState)
     if (role !== 'serveur' || window._stateReady !== true || typeof window.buildSnapshot !== 'function') return null;
@@ -230,6 +237,36 @@
     Object.keys(d.s || {}).forEach(function (k) { if (permise(k)) poserSur(S, k, d.s[k]); });
     var A = agents(); Object.keys(d.ag || {}).forEach(function (id) { champsAgent(A[id], d.ag[id]); });
     if (typeof d.cycle === 'number' && isFinite(d.cycle)) S.cycle = d.cycle;
+    poserChrono(d.ch); versionServeur(d.doc);
+  }
+  // [GO ÉCRANS COORDONNÉS · 11/12/2026] le chrono de l'en-tête = celui du serveur (01 AuraChrono : l'écran continue de battre entre deux trames)
+  function poserChrono(ch, m1) {
+    try {
+      var cz = window.AuraChrono.state.chronoSeconds; if (!cz) return;
+      if (m1 !== undefined) { if (MODES.indexOf(m1) >= 0 && typeof ch === 'number' && isFinite(ch) && ch >= 0) cz[m1] = Math.floor(ch); return; }
+      if (!ch || typeof ch !== 'object') return;
+      MODES.forEach(function (m) { var x = ch[m]; if (typeof x === 'number' && isFinite(x) && x >= 0) cz[m] = Math.floor(x); });
+    } catch (e) {}
+  }
+  // la version du serveur : plus récente que celle de cet écran → l'écran se recharge seul (essayerMaj, à chaque trame)
+  function versionServeur(doc) { majVoulue = (DOC && typeof doc === 'string' && RE_DOC.test(doc) && doc > DOC) ? doc : null; }
+  function essayerMaj() {
+    if (!majVoulue || !ecran()) return false;
+    var a = null; try { a = document.activeElement; } catch (e) {}
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(String(a.tagName))) return false;   // jamais pendant une saisie (clé Bitvavo, mise, montant)
+    var j = null; try { j = JSON.parse(localStorage.getItem(MAJ_CLE) || 'null'); } catch (e) {}
+    if (!j || j.doc !== majVoulue) j = { doc: majVoulue, n: 0, t: 0 };
+    if (j.n >= MAJ_ESSAIS) {   // la page publiée n'a pas (encore) cette version : dit une fois, sans boucle
+      if (majDite !== majVoulue) { majDite = majVoulue; try { if (typeof showToast === 'function') showToast('🖥 le serveur est en ' + majVoulue + ', cet écran reste en ' + DOC + ' : relance l\'app', 8000, 'warn'); } catch (e) {} }
+      return false;
+    }
+    if (now() - (Number(j.t) || 0) < MAJ_ECART) return false;
+    j.n++; j.t = now();
+    try { localStorage.setItem(MAJ_CLE, JSON.stringify(j)); } catch (e) { return false; }   // sans mémoire de l'essai : pas de rechargement (jamais de boucle)
+    try { if (typeof showToast === 'function') showToast('🔄 nouvelle version du serveur (' + majVoulue + ') : cet écran se met à jour', 3000, 'info'); } catch (e) {}
+    majVoulue = null;
+    setTimeout(function () { try { location.reload(); } catch (e) {} }, 1200);
+    return true;
   }
   // une opération (serveur/lien.js diff) → sa cible dans la copie ; faux = la copie n'est plus celle que le serveur croit : vue entière redemandée
   function appliquerOp(op, A) {
@@ -240,6 +277,8 @@
     else if (r === 's') { if (p.length < 2) return false; if (!permise(p[1])) return true; if (p.length === 2) { if (op.x) { delete S[p[1]]; return true; } if ('v' in op) { poserSur(S, p[1], op.v); return true; } } o = S; reste = p.slice(1); }
     else if (r === 'ag') { if (p.length < 2) return false; var a = A[String(p[1])]; if (!a) return true; if (p.length === 2) { if ('v' in op) champsAgent(a, op.v); return true; } if (CHAMPS_AG.indexOf(p[2]) < 0) return true; o = a; reste = p.slice(2); }
     else if (r === 'cycle') { if (typeof op.v === 'number' && isFinite(op.v)) S.cycle = op.v; return true; }
+    else if (r === 'ch') { if ('v' in op) { if (p.length === 1) poserChrono(op.v); else if (p.length === 2) poserChrono(op.v, p[1]); } return true; }   // [GO ÉCRANS COORDONNÉS]
+    else if (r === 'doc') { if ('v' in op) versionServeur(op.v); return true; }
     else return true;   // t, v, auto, play : lus après la trame (suivre)
     if (!o || typeof o !== 'object' || !reste.length) return false;
     for (var i = 0; i < reste.length - 1; i++) { if (!propre_(o, reste[i])) return false; o = o[reste[i]]; }
@@ -276,6 +315,7 @@
       st.ops += ops.length;
     }
     st.vueAt = now(); st.tt = Number(o.tt) || now();
+    if (essayerMaj()) return;   // [GO ÉCRANS COORDONNÉS] écran en retard d'une version : il se recharge
     suivre(); rendre(); peindre();
   }
   function redemander() { veutVue = false; vueVoulue(); }
@@ -353,7 +393,8 @@
     return 'lien direct : ' + st.etat + (st.err ? ' (' + st.err + ')' : '') + ' · repli GitHub';
   }
 
-  window._auraLien = Object.freeze({ V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
+  window._auraLien = Object.freeze({ maj: function (doc) { versionServeur(doc); return essayerMaj(); },   // [GO TOUS LES APPAREILS · 11/12/2026] appelé par 19 (etat.json) quand le lien ne vit pas
+    V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
     guardian: guardian, guardianServeur: guardianServeur, guardianResume: guardianResume,
     // [GO ÉCRAN VIVANT · 07/12/2026] 19d n'envoie que sa fiche et sa capture (types fermés : jamais un ordre, une vue ni une synchro par ce chemin)
     envoyerEcran: function (objet) { return (objet && (objet.t === 'fiche' || objet.t === 'capt') && vivant()) ? envoyer({ t: objet.t, f: objet.f, id: objet.id, i: objet.i, n: objet.n, w: objet.w, h: objet.h, d: objet.d, err: objet.err }) : Promise.resolve(false); },
