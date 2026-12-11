@@ -1,3 +1,5 @@
+// [GO RÉEL BRIQUES · 11/12/2026] + R4 : statut porte usdcEur / prix des marchés tenus ; résultat NET de chaque vente (bilan, ventes : reçu − coût de la part
+//   vendue, frais compris ; vente partielle : coût du reste au prorata ; vente à la réponse perdue : non comptée) ; + 2 mutants (R8).
 // banc-reel.js — [GO RÉEL · 07/12/2026] VERSION 20261207g · l'exécuteur Bitvavo (serveur/reel.js), la page (js/19e-reel.js) et l'ordre signé « reel » (19b)
 // Rams (07/12 21:45 « Go reel ») : AURA passe de VRAIS ordres sur son compte Bitvavo en suivant la poche tendance, plafonné à son dépôt.
 // Ce banc fait tourner le VRAI serveur/reel.js contre un FAUX Bitvavo (même signature HMAC, mêmes champs que docs.bitvavo.com, frais AJOUTÉS au montant :
@@ -6,7 +8,7 @@
 //   R3 ordres signés revérifiés par le lanceur (témoins : signature fausse, clé non épinglée, rejeu, ordre périmé, autre commande)
 //   R4 scénario complet : lier → essai 6 € → armer → entrées / sorties de la poche → désarmer → poche remise à zéro → achat à l'issue inconnue → plafonds
 //   R5 la page : voulu = positions LONG de S.tendance au marché de COUT_RE_BITVAVO ; R6 listes cohérentes (10e6 ↔ reel.js) ; R7 19b, 19c, HTML, aucun retrait
-//   R8 TÉMOINS : 22 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
+//   R8 TÉMOINS : 24 mutants de serveur/reel.js (une garde retirée chacun) — le scénario doit tous les tuer.
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), vm = require('vm'), assert = require('assert'), crypto = require('crypto');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -148,6 +150,8 @@ async function scenario(fichier) {
   const attendu = F.B.EUR + F.B.USDC * 0.9 + s.pos['BTC-USDC'].base * 50000 * 0.9 + s.pos['AVAX-EUR'].base * 30;
   ok('valeur du compte = euros + USDC × prix USDC-EUR + positions d\'AURA au prix Bitvavo (' + (s.valeur) + ' ≈ ' + attendu.toFixed(2) + ')', Math.abs(s.valeur - attendu) < 0.05);
   ok('armé : la base du résultat = tout le compte à l\'armement (K.val)', s.K && Math.abs(s.K.val - 109.93) < 0.2);
+  ok('statut (go réel briques) : prix USDC-EUR et prix des marchés tenus, datés', s.usdcEur === 0.9 && s.prix['BTC-USDC'] === 50000 && s.prix['AVAX-EUR'] === 30 && Object.keys(s.prix).length === 2 && s.prixAt > 0);
+  const miseAVAX = +achats.filter(o => o.market === 'AVAX-EUR')[0].amountQuote;
   s = await tic([await signe(tab, Object.assign({ action: 'cle' }, await P.chiffrer(srv.pub, 'f'.repeat(64), SECRET, tab.id)), { t: NOW })]);
   ok('relier une AUTRE clé API avec des positions en cours : refusé, positions gardées', /MÊME clé API/.test(s.err.m) && s.empreinte === 'a1b2c3' && s.pos['BTC-USDC'] && s.pos['AVAX-EUR']);
   // sortie : vend ce qu'AURA a acheté, pas les BTC de Rams
@@ -165,6 +169,10 @@ async function scenario(fichier) {
   ok('vente refusée (212) : retentée 2 min plus tard, jamais toutes les 5 s', F.ordres.filter(o => o.market === 'AVAX-EUR' && o.side === 'sell').length === 1 && s.pos['AVAX-EUR']);
   F.refus = null; NOW += 130000; s = await tic();
   ok('désarmé : la sortie AVAX est suivie (vendue)', !s.pos['AVAX-EUR'] && F.ordres[F.ordres.length - 1].side === 'sell');
+  // prix constant : reçu = mise × (1 − 0,25 %), coût = mise × (1 + 0,25 %) → net ≈ − 0,5 % de la mise (les deux frais)
+  ok('vente AVAX : résultat NET noté (reçu − coût, frais compris) : ' + JSON.stringify(s.bilan['AVAX-EUR']), s.bilan['AVAX-EUR'] && s.bilan['AVAX-EUR'].n === 1 && s.bilan['AVAX-EUR'].gagnants === 0 && s.bilan['AVAX-EUR'].q === 'EUR'
+    && Math.abs(s.bilan['AVAX-EUR'].net - (-0.005 * miseAVAX)) < 0.02 && s.ventes.length && s.ventes[s.ventes.length - 1].m === 'AVAX-EUR' && s.ventes[s.ventes.length - 1].net === s.bilan['AVAX-EUR'].net);
+  ok('vente BTC à la réponse perdue : résultat inconnu, non compté', !s.bilan['BTC-USDC']);
   // réarmer, achat à l'issue inconnue : retrouvé au solde, jamais un 2e achat
   s = await tic([await signe(tab, { action: 'armer' }, { t: NOW })]);
   voulu = { 'DOT-EUR': NOW + 1000 }; F.panne = 'perdue'; const nP = F.ordres.length;
@@ -181,9 +189,11 @@ async function scenario(fichier) {
   ok('réarmer sur une poche neuve avec DOT encore acheté : refusé (« Tout vendre » d\'abord), rien vendu', !s.arme && /Tout vendre/.test(s.err.m) && F.ordres.length === nZ && s.pos['DOT-EUR']);
   voulu = { 'DOT-EUR': t0DOT, 'XYZ-EUR': NOW + 1000 }; s = await tic(); ok('marché hors liste dans voulu : aucun ordre, et c\'est dit', F.ordres.length === nZ && /illisible/.test(s.err.m));
   // tout vendre : la 1re vente n'est exécutée qu'à 30 % (protection de glissement) — le reste reste suivi, revendu au 2e geste
-  voulu = { 'DOT-EUR': t0DOT }; F.panne = 'partiel';
+  voulu = { 'DOT-EUR': t0DOT }; F.panne = 'partiel'; const coutDOT = s.pos['DOT-EUR'].cout;
   s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('vente exécutée à 30 % : le reste reste suivi', !s.arme && s.pos['DOT-EUR'] && s.pos['DOT-EUR'].base > 0);
+  ok('vente partielle : coût du reste au prorata (70 %), 1re vente notée', Math.abs(s.pos['DOT-EUR'].cout - coutDOT * 0.7) < 0.02 && s.bilan['DOT-EUR'] && s.bilan['DOT-EUR'].n === 1);
   s = await tic([await signe(tab, { action: 'vendre_tout' }, { t: NOW })]); ok('tout vendre (2e geste, sans attendre 2 min) : DOT entièrement vendu', Object.keys(s.pos).length === 0 && F.B.DOT < 1e-9);
+  ok('DOT vendu en deux fois : 2 ventes, net total ≈ − 0,5 % du coût (les frais, prix constant) : ' + JSON.stringify(s.bilan['DOT-EUR']), s.bilan['DOT-EUR'].n === 2 && Math.abs(s.bilan['DOT-EUR'].net - (-0.005 * coutDOT / 1.0025)) < 0.03);
   // plafond du jour : 40 ordres
   for (let i = 0; i < 20; i++) await tic([await signe(tab, { action: 'essai' }, { t: NOW })]);
   const ach = F.ordres.filter(o => o.side === 'buy').length;
@@ -285,6 +295,8 @@ async function scenario(fichier) {
     ['vente partielle : le reste oublié', 'if (reste > 0 && R.minB > 0 && reste >= R.minB) {', 'if (false) {'],
     ['vente refusée retentée toutes les 5 s', 'if (!force && p.venteAt && now() - p.venteAt < VENTE_ECART_MS) return;', ''],
     ['réarmer sur une poche neuve avec des positions', "if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur(", "if (false) return erreur("],
+    ['bilan : coût d\'achat non retranché (go réel briques)', 'net = r2(s.quote - part);', 'net = r2(s.quote);'],
+    ['vente partielle : coût du reste non réduit (go réel briques)', 'if (pb0 > 0 && c0 > 0 && reste > 0) p.cout = r2(c0 * reste / pb0);', ''],
   ];
   for (const [nom, a, b, a2, b2] of MUTANTS) {
     await T('R8 · témoin tué : ' + nom, async () => {

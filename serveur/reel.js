@@ -1,3 +1,6 @@
+// [GO RÉEL BRIQUES · 11/12/2026] VERSION 20261211a · + le statut porte ce que l'écran RE affiche dans ses briques (js/19f) : prix USDC-EUR (`usdcEur`), prix des
+//   marchés tenus (`prix`), et le RÉSULTAT NET de chaque vente d'AURA (`bilan` par marché, `ventes` : prix de vente reçu − coût d'achat de la part vendue,
+//   frais compris des deux côtés, dans la monnaie du marché). Rien ne change dans les ordres : ces chiffres sont notés APRÈS une vente faite.
 // [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + erreur passagère (réseau, 5xx) effacée au 1er appel réussi, Sentry après 5 de suite ; + valeur du compte en €
 //   (prix Bitvavo, toutes les 60 s) pour l'écran « ton vrai argent ».
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · serveur/reel.js — L'EXÉCUTEUR BITVAVO : le seul code d'AURA qui passe de VRAIS ordres
@@ -28,7 +31,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261210a';
+const V = '20261211a';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -40,7 +43,7 @@ const MISE_MIN = 8;                        // une mise de 8 supporte une baisse 
 const K_MIN = 88;                          // 11 × 8 : en dessous, armer est refusé
 const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même
 const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'];
-const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40;
+const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40, VENTES_MAX = 200;   // ventes : 14 achats / jour au plus → ≥ 14 jours gardés
 const ENTREE_ECART_MS = 6 * 86400000, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
 const SOLDE_MS = 60000, MARCHES_MS = 600000, VENTE_ECART_MS = 120000, T0_MIN = Date.UTC(2026, 0, 1);
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/;
@@ -87,7 +90,7 @@ function dechiffrer(priv, blob, kid) {
 function creerReel(dep) {
   const now = dep.now || (() => Date.now());
   const DOS = path.join(dep.ETAT, 'reel'), F = path.join(DOS, 'etat.json');
-  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null });
+  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null, bilan: {}, ventes: [] });
   let E = vide();
   try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
   let prixBv = null, prixAt = 0, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
@@ -300,8 +303,21 @@ function creerReel(dep) {
       noter({ quoi: pourquoi + (q > 0 ? ' : reste sous le minimum de Bitvavo (≈ 5) — à vendre à la main (bouton « max » de l\'appli)' : ' : plus rien à vendre (déjà vendu ?)'), m, ok: q > 0 ? false : true });
       return;
     }
+    const pb0 = num(p.base), c0 = num(p.cout);
     const s = await ordre(m, 'sell', q, pourquoi);
     const reste = q - s.base;   // un ordre au marché peut être exécuté en partie puis annulé (protection de glissement de Bitvavo) : le non-vendu reste suivi
+    // [GO RÉEL BRIQUES · 11/12/2026] résultat NET de la part vendue = reçu (frais déduits, ordre()) − coût d'achat de cette part (frais compris), au prorata
+    // de la quantité achetée ; le coût de ce qui reste suit le même prorata. Noté APRÈS la vente (affichage seul, aucun ordre n'en dépend).
+    try {
+      const part = pb0 > 0 && c0 > 0 ? c0 * Math.min(1, s.base / pb0) : 0, net = r2(s.quote - part);
+      if (!E.bilan || typeof E.bilan !== 'object') E.bilan = {};
+      if (!Array.isArray(E.ventes)) E.ventes = [];
+      const B = E.bilan[m] || (E.bilan[m] = { n: 0, gagnants: 0, net: 0, q: MARCHES[m] });
+      B.n++; if (net > 0) B.gagnants++; B.net = r2(B.net + net);
+      E.ventes.push({ m, t: now(), net, q: MARCHES[m], recu: r2(s.quote), cout: r2(part), quoi: txt(pourquoi, 40) });
+      if (E.ventes.length > VENTES_MAX) E.ventes.splice(0, E.ventes.length - VENTES_MAX);
+      if (pb0 > 0 && c0 > 0 && reste > 0) p.cout = r2(c0 * reste / pb0);
+    } catch (e) {}   // la note ne bloque jamais la suite de la vente
     if (reste > 0 && R.minB > 0 && reste >= R.minB) { p.base = reste; noter({ quoi: pourquoi + ' : vente partielle, le reste sera revendu', m, ok: false }); }
     else delete E.pos[m];
     garder(); return s;
@@ -346,8 +362,12 @@ function creerReel(dep) {
     const s = {};
     if (soldes) ['EUR', 'USDC'].concat(Object.keys(E.pos).map(m => m.split('-')[0])).forEach(k => { if (soldes[k]) s[k] = soldes[k].dispo; });
     const pos = {}; Object.keys(E.pos).forEach(m => { const p = E.pos[m]; pos[m] = { base: p.base, cout: p.cout, q: p.q, t0: p.t0, t: p.t }; });
+    // [GO RÉEL BRIQUES · 11/12/2026] prix (5 min au plus, comme valeurEur) : USDC-EUR et les marchés tenus ; bilan et 30 dernières ventes pour « Mes paires »
+    const frais = !!prixBv && now() - prixAt <= 300000, prix = {};
+    if (frais) Object.keys(E.pos).forEach(m => { if (prixBv[m] > 0) prix[m] = prixBv[m]; });
     return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
-      soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, errReseau: E.errReseau || null, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR };
+      soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, errReseau: E.errReseau || null, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR,
+      usdcEur: frais && prixBv[CONV] > 0 ? prixBv[CONV] : null, prix, prixAt: frais ? prixAt : 0, bilan: E.bilan || {}, ventes: (Array.isArray(E.ventes) ? E.ventes : []).slice(-30) };
   }
   // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
   function tic(entree) { const p = enCours.then(() => tic1(entree)); enCours = p.catch(() => {}); return p; }   // jamais deux tics à la fois

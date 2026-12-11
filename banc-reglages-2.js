@@ -2,7 +2,7 @@
 //   G1 (n°123) : le cerveau apprend du pas de temps de l'EV quand l'EV est en jeu — RE à 5 min en play ne le prend plus (témoin : le code de main, f773e00, le donnait au RE)
 //   G2 (point 3) : l'enregistreur du serveur passe ses fichiers au lanceur et n'est « écrit » qu'à sa réponse (témoin : le 14 de main n'a pas d'écriture côté serveur)
 //   G3 (point 3) : le lanceur écrit dans ETAT/rec un nom de fichier simple, jamais un chemin ; rend ok / refus à la page
-//   G4 (point 1) : carte « Ton vrai argent · Bitvavo » en tête de « Mon argent » ; sur l'écran RE la carte du portefeuille dit « RE virtuel (simulation) » ; 18c aussi
+//   G4 (point 1) : carte « Ton vrai argent · Bitvavo » … — REMPLACÉ le 11/12 (go réel briques, banc-reel-briques.js) : la carte et « RE virtuel » sont retirés
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert'), cp = require('child_process');
 const ROOT = __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -85,24 +85,13 @@ function rec(src) {
     ['../etat.json', 'a/b.json', '.ssh', '..', '.', '', 'x'.repeat(121)].forEach(n => assert.strictEqual(passe(n), false, n));
     ['aura_rec_2026-12-09.json', 'aura_rec_2026-12-09-p2.json'].forEach(n => assert.strictEqual(passe(n), true, n));
   });
-  await T('G4 · carte « Ton vrai argent · Bitvavo » (valeur, résultat depuis l\'armement, soldes) ; écran RE : « RE virtuel (simulation) » ; écran EV : « Portefeuille Total »', () => {
+  // [GO RÉEL BRIQUES · 11/12/2026] G4 REMPLACÉ : Rams (11/12 02:02) refuse la carte à part et l'étiquette « RE virtuel » — l'écran RE montre Bitvavo DANS les
+  // briques existantes (js/19f, banc-reel-briques.js). Ici : 19e ne crée plus de carte et ne touche plus l'étiquette ; 18c n'a plus de branche RE.
+  await T('G4 · (go réel briques) 19e ne crée plus la carte « Ton vrai argent » ni l\'étiquette « RE virtuel » ; 18c sans branche RE', () => {
     const S = { tradingMode: 'real', reelBitvavo: { lie: true, arme: true, valeur: 233.5, K: { eur: 220 }, soldes: { EUR: 81, USDC: 151.99 }, pos: {}, soldesAt: Date.UTC(2026, 11, 10, 14, 0) } };
     const E = ecran(S); E.R.peindre();
-    const h = E.document.getElementById('reelHero'); assert.ok(h, 'carte absente');
-    assert.strictEqual(E.z.children[1], h, 'la carte vient juste sous le titre « Mon argent »');
-    assert.ok(/233,50 €/.test(E.document.getElementById('reelHeroVal').textContent));
-    assert.ok(/Résultat depuis l'armement \(220,00 €, hors dépôts et retraits\) : \+13,50 €/.test(h.textContent), h.textContent);
-    S.reelBitvavo.K = { eur: 200, val: 230 }; E.R.peindre(); assert.ok(/\(230,00 €, hors dépôts et retraits\) : \+3,50 €/.test(h.textContent), 'K.val prime sur K.eur');
-    S.reelBitvavo.K = { eur: 220 }; S.reelBitvavo.errReseau = null;
-    assert.ok(/EUR 81,00 · USDC 151,99 · 0 position/.test(h.textContent));
-    assert.strictEqual(E.lab.textContent, 'RE virtuel (simulation)');
-    S.tradingMode = 'paperReal'; E.R.peindre(); assert.strictEqual(E.lab.textContent, 'Portefeuille Total');
-    S.reelBitvavo = { lie: false }; E.R.peindre(); assert.strictEqual(h.style.display, 'none');
-  });
-  await T('G4 · 18c : en RE, « RE virtuel · résultat (simulation) » et le renvoi au vrai argent ; ailleurs inchangé', () => {
-    const c = rd('js/18c-gains-paires.js');
-    assert.ok(/lab\.textContent = reV \? 'RE virtuel · résultat \(simulation\)' : 'Résultat réel · ton argent';/.test(c));
-    assert.ok(/sub\.textContent = reV \? 'Simulation : ton vrai argent est sur Bitvavo/.test(c));
+    assert.strictEqual(E.document.getElementById('reelHero'), null); assert.strictEqual(E.lab.textContent, 'Portefeuille Total');
+    const c = rd('js/18c-gains-paires.js'); assert.ok(!/'RE virtuel/.test(c) && /if \(lab\) lab\.textContent = 'Résultat réel · ton argent';/.test(c));
   });
   console.log((fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');
   process.exit(fail ? 1 : 0);

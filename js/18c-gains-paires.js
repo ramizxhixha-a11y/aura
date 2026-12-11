@@ -1,3 +1,5 @@
+// [GO RÉEL BRIQUES · 11/12/2026] VERSION 20261211a · la branche « RE virtuel (simulation) » de go réglages (10/12) est RETIRÉE : en RE, « Mes paires »
+//   montre Bitvavo (js/19f-reel-briques.js, qui passe après ce module) ; AA / EV inchangés.
 // ═══ [GO LIBÉRER · 21/11/2026] VERSION 20261121c · « MES PAIRES » MONTRE LE VRAI RÉSULTAT ═══
 // Rams (21/11 08:52 / 08:59) : ses gains « n'indiquaient pas » ; (09:50, capture de la tablette) « ça n'affiche toujours pas réellement ce qui est
 // censé afficher ». Constat (backup du pont 21/11 09:50, EV) : le compteur cumulé des paires (02 ps.totalPnlUsd, affiché par 07 renderPairPnl) dit
@@ -106,11 +108,10 @@
     if (gUsd && R) {
       gUsd.textContent = txt(R.usd, false); gUsd.style.color = R.usd >= 0 ? 'var(--up)' : 'var(--down)';
       var lab = gUsd.previousElementSibling;
-      var reV = false; try { reV = S.tradingMode === 'real'; } catch (e) {}   // [GO RÉGLAGES · 10/12/2026] le RE n'est plus qu'une simulation : le vrai argent est sur Bitvavo (19e)
-      if (lab) lab.textContent = reV ? 'RE virtuel · résultat (simulation)' : 'Résultat réel · ton argent';
+      if (lab) lab.textContent = 'Résultat réel · ton argent';
       var sub = document.getElementById('globalPnlReel');
       if (!sub) { sub = document.createElement('div'); sub.id = 'globalPnlReel'; sub.style.cssText = 'font-size:var(--fs-9);color:var(--t3);margin-top:2px;'; gUsd.parentNode.appendChild(sub); }
-      sub.textContent = reV ? 'Simulation : ton vrai argent est sur Bitvavo (carte « Ton vrai argent » de « Mon argent »)' : 'Ton argent ' + txt(R.total, false).replace('+', '') + ' (réserve d\'impôt comprise) − tes versements ' + txt(R.verse, false).replace('+', '');
+      sub.textContent = 'Ton argent ' + txt(R.total, false).replace('+', '') + ' (réserve d\'impôt comprise) − tes versements ' + txt(R.verse, false).replace('+', '');
     }
     if (gTr && F) gTr.textContent = 'paires : ' + F.n + ' fermetures ' + (F.coupe ? '(les ' + F.n + ' dernières) ' : '') + 'depuis le ' + jj(F.depuis) + ' · brut';
     if (!gTr || !gTr.parentNode) return;
