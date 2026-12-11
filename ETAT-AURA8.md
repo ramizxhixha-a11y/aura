@@ -1,14 +1,14 @@
-# ÉTAT-AURA8 — 11/12/2026 (go RE bots LIVRÉE : le RE = les bots sur Bitvavo, son portefeuille = ton compte Bitvavo) — token `20261211e` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 11/12/2026 (go disciples LIVRÉE : seuls les bots votent, ils paient et remplacent leurs disciples) — token `20261211g` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Ce fichier dit OÙ EN EST AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Les règles de travail de Claude sont dans `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 11/12 : voir `SUIVI-RAMS.md` S3 — serveur, AUTO, AA / EV / RE en play, argent réel ARMÉ depuis le 08/12 : 81 € + 151,99 USDC, 0 position)
+- **go disciples** (11/12, 20261211g) : la règle de Rams (`REGLE-BOTS-DISCIPLES.md`) est dans le code — `js/12b-regle-disciples.js` enveloppe 03 (`_dcConsensus`, `_fitCurrent`, `_evoOk`, non retouché) : seuls les 9 bots votent, chacun pèse ses disciples ; au résultat final net (02 → `_bdJuge`, EV / RE) paie ≤ 50 / retrait ≤ 25, série, échelon, remplacement ; T$ d'un bot / disciple assis = la règle seule ; aucun bot avec un poids → décision d'avant. État : `S.bdRegle`, `ps._bd` (C des bots, `anc` = décision d'avant). Débrancher : `S.bdRegle.on = 0`. `banc-disciples.js`. PASSATION « GO DISCIPLES ».
 - **go RE bots** (11/12, 20261211e) : une décision d'OUVRIR des bots en RE = un VRAI achat Bitvavo, une fermeture = une VRAIE vente (`js/19g` ↔ `serveur/reel.js` mode « bots ») ; aucune position du RE sans achat confirmé ; close au NET réel (ce que les bots apprennent) ; portefeuille du RE = compte Bitvavo (ancien virtuel en archive `walletStore.real._re.archive`) ; LONG au comptant ; mise des bots entre 8 et la part d'une paire (÷ 11 à l'armement) ; la poche tendance ne commande plus aucun ordre. `banc-re-bots.js` (109, 39 témoins), relecture séparée. PASSATION « GO RE BOTS ».
 - **Écrans** (11/12, 20261211c–d) : `SUIVI-RAMS.md` bloquant ; un écran en retard se recharge seul (19c, aussi sans lien direct) ; `aura_etat` dit chaque appareil et sa version ; connecteur 1.4.2 (`aura_verifier_re`).
-- **go réel briques** (11/12, 20261211a) : en RE, les briques de l'accueil lisent `S.reelBitvavo` (`js/19f`) ; `serveur/reel.js` : statut + `usdcEur`, `prix`, `bilan`, `ventes`. `banc-reel-briques.js`. PASSATION « GO RÉEL BRIQUES ».
-- **go réglages** (10/12) : n°123 partiel — l'EV en jeu tient le cerveau (03 `_thBrainF`) ; l'enregistreur (14) écrit dans `ETAT/rec` ; erreur passagère Bitvavo effacée au 1er appel réussi. PASSATION « GO RÉGLAGES ».
+- **go réel briques** (11/12, 20261211a) : en RE, les briques de l'accueil lisent `S.reelBitvavo` (`js/19f`). PASSATION « GO RÉEL BRIQUES ».
+- **go réglages** (10/12) : l'EV en jeu tient le cerveau (03 `_thBrainF`) ; enregistreur (14) dans `ETAT/rec`. PASSATION « GO RÉGLAGES ».
 - **go réel, étapes 3–4** (07/12) : `serveur/reel.js` = le SEUL code qui passe de VRAIS ordres (Bitvavo) ; clé chiffrée pour le serveur seul ; gestes = ordres « reel » signés ; barre « Argent réel · Bitvavo » (19e). PASSATION « GO RÉEL · ÉTAPES 3–4 ».
-- **go tendance réelle** (07/12) : `js/15` — POCHE à part, LONG ou rien, coût Bitvavo ; 15b débranché.
 - **go preuve** (07/12, *test*) : la décision des bots (20 voix, 2023–26, porte du RE, coût Bitvavo) : **AUCUN gain prouvé** au jour ; **go voix jour** : 0 / 40 ; **go tendance** : la tendance 28 j, LONG ou rien, **PASSE** (z 2,73 ; +481 % 2018–24, pire baisse −49 %). PASSATION « GO TENDANCE ».
 - **go réel, étape 2** (07/12) : le RE juge « gagnant APRÈS frais » au coût BITVAVO de la paire (10e6 `COUT_RE_BITVAVO` : 0,15 % BTC … 0,64 % PEPE) : seuil appris (03), porte 09c, gain net 10f ; sans marché Bitvavo : pas d'ouverture.
 - **go guardian / correction / synchronisation / écran vivant** (06–07/12) : ordres SIGNÉS ; lien direct `serveur/lien.js` ↔ `js/19c-lien.js` ; Guardian d'un écran = celui du serveur, il RÉPARE (liste fermée hors argent) ; fiche d'écran par minute + capture (`aura_voir_ecran`). PASSATION, sections du même nom.
@@ -59,7 +59,7 @@ Preuve : **R** = revérifiée par la session principale · **vm** = vrai code ex
 | 102 | Badges : `S.unlockedBadges` n'est pas sauvé (absent du backup du 15/11 04:10) → au lancement, renderHome → checkBadges les redébloque tous et les ré-annonce (effet à l'écran supposé, non vu) | 05 checkBadges · 09b1 | app c | S |
 | 67c | Score de confiance de paire (04, écran) : « Streak » lit `ps.streak`, jamais écrit → ±10 points jamais comptés | 04:3548 | c | S |
 | 79 | Une proposition de bot « fermer » validée À LA MAIN sur une position de la voix (04 executePending, `closePosition(id, false)` sans `{ main }`) est refusée et le toast dit « Position introuvable (déjà fermée ?) » — rare : les propositions visent les positions des bots | 04:1925 | c | S |
-| 90 | Agents : des analystes passent devant les bots au T$ (19/11 : 2 ; 20/11 : 1, né avec 7 jugements). Deux examens, une échelle : analyste noté à chaque cycle de paire aux horizons, bot sur ses actes (≥ 5 pour bouger ; 5 bots sur 9 en ont 0 à 2). **Porte du 20/11 (`rejeu/porte_n90.js`) : N'ENTRE PAS** — au même examen, Scalper 638 → 274, Arbitrage 576 → 255 : 8 analystes devant le 1er bot. Depuis go n° 109 : aucune note au-dessus de 350 sans preuve (Futures·Levier, Stat·OBV, Scalper, Arbitrage → 350) — à relire au prochain backup | 03:7312 · 03:6566 | app vm | ? |
+| 90 | Agents : des analystes devant les bots au T$ — depuis 20261211g la règle bots / disciples tient ces T$ (plafonds 1 500 / 1 800, paie par le bot) ; au départ chacun garde ses T$ : à relire sur l'app quand les bots auront été payés | 12b | app | ? |
 | 95 | DAO : aucune proposition de paire ne peut naître sous un portefeuille de 15 000 (chiffre posé à la main ; EV 2 171 $ au 14/11) — l'écran n'en montrera pas | 07:3143 | c | S |
 | 76b | Injection en USD : ne déplace pas `_startPortfolio` (le chemin en devises le fait), lu par le Rescue Bot (03:4975) → décision : porte d'abord | 02 confirmFiatInject | c | S |
 
@@ -71,6 +71,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 27 points corrigés, 6 périmés, 7 énoncés faux rectifiés — `rejeu/audit-20261013/registre.md` §2–4.
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams ; seulement ce qui sert le SUJET)
+0. **go disciples, suite** (argent, S20) : lire sur le serveur la décision des bots (`ps._bd` : C contre `anc`) et les premières paies (journal ⚖️) ; l'EV ouvre-t-elle autant qu'avant ?
 1. **go MAN réel** (argent réel, S12) : l'achat à la main en RE = un vrai ordre Bitvavo signé de la tablette, séparé des achats d'AURA (n° 126 / 130).
 2. **go écrans miroir** (confort, nommé par Rams : S8b, S9) : les écrans affichent les valeurs du SERVEUR (RSI, volume, mises) ; `js/19f` retiré.
 3. **go bilan jour** (recherche) : l'EV du jour contre ses 407 trades de 15 min ; aucun gain prouvé des bots après frais Bitvavo au 07/12 → tant que le seuil appris reste fermé, le RE n'achète rien.

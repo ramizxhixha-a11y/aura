@@ -150,7 +150,7 @@ function _resolvePairCycleCore(pair, ps) {
         ? recall.strength * _v * 0.08
         : -recall.strength * Math.abs(_v) * 0.05) * ((a.fitness || 1) / 1500);
     }
-    if(recall) {
+    if(recall && !(typeof _bdMuet === 'function' && _bdMuet(pair, a))) {   // [GO DISCIPLES · 11/12/2026] quand les bots décident, seule la mémoire d'un disciple assis pousse le signal (12b)
       memBias += bias;
       memBiasCnt++;
       if(tick % 12 === 0) {

@@ -403,7 +403,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
         const rosterSide = roster.verdict === 'LONG' ? 'long'
                          : roster.verdict === 'SHORT' ? 'short'
                          : null;
-        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6) {
+        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6 && !(typeof _bdTient === 'function' && _bdTient(pair))) {   // [GO DISCIPLES · 11/12/2026] seuls les bots votent : le conseil ne retourne pas le sens d'une décision des bots (12b)
           _brainSideFlip = true;
           side = rosterSide;
           _brainReason = `Coalition ${roster.verdict} renversé · consensus ${(roster.consensus * 100).toFixed(0)}%`;

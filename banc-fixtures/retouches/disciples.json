@@ -23,11 +23,19 @@
 ],
 "js/09c-auto-open.js": [
 [
+"                         : null;\n        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6 && !(typeof _bdTient === 'function' && _bdTient(pair))) {   // [GO DISCIPLES · 11/12/2026] seuls les bots votent : le conseil ne retourne pas le sens d'une décision des bots (12b)\n          _brainSideFlip = true;",
+"                         : null;\n        if (rosterSide && rosterSide !== side && roster.consensus >= 0.6) {\n          _brainSideFlip = true;"
+],
+[
 "    _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)\n    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null),   // [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)\n    _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »",
 "    _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)\n    _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »"
 ]
 ],
 "js/10f-resolveur-cycle.js": [
+[
+"    }\n    if(recall && !(typeof _bdMuet === 'function' && _bdMuet(pair, a))) {   // [GO DISCIPLES · 11/12/2026] quand les bots décident, seule la mémoire d'un disciple assis pousse le signal (12b)\n      memBias += bias;",
+"    }\n    if(recall) {\n      memBias += bias;"
+],
 [
 "    // où les bots comptaient avec leur score de statut) ; bots/méta sans vote (0) ne pèsent plus au numérateur.\n    // [GO DISCIPLES · 11/12/2026] seuls les bots votent : la part du poids des BOTS qui votent contre la position (12b _bdOpp) ; règle débranchée ou aucun bot avec un poids (null) : le calcul d'avant\n    const oppWeight=(typeof _bdOpp==='function'&&_bdOpp(pair,posDir)!==null)?_bdOpp(pair,posDir):S.agents.filter(a=>{const _va=_voteOf(a);const ad=_va>0.05?1:_va<-0.05?-1:0;return ad!==0&&ad!==posDir;}).reduce((s,a)=>s+(a.fitness||1),0)/totalFitness;\n    const consRev=oppWeight>0.75&&effectiveConviction>0.55;",
 "    // où les bots comptaient avec leur score de statut) ; bots/méta sans vote (0) ne pèsent plus au numérateur.\n    const oppWeight=S.agents.filter(a=>{const _va=_voteOf(a);const ad=_va>0.05?1:_va<-0.05?-1:0;return ad!==0&&ad!==posDir;}).reduce((s,a)=>s+(a.fitness||1),0)/totalFitness;\n    const consRev=oppWeight>0.75&&effectiveConviction>0.55;"
@@ -51,6 +59,12 @@
 [
 "    'tendance', 'twinByMode', 'decisionCascade', 'brainLog', 'learningHistory', 'reelBitvavo'];   // [GO RÉEL · 07/12/2026] + statut de l'exécuteur Bitvavo (aucun secret)\n  CLES_S.push('botDisciples', 'discipleTasks', 'bdRegle');   // [GO DISCIPLES · 11/12/2026] + les sièges, les tâches et la règle bots / disciples : la page Agents d'un écran montre ceux du serveur   // [GO RÉEL · 07/12/2026] + statut de l'exécuteur Bitvavo (aucun secret)\n  var CHAMPS_AG = ['score', 'conf', 'fitness', 'streak', 'lastPnl', 'errors', 'corrections', 'learningEvents', 'totalReward', 'mktWallet', 'mktGain', 'mktN', 'lmsrWallet', 'fitnessHistory'];",
 "    'tendance', 'twinByMode', 'decisionCascade', 'brainLog', 'learningHistory', 'reelBitvavo'];   // [GO RÉEL · 07/12/2026] + statut de l'exécuteur Bitvavo (aucun secret)\n  var CHAMPS_AG = ['score', 'conf', 'fitness', 'streak', 'lastPnl', 'errors', 'corrections', 'learningEvents', 'totalReward', 'mktWallet', 'mktGain', 'mktN', 'lmsrWallet', 'fitnessHistory'];"
+]
+],
+"guardian-core.js": [
+[
+"    // 4. plafond 1600 : aucun bot ne doit rester durablement au-dessus (versement actif)\n    const over = agents.filter(a=>!a.isMeta && (a.fitness||0) > (a.isBot ? 1800 : 1650))   /* [GO DISCIPLES · 11/12/2026] plafond des bots : 1 800 (règle bots / disciples) */.map(a=>(a.isBot?'':'Hybrid ')+a.name);   // [03/09] plafond unique : bots ET hybrides\n    if(over.length) out.push(R('warn','Disciples','Agent(s) > 1650 T$ (plafond unique 1600) : '+over.slice(0,6).join(', ')+(over.length>6?' +'+(over.length-6):''),'Le versement du surplus au pot semble inactif (bots ou hybrides).','Vérifier redistributeFitness (02:705+).'));",
+"    // 4. plafond 1600 : aucun bot ne doit rester durablement au-dessus (versement actif)\n    const over = agents.filter(a=>!a.isMeta && (a.fitness||0) > 1650).map(a=>(a.isBot?'':'Hybrid ')+a.name);   // [03/09] plafond unique : bots ET hybrides\n    if(over.length) out.push(R('warn','Disciples','Agent(s) > 1650 T$ (plafond unique 1600) : '+over.slice(0,6).join(', ')+(over.length>6?' +'+(over.length-6):''),'Le versement du surplus au pot semble inactif (bots ou hybrides).','Vérifier redistributeFitness (02:705+).'));"
 ]
 ],
 "AURA8_v118.html": [
