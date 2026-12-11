@@ -320,10 +320,13 @@ function creerReel(dep) {
     }
     const pb0 = num(p.base), c0 = num(p.cout);
     // [GO RE BOTS · 11/12/2026] une vente dont la réponse se perd (position des bots) garde son clientOrderId : Bitvavo dira ce qui a été exécuté (ventePerdue)
+    // — noté AVANT l'envoi (ordre() garde l'état sur le disque avant d'envoyer : un lanceur coupé pendant la vente la retrouvera), retiré dès que l'issue est connue
     const vcid = crypto.randomUUID();
+    if (p.id) p.vcids = (Array.isArray(p.vcids) ? p.vcids : []).concat([vcid]).slice(-6);
     let s;
     try { s = await ordre(m, 'sell', q, pourquoi, vcid); }
-    catch (e) { if (e.inconnu && p.id) { p.vcids = (Array.isArray(p.vcids) ? p.vcids : []).concat([vcid]).slice(-6); garder(); } throw e; }
+    catch (e) { if (!e.inconnu && Array.isArray(p.vcids)) p.vcids = p.vcids.filter(x => x !== vcid); garder(); throw e; }
+    if (Array.isArray(p.vcids)) p.vcids = p.vcids.filter(x => x !== vcid);
     const reste = q - s.base;   // un ordre au marché peut être exécuté en partie puis annulé (protection de glissement de Bitvavo) : le non-vendu reste suivi
     // [GO RÉEL BRIQUES · 11/12/2026] résultat NET de la part vendue = reçu (frais déduits, ordre()) − coût d'achat de cette part (frais compris), au prorata
     // de la quantité achetée ; le coût de ce qui reste suit le même prorata. Noté APRÈS la vente (affichage seul, aucun ordre n'en dépend).
