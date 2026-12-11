@@ -238,6 +238,11 @@ T('[GO ÉCRANS COORDONNÉS · 11/12/2026] écran en retard d\'une version → il
     // 4. TÉMOIN : le 19c d'avant ne voit ni la version ni le chrono
     const H = await ouvrir('20261211a', { src: cp.execSync('git show 327aa6f:js/19c-lien.js', { cwd: ROOT, encoding: 'utf8' }) });
     assert.deepStrictEqual([H.recharges.length, H.chrono.real], [0, 14400], 'le code d\'avant : pas de rechargement, chrono local'); H.E.fin();
+    // 4b. [GO TOUS LES APPAREILS] sans trame du lien : 19 (etat.json) appelle maj(doc) → même rechargement, mêmes gardes
+    Z.srv.doc = '20261211a'; const I = await ouvrir('20261211a'); assert.strictEqual(I.recharges.length, 0, 'même version : rien');
+    assert.strictEqual(I.E.lien.maj('20261211a'), false); assert.strictEqual(I.E.lien.maj('pas-une-version'), false); assert.strictEqual(I.E.lien.maj('20261211d'), true); await dort(1500);
+    assert.strictEqual(I.recharges.length, 1, 'version plus récente lue dans etat.json : rechargé'); assert.strictEqual(I.E.lien.maj('20261211d'), false, 'pas deux fois en 90 s'); I.E.fin(); Z.srv.doc = '20261211c';
+    assert.ok(/_Lm\.maj\(lu\.doc\)/.test(rd('js/19-cerveau.js')), '19 passe la version de etat.json à 19c');
     // 5. côté serveur : la vue de la page porte doc et ch
     const c = rd('js/19c-lien.js'); assert.ok(/return propre\(JSON\.stringify\(\{ v: 1, doc: DOC, ch: ch, t: now\(\)/.test(c));
   } finally { await Z.fin(); }

@@ -1,8 +1,12 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261211c`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261211d`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
 **Règle** (CLAUDE.md § 0b, vérifiée par `banc-all.js`) : chaque ordre de Rams entre ICI le jour même, dans SES mots, avec un état — **FAIT** (preuve et sa source), **EN COURS** (mission, branche), **NON FAIT** (pourquoi, et ce qui le débloque). Ce fichier est lu au démarrage de chaque session, AVANT toute réponse ; un ordre n'en sort jamais sans être FAIT avec sa preuve sur l'app réelle. La réponse à Rams reprend ses points un par un, dans cet ordre. Un ordre déjà donné ne lui est jamais redemandé. FAIT depuis plus de 30 jours : déplacé dans `rejeu/suivi-archive.md`, jamais effacé.
+
+## Ordres permanents (valent pour chaque livraison, à vie)
+- **S14** · 11/12 04:03 · « à retenir pour toujours : tout ce que tu fais doit être mis à jour sur tous les appareils » → **EN COURS** · règle (`CLAUDE.md` § 0b) : une livraison n'est finie que quand `aura_etat` montre CHAQUE appareil à la version du serveur ; depuis 20261211c un écran en retard se recharge seul (lien direct ; 20261211d : aussi sans lien, par etat.json). 11/12 04:10 (*app*) : tablette encore en 20261211a (code d'avant, ne sait pas se recharger avant sa synchro des 6 h) — passe FAIT quand les deux écrans sont vus à la version du serveur.
+- **S15** · 11/12 04:03 · « au lieu de me raconter non fait, fais-le » → **EN COURS** · règle (`CLAUDE.md` § 0b) : un ordre ouvert se TRAITE avant toute autre chose ; la réponse dit ce qui est fait, pas la liste de ce qui ne l'est pas ; restent à faire, dans l'ordre : S3, S1b, S8b, S9, S12.
 
 ## Ordres ouverts (à reprendre en premier)
 - **S3** · 11/12 02:39 · « Dans le RE je ne veux pas du virtuel, c'est le principe » → **NON FAIT** · les bots du RE comptent encore sur un portefeuille virtuel de 1 145,42 $ et l'argent réel suit la poche tendance (*app* 11/12 02:16 UTC) ; mission go RE bots, branche `travail/re-bots`, `REPRISE-RE-BOTS.md` ; finie quand `aura_verifier_re` dit OUI, écran RE ouvert.

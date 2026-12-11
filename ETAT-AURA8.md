@@ -1,9 +1,10 @@
-# ÉTAT-AURA8 — 11/12/2026 (SUIVI-RAMS posé ; écrans coordonnés : version et chrono du serveur ; go RE bots OUVERTE) — token `20261211c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 11/12/2026 (SUIVI-RAMS posé ; écrans coordonnés : version et chrono du serveur ; go RE bots OUVERTE) — token `20261211d` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Ce fichier dit OÙ EN EST AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Les règles de travail de Claude sont dans `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 10/12 14:25 UTC, serveur, doc 20261207g, AUTO, AA / EV / RE en play, argent réel ARMÉ depuis le 08/12 01:06 : 81 € + 151,99 USDC, 0 position, poche tendance 0 tenue, +24,2 %)
-- **SUIVI + écrans coordonnés** (11/12, 20261211c ; Rams 03:34) : `SUIVI-RAMS.md` = chaque ordre de Rams, ses mots, FAIT / EN COURS / NON FAIT — bloquant dans `banc-all`, lu au démarrage (`CLAUDE.md` § 0b), servi par `aura_regles` (connecteur 1.4.1). Écrans (`js/19c`) : la vue porte `doc` et `ch` → un écran en retard d'une version se recharge seul, l'en-tête montre le chrono du serveur ; compteurs « Tendance longue » peints barre fermée (`js/15`). `banc-lien.js` 7.
+- **Tous les appareils** (11/12, 20261211d ; Rams 04:03) : un écran en retard se recharge aussi SANS lien direct (19 → 19c `maj`, par etat.json) ; `aura_etat` (connecteur 1.4.2) dit chaque appareil et sa version (✅ / ❌ EN RETARD) ; livraison finie = tous les appareils à jour.
+- **SUIVI + écrans coordonnés** (11/12, 20261211c) : `SUIVI-RAMS.md` (ordres de Rams, bloquant dans `banc-all`, `CLAUDE.md` § 0b, `aura_regles`) ; `js/19c` : la vue porte `doc` et `ch` → écran en retard rechargé seul, chrono du serveur à l'en-tête ; `js/15` : compteurs peints barre fermée.
 - **connecteur 1.4.0** (11/12) : `aura_verifier_re` (« RE SANS VIRTUEL : OUI / NON », à appeler après toute livraison qui touche le RE) ; `aura_etat` dit l'argent réel. **Verdict du 11/12 : NON** (RE des bots encore virtuel).
 - **go réel briques** (11/12, 20261211a) : en RE, les briques de l'accueil lisent `S.reelBitvavo` (`js/19f`, enveloppes de 07) — Mon argent, Capital engagé, Mes paires (net des ventes d'AURA), Comptes, Derniers trades ; carte à part et « RE virtuel » retirés ; `serveur/reel.js` : statut + `usdcEur`, `prix`, `bilan`, `ventes`. `banc-reel-briques.js`, `rejeu/sonde_reel_briques.js`. PASSATION « GO RÉEL BRIQUES ».
 - **go réglages** (10/12) : n°123 partiel — l'EV en jeu tient le cerveau (03 `_thBrainF`) ; l'enregistreur (14) écrit dans `ETAT/rec` ; erreur passagère Bitvavo effacée au 1er appel réussi. PASSATION « GO RÉGLAGES ».
@@ -74,7 +75,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams ; seulement ce qui sert le SUJET)
 1. **go RE bots** (argent réel ; ouverte, `REPRISE-RE-BOTS.md`) : les décisions des bots du RE deviennent de VRAIS ordres Bitvavo ; finie quand `aura_verifier_re` dit OUI. 
-2. **Rams, argent réel** (livré, *pas prouvé* sur un vrai compte) : compte Bitvavo vérifié + 1er virement ; clé API « Voir » + « Trader », « Retrait » OFF, liste blanche = IPv4 du serveur (barre « Argent réel · Bitvavo », etat.json `reel.ip`) ; puis Lier → Lire → Essai 6 € → ARMER (≥ 88 € libres). Preuve : `aura_etat` / `node rejeu/pont.js etat` (« reel »).
+2. **Rams, argent réel** (livré, *pas prouvé* sur un vrai compte) : compte Bitvavo vérifié + 1er virement ; clé API « Voir » + « Trader », « Retrait » OFF, liste blanche = IPv4 du serveur (barre « Argent réel · Bitvavo », etat.json `reel.ip`) ; puis Lier → Lire → Essai 6 € → ARMER (≥ 88 € libres).
 3. **go bilan jour** (recherche, ≈ 3 semaines après le 06/12) : l'EV du jour contre ses 407 trades de 15 min. Seule base pour le réel : la tendance LONG ou rien (go tendance).
 À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (toutes, dont `travail/reel-briques`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
 

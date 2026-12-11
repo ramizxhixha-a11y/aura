@@ -125,7 +125,10 @@
       var j = JSON.parse(deB64(r.j.content)), m = (j && j.modes && typeof j.modes === 'object') ? j.modes : {};
       var un = function (k) { var x = m[k]; return (x && typeof x === 'object') ? { pf: Number(x.portefeuille), trades: Number(x.trades), pos: Number(x.nPos) || 0, play: x.play === true } : null; };
       var lu = { t: Number(j.t) || 0, doc: txt(j.doc, 12), role: txt(j.cerveau && j.cerveau.role, 12), cycle: Number(j.cycle) || 0, auto: j.auto === true ? true : (j.auto === false ? false : null), sim: un('sim'), paperReal: un('paperReal'), real: un('real') };
-      if (st.serveur && st.serveur.lien && st.serveur.t >= lu.t) st.serveur.doc = lu.doc; else st.serveur = lu;   // [GO SYNCHRONISATION · 06/12/2026] la vue du lien (19c) est plus fraîche : etat.json ne donne que la version
+      if (st.serveur && st.serveur.lien && st.serveur.t >= lu.t) st.serveur.doc = lu.doc; else st.serveur = lu;
+      // [GO TOUS LES APPAREILS · 11/12/2026] Rams : « tout ce que tu fais doit être mis à jour sur tous les appareils » — même sans lien direct (etat.json par
+      // GitHub), un écran en retard d'une version se recharge seul (19c maj : mêmes gardes — saisie, 3 essais, 90 s)
+      try { var _Lm = window._auraLien; if (_Lm && typeof _Lm.maj === 'function' && typeof lu.doc === 'string') _Lm.maj(lu.doc); } catch (e) {}   // [GO SYNCHRONISATION · 06/12/2026] la vue du lien (19c) est plus fraîche : etat.json ne donne que la version
       st.serveurAt = now(); st.serveurErr = null; peindre();
     }).catch(function (e) { st.serveurErr = txt(e && e.message, 120); peindre(); });
   }

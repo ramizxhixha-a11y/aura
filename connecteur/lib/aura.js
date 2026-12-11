@@ -38,7 +38,7 @@
 'use strict';
 const crypto = require('crypto');
 
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 const PROPRIO = 'ramizxhixha-a11y', PONT = 'aura-pont', CODE = 'aura', API = 'https://api.github.com', BRUT = 'https://raw.githubusercontent.com';
 const RE_PROTOCOLE = /^(LISEZMOI\.md|etat\.json|lien\.json|(demandes|reponses|backups|ordres|ordres-faits|ecrans)\/[A-Za-z0-9._-]{1,80})$/;   // = rejeu/pont.js · [GO ÉCRAN VIVANT] + ecrans/
 const DOSSIERS = ['demandes', 'reponses', 'backups', 'ordres', 'ordres-faits', 'ecrans'];
@@ -162,6 +162,13 @@ async function etat(c) {
   // [GO SYNCHRONISATION · 06/12/2026] lien.json : le lien direct serveur ↔ écrans (serveur/lien.js) — ouvert (adresse du tunnel) ou fermé, depuis quand
   try { const bl = a.fichiers.has('lien.json') ? await blob(c, a, 'lien.json', 4000) : null, li = bl ? obj(lireJson(bl, 'lien.json')) : null;
     l.push(li ? 'lien direct ' + (typeof li.url === 'string' ? 'OUVERT ' + vu(li.url, 120) : 'fermé') + ' · publié ' + (typeof li.t === 'number' ? iso(li.t) : '?') + ' · lanceur ' + vu(li.v) : 'lien direct : lien.json absent (lanceur d\'avant go synchronisation, ou lien coupé dans serveur/cerveau.json)'); } catch (x) { l.push('lien direct : lien.json illisible'); }
+  // [GO TOUS LES APPAREILS · 11/12/2026] Rams : « tout ce que tu fais doit être mis à jour sur tous les appareils » — chaque écran, sa version contre celle du serveur
+  try {
+    const E = await lireEcrans(c, a, {}), tN = c.maintenant();
+    const L = E.fiches.map(d => { const f = obj(obj(d).fiche), age = typeof obj(d).recu === 'number' ? (tN - obj(d).recu) / 1000 : null, v = String(f.doc || '?');
+      return net(String(obj(d).nom || obj(d).cle || '?')).slice(0, 40) + ' ' + vu(v, 14) + (v === String(e.doc) ? ' ✅' : ' ❌ EN RETARD') + (age === null ? '' : ' (vu il y a ' + duree(Math.max(0, age)) + ')'); });
+    l.push('APPAREILS (serveur ' + vu(e.doc, 14) + ') : ' + (L.length ? L.join(' · ') : 'aucune fiche d\'écran') + (E.fiches.some(d => String(obj(obj(d).fiche).doc) !== String(e.doc)) ? '\n⚠ une livraison n\'est FINIE que quand tous les appareils sont à la version du serveur (un écran ≥ 20261211c se recharge seul ; plus ancien : le relancer une fois)' : ''));
+  } catch (x) {}
   l.push('', 'etat.json complet :', borne(JSON.stringify(e)));
   return l.join('\n');
 }

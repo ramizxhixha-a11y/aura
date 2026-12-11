@@ -372,6 +372,14 @@ const ETAT = { pont: 1, doc: '20261206b', t: 0, inst: 'abc', boot: 1, natif: fal
     const s2 = (await appel(g2, 'aura_etat')).content[0].text;
     assert.ok(/ARGENT RÉEL · Bitvavo : lié · désarmé · valeur inconnue/.test(s2) && /positions \["BTC-USDC"\]/.test(s2), s2);
   });
+  await t('C23 [GO TOUS LES APPAREILS · 11/12/2026] aura_etat dit chaque appareil et sa version : à la version du serveur ✅, en retard ❌ + rappel « livraison finie quand tous y sont » (témoin : tous à jour → pas de rappel)', async () => {
+    const g = fauxGitHub(), M = monde(g); g.poser('etat.json', RE_ETAT(g, { doc: '20261211c' })); await M.E.ecrireEtat(true);
+    await M.E.fiche(CLE, 'tablette', fiche(g, null, { doc: '20261211a' }), false); await M.E.fiche(CLE2, 'téléphone', fiche(g, null, { doc: '20261211c' }), false);
+    const s = (await appel(g, 'aura_etat')).content[0].text;
+    assert.ok(/APPAREILS \(serveur "20261211c"\) : .*tablette "20261211a" ❌ EN RETARD/.test(s) && /téléphone "20261211c" ✅/.test(s) && /n'est FINIE que quand tous les appareils/.test(s), s);
+    const g2 = fauxGitHub(), M2 = monde(g2); g2.poser('etat.json', RE_ETAT(g2, { doc: '20261211c' })); await M2.E.ecrireEtat(true); await M2.E.fiche(CLE, 'tablette', fiche(g2, null, { doc: '20261211c' }), false);
+    const s2 = (await appel(g2, 'aura_etat')).content[0].text; assert.ok(/tablette "20261211c" ✅/.test(s2) && !/EN RETARD|n'est FINIE/.test(s2), s2);
+  });
   await t('C14 garde globale : toutes les écritures de ce banc visent demandes/<id>.json ou ecrans/voir-<id>.json ; l\'app n\'est pas touchée (aucun script du connecteur dans le HTML, aucune dépendance)', async () => {
     const w = ECRITS.filter(x => !x.startsWith('CORPS')); assert.ok(w.length >= 8);
     for (const x of w) { const [m, p] = x.split(' '); assert.ok(m === 'PUT' || m === 'DELETE', x); const c = p.replace('/contents/', ''); assert.ok(RE_DEMANDE.test(c) || aura._interne.RE_VOIR.test(c), x); }   // [GO ÉCRAN VIVANT] + ecrans/voir-<id>.json

@@ -393,7 +393,8 @@
     return 'lien direct : ' + st.etat + (st.err ? ' (' + st.err + ')' : '') + ' · repli GitHub';
   }
 
-  window._auraLien = Object.freeze({ V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
+  window._auraLien = Object.freeze({ maj: function (doc) { versionServeur(doc); return essayerMaj(); },   // [GO TOUS LES APPAREILS · 11/12/2026] appelé par 19 (etat.json) quand le lien ne vit pas
+    V: V, PROTO: PROTO, CLES_S: CLES_S.slice(), CHAMPS_AG: CHAMPS_AG.slice(), vue: vue, snap: snap, vivant: vivant, ordre: ordre, etatComplet: etatComplet, texteEtat: texteEtat,
     guardian: guardian, guardianServeur: guardianServeur, guardianResume: guardianResume,
     // [GO ÉCRAN VIVANT · 07/12/2026] 19d n'envoie que sa fiche et sa capture (types fermés : jamais un ordre, une vue ni une synchro par ce chemin)
     envoyerEcran: function (objet) { return (objet && (objet.t === 'fiche' || objet.t === 'capt') && vivant()) ? envoyer({ t: objet.t, f: objet.f, id: objet.id, i: objet.i, n: objet.n, w: objet.w, h: objet.h, d: objet.d, err: objet.err }) : Promise.resolve(false); },

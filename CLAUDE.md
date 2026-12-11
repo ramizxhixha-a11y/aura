@@ -15,6 +15,8 @@ Rams ne code pas : Claude lit, modifie, prouve et livre. Ces règles existent pa
 - Il se lit au démarrage, juste après l'ETAT, AVANT toute réponse : les ordres ouverts passent en premier ; un ordre déjà donné n'est JAMAIS redemandé à Rams.
 - Avant chaque réponse de fin : relire les messages de Rams de la conversation, ajouter ses ordres, mettre à jour les états ; la réponse reprend ses points UN PAR UN, dans l'ordre du fichier, chacun avec « fait + preuve » ou « NON FAIT + raison ».
 - Un ordre ne passe FAIT que sur une preuve de l'app réelle (*app*) quand il touche un écran ou l'argent ; un banc seul = « livré, pas encore vu sur ton écran ».
+- **Tous les appareils** (11/12 04:03, « à retenir pour toujours : tout ce que tu fais doit être mis à jour sur tous les appareils ») : une livraison n'est FINIE que quand `aura_etat` (ligne APPAREILS) montre la tablette ET le téléphone à la version du serveur ; sinon l'ordre reste EN COURS et la réponse dit quel appareil manque. Ne jamais livrer un code qu'un écran ne peut recevoir que par un geste de Rams.
+- **Faire, pas raconter** (11/12 04:03, « au lieu de me raconter non fait, fais-le ») : un ordre ouvert du suivi se traite AVANT toute autre chose, dans la conversation même tant qu'elle tient ; la réponse commence par ce qui est FAIT.
 - **Coordination des écrans** (11/12) : le serveur est le cerveau ; tablette et téléphone doivent montrer la MÊME chose, à la même version. Une valeur calculée par l'écran lui-même est un défaut à inscrire au suivi.
 
 ## Démarrage — dans cet ordre, avant toute réponse sur le fond
