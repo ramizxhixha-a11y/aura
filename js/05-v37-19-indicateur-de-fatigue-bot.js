@@ -654,6 +654,8 @@ function closePartial(posId, palierIdx) {
   const pos = (S.openPositions||[]).find(p=>p.id===posId);
   if(!pos) { showToast('⚠ Position introuvable', 1500, 'warn'); return; }
   if (pos._voix === 'tendance') return;   // [GO TENDANCE RÉELLE · 12/11/2026] la voix sort d'un bloc, au retournement : pas de paliers
+  // [GO RE BOTS · 11/12/2026] une position du RE est tenue sur Bitvavo : une part vendue serait sous le minimum d'ordre de Bitvavo (5) aux mises du RE — vendue entière
+  if (pos._re) { showToast('💶 ' + pos.pair + ' : position tenue sur Bitvavo — elle se vend entière (✕), pas par paliers', 3500, 'warn'); return; }
   // [GO LEVIER · 18/10/2026] pas de sortie partielle d'une position à levier : ce calcul compte le résultat sur la MISE et remet l'exposition à la mise
   // (le levier de ce qui reste disparaît, son emprunt reste) — relecture du 18/10 : −59,72 $ sur un palier à +1 %. Refusé et dit (registre).
   if ((Number(pos.levBorrowed) || 0) > 0) { showToast('⚠ ' + pos.pair + ' : sortie partielle indisponible pour une position à levier — ferme-la entière (✕)', 3500, 'warn'); return; }

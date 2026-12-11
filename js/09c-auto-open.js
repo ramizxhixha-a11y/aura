@@ -64,6 +64,10 @@ function autoOpenPosition(pair, side, stakeOverride) {
     var _reRun = false;
     try { _reRun = window._isModeRunning ? !!window._isModeRunning('real') : false; } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
     if (!_reRun) return;                                     // RE pas en play : pas de consentement
+    // [GO RE BOTS · 11/12/2026] le RE = les bots avec le VRAI argent, sur Bitvavo (Rams 11/12 : « dans le RE je ne veux pas du virtuel ») : la décision
+    // d'ouvrir part à l'exécuteur Bitvavo (19g) — au comptant (LONG seulement), exécuteur lié, armé et qui répond, une seule demande par paire ; sinon
+    // rien n'est ouvert, et c'est dit au journal (19g peutOuvrir). Sans le module (19g absent) : aucune ouverture en RE — jamais une position virtuelle.
+    if (!window._reBots || typeof window._reBots.peutOuvrir !== 'function' || !window._reBots.peutOuvrir(pair, side)) return;
   }
 
   // Gate global : le bot n'agit que si AUTO est activé
@@ -180,7 +184,9 @@ function autoOpenPosition(pair, side, stakeOverride) {
   if (S.tradingMode !== 'sim') {
     // [PLAFONDS APPRIS · 22/09/2026] EV : le nombre d'emplacements est appris (10i _capFor, départ = config, plafond = paires actives) ; RE reste 1 (argent réel).
     const _capMax = (S.tradingMode === 'real') ? 1 : ((typeof _capFor === 'function') ? _capFor('total') : ((S.paperRealConfig && S.paperRealConfig.maxConcurrentPos) || 3));
-    if ((S.openPositions || []).length >= _capMax) {
+    // [GO RE BOTS · 11/12/2026] une décision du RE qui attend la réponse de Bitvavo (19g) compte comme une position : jamais deux achats pour un emplacement
+    const _reDem = (S.tradingMode === 'real' && window._reBots && typeof window._reBots.enAttente === 'function') ? window._reBots.enAttente() : 0;
+    if ((S.openPositions || []).length + _reDem >= _capMax) {
       if (Math.random() < 0.15 && S.chainLog) {
         S.chainLog.push({ icon:'🛡️', desc:`Ouverture ${pair} refusée · plafond ${_capMax} position(s) atteint (${S.tradingMode === 'real' ? 'RE' : 'EV'})`, hash:Math.random().toString(36).slice(2,8), time:new Date().toLocaleTimeString() });
         if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
@@ -914,7 +920,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
     _cvOpen = _tj?.raw?.stddev?.cv ?? null;
   } catch(e) { try{window._decErr&&window._decErr(e)}catch(_e){} }
 
-  S.openPositions.push({
+  const _np = {
     id, pair, side,
     _sizerMult:    _appliedSizerMult,   // impact Smart Sizer crédité à la clôture (audit 09/08)
     _twap:         _twapPlan,
@@ -979,7 +985,12 @@ function autoOpenPosition(pair, side, stakeOverride) {
           name:  a.name.split(' ')[0].split('·')[0].trim(),
           score: a.score || 0
         }))
-  });
+  };
+  // [GO RE BOTS · 11/12/2026] en RE, la position n'est PAS créée ici : la décision des bots (mise, votes, raisons) part à l'exécuteur Bitvavo (19g demander) ;
+  // elle n'existera qu'à l'achat confirmé, à la quantité et au coût réels (19g creer, qui écrit alors l'historique et la cascade). Les comptes du RE,
+  // débités ci-dessus comme pour une position de l'app, sont relus aussitôt sur Bitvavo (19g comptes).
+  if (S.tradingMode === 'real') { try { window._reBots.demander(_np); } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} } return; }
+  S.openPositions.push(_np);
 
   // Enregistrement de la cascade de décision (utilise baseStake, la mise réelle)
   if (typeof recordDecisionCascade === 'function') {

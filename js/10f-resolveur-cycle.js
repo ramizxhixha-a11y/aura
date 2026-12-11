@@ -616,7 +616,8 @@ function _resolvePairCycleCore(pair, ps) {
 
   autoOpenPosition(pair, side, finalStake);
 
-  const np = S.openPositions.find(p => p.pair===pair && p.auto===true);
+  // [GO RE BOTS · 11/12/2026] en RE, la décision attend l'achat sur Bitvavo (19g) : objectif, stop, votes et horizon sont posés sur ELLE — la position naîtra avec
+  const np = S.openPositions.find(p => p.pair===pair && p.auto===true) || ((S.tradingMode === 'real' && window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null);
   // ★ (05/07/2026) si l'ouverture n'a PAS eu lieu (garde mode REEL, fonds
   // insuffisants, ...), on s'arrete la : plus de log "BOT LONG" ni de toast
   // fantomes annoncant un trade qui n'existe pas.
@@ -645,7 +646,7 @@ function _resolvePairCycleCore(pair, ps) {
 
   const pt=pxTxt(pair,ps.price), tt=pxTxt(pair,tpE), st=pxTxt(pair,slE);   // [GO AFFICHAGE 3 · 15/11/2026] (n° 86b) le texte du prix de l'écran (02 pxTxt) — avant : l'entier tronqué sous dec 4 (« BOT … @0 »)
   S.chainLog.push({icon:side==='long'?'🟢':'🔴',
-    desc:`BOT ${side.toUpperCase()} ${pair} @${pt} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + ' voix) ' : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
+    desc:`BOT ${side.toUpperCase()} ${pair} @${pt}${np._reDemande ? ' · achat demandé à Bitvavo' : ''} | ${_dcR ? 'Commun:' + (_dcR.C*100).toFixed(0) + '% (' + _dcR.n + ' voix) ' : ''}${_thOn ? 'Seuil appris:' + (_thL*100).toFixed(0) + '% ' : ''}${_thP && typeof _thHzLab === 'function' ? '· tenue ' + _thHzLab(_thP.h, _thP.f) + ' ' : ''}AT:${(atScore*100).toFixed(0)}% AF:${(fundScore*100).toFixed(0)}% Ag:${(agentConsensus*100).toFixed(0)}% Conv:${(effectiveConviction*100).toFixed(0)}% | TP:${tt} SL:${st}`,
     hash:rndHash(),time:nowStr()});
   showToast(`🤖 Bot ${side.toUpperCase()} ${pair} · AT${atScore>=0?'+':''}${(atScore*100).toFixed(0)}% AF${fundScore>=0?'+':''}${(fundScore*100).toFixed(0)}% · ${(effectiveConviction*100).toFixed(0)}%`);
 
@@ -692,6 +693,7 @@ function _closeCompleted(pos, label) {
   try { closePosition(pos.id, pos.auto === true, _so ? { sortie: _so } : undefined); } catch(e) { err = e; }
   var gone = !(S.openPositions || []).some(function(p){ return p && p.id === pos.id; });
   if (gone) return true;
+  if (pos._re && pos._re.vente) return false;   // [GO RE BOTS · 11/12/2026] RE : la vente est demandée à Bitvavo (19g) — la position reste ouverte jusqu'à la vente confirmée, ce n'est pas un échec
   pos._exitFailAt = Date.now();
   pos._exitFails = (pos._exitFails || 0) + 1;
   var why = err ? (String(err.name || 'Error') + ': ' + String(err.message || err) + ' @ ' + String((err.stack || '').split('\n')[1] || '').trim().slice(0, 90))
