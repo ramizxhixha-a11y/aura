@@ -1,3 +1,6 @@
+// [GO RÉVEIL · 12/12/2026] VERSION 20261212b · + LE RÉVEIL DE CLAUDE (serveur/reveil.js) : toutes les 5 s, la page lui remet ses positions ouvertes et ses trades
+//   fermés (EV, RE) et les ordres « reveil » signés (19b → 19h) ; à chaque ouverture, fermeture ou alerte du lanceur pendant qu'une position est ouverte, il
+//   appelle la tâche planifiée de Claude (au plus un appel toutes les 5 min). Le jeton de la tâche n'entre jamais dans la page. https4 rend aussi les en-têtes.
 // [GO RÉGLAGES · 10/12/2026] VERSION 20261210a · + l'enregistreur (js/14) écrit ses fichiers du jour dans ETAT/rec par le lanceur (avant : perdus au-delà de 14 jours).
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · + L'EXÉCUTEUR BITVAVO (serveur/reel.js) : toutes les 5 s, la page lui remet les ordres « reel » signés (19b → 19e) et ce que
 //   tient la poche tendance ; il revérifie, agit sur le compte Bitvavo de Rams (appels en IPv4) et rend son statut à la page. La clé n'entre jamais dans la page.
@@ -33,7 +36,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http'), cp = require('child_process'), zlib = require('zlib'), crypto = require('crypto');
 
-const V = '20261210a';
+const V = '20261212b';
 const E = process.env;
 const CODE = path.resolve(E.AURA_CODE || path.join(__dirname, '..'));
 const ETAT = path.resolve(E.AURA_ETAT || '/var/lib/aura');
@@ -66,11 +69,12 @@ const ecrireJson = (f, o) => { fs.mkdirSync(path.dirname(f), { recursive: true }
 const sansSecret = s => String(s).replace(/github_pat_[A-Za-z0-9_]+/g, 'github_pat_…').replace(/\/\/[^@/\s]*@/g, '//');
 
 // ── Sentry : messages du lanceur et battement (moniteur à échéance) ──
-let dsn = null;
+let dsn = null, reveil = null;   // [GO RÉVEIL · 12/12/2026] reveil : créé dans principal()
 try { if (DSN) { const u = new URL(DSN); dsn = { cle: u.username, hote: u.protocol + '//' + u.host, projet: u.pathname.replace(/\//g, '') }; } } catch (e) { dsn = null; }
 const dits = {};
 async function signaler(niveau, message, extra) {
   journal('[' + niveau + ']', message);
+  try { if (reveil) reveil.anomalie(niveau, message); } catch (e) {}   // [GO RÉVEIL · 12/12/2026] une alerte pendant qu'une position est ouverte réveille Claude (serveur/reveil.js)
   if (!dsn || ESSAI) return;
   const cle = niveau + ':' + message; if (dits[cle] && Date.now() - dits[cle] < 3600000) return; dits[cle] = Date.now();   // une fois par heure et par message
   const id = crypto.randomBytes(16).toString('hex');
@@ -421,13 +425,13 @@ function ecransPont(dep) {   // dep : { pont, lien() → lien ou null, now, jour
 }
 
 // ── la boucle ──
-const REEL_MS = 5000, REC_MS = 30000;   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : une relève de la page toutes les 5 s
+const REEL_MS = 5000, REC_MS = 30000, REVEIL_MS = 5000;   // [GO RÉEL · 07/12/2026] l'exécuteur Bitvavo : une relève de la page toutes les 5 s
 // appel HTTPS en IPv4 (la liste blanche de la clé Bitvavo = l'IPv4 du serveur), borné à 15 s → { status, texte }
 function https4(methode, url, entetes, corps) {
   return new Promise((ok, non) => {
     const u = new URL(url); if (u.protocol !== 'https:') { non(new Error('https seulement')); return; }
     const q = require('https').request({ host: u.hostname, path: u.pathname + u.search, method: methode, headers: Object.assign({}, entetes, corps ? { 'Content-Length': Buffer.byteLength(corps) } : {}), family: 4, timeout: 15000 }, r => {
-      const b = []; let n = 0; r.on('data', c => { n += c.length; if (n > 4000000) { q.destroy(new Error('réponse trop longue')); return; } b.push(c); }); r.on('end', () => ok({ status: r.statusCode, texte: Buffer.concat(b).toString('utf8') })); r.on('error', non);
+      const b = []; let n = 0; r.on('data', c => { n += c.length; if (n > 4000000) { q.destroy(new Error('réponse trop longue')); return; } b.push(c); }); r.on('end', () => ok({ status: r.statusCode, texte: Buffer.concat(b).toString('utf8'), entetes: r.headers || {} })); r.on('error', non);
     });
     q.on('timeout', () => q.destroy(new Error('plus de 15 s'))); q.on('error', non);
     if (corps) q.write(corps); q.end();
@@ -509,6 +513,20 @@ async function principal() {
         if (page) await borne(page.evaluate(s => { if (window._auraReel && typeof window._auraReel.statut === 'function') window._auraReel.statut(s); }, st), 15000, 'réel statut');
       } catch (err) { journal('réel :', err.message); } } })();
   } catch (e) { await signaler('warning', 'exécuteur Bitvavo non démarré : ' + e.message); }
+  // [GO RÉVEIL · 12/12/2026] le réveil de Claude : la page remet ses positions, ses trades fermés et les ordres « reveil » signés ; il rend son statut (aucun secret)
+  try {
+    const { creerReveil } = require('./reveil.js');
+    reveil = creerReveil({ ETAT, now: () => Date.now(), journal, http: https4,
+      clePrivee: () => crypto.createPrivateKey({ key: JSON.parse(fs.readFileSync(path.join(ETAT, 'lien-cle.json'), 'utf8')), format: 'jwk' }),
+      cles: () => { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return c && Array.isArray(c.cles) ? c.cles.slice(0, 8) : []; } });
+    (async () => { while (!arret) { await dort(REVEIL_MS); if (arret) break; if (!page) continue;
+      try {
+        const e = await borne(page.evaluate(() => (window._auraReveil && typeof window._auraReveil.pourLanceur === 'function') ? window._auraReveil.pourLanceur() : null), 15000, 'réveil');
+        if (arret) break;
+        const st = await borne(reveil.tic(e), 30000, 'réveil tic');
+        if (page) await borne(page.evaluate(s => { if (window._auraReveil && typeof window._auraReveil.statut === 'function') window._auraReveil.statut(s); }, st), 15000, 'réveil statut');
+      } catch (err) { journal('réveil :', err.message); } } })();
+  } catch (e) { reveil = null; await signaler('warning', 'appel de Claude non démarré : ' + e.message); }
   // [GO RÉGLAGES · 10/12/2026] l'enregistreur (js/14) : la page dépose ses fichiers du jour, le lanceur les écrit dans ETAT/rec et rend la main
   (async () => { const DOS = path.join(ETAT, 'rec'); while (!arret) { await dort(REC_MS); if (arret) break; if (!page) continue;
     try {

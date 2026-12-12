@@ -1,3 +1,5 @@
+// [GO RÉVEIL · 12/12/2026] VERSION 20261212b · + ordre « reveil » (AURA réveille Claude : brancher le jeton CHIFFRÉ de sa tâche planifiée pour le lanceur, essai,
+//   oublier) : la page le vérifie comme les autres puis remet le TEXTE signé à 19h ; le lanceur (serveur/reveil.js) le revérifie — aucun geste d'argent.
 // [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · ordre « reel » : + action « acheter » { m, mise, tpPct, slPct, perteMaxPct, dureeMin } — l'achat à la main de Rams en
 //   RE (fiche MAN → 19e acheter) ; arguments relus un par un ; le lanceur revérifie le texte signé et achète (serveur/reel.js acheterMain). resume() dit la
 //   réponse d'un ordre « argent réel » (avant : « clé appairée ✓ »).
@@ -52,8 +54,8 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261212a';
-  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter', 'reel'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
+  var V = '20261212b';
+  var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter', 'reel', 'reveil'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
   var PAS_MS = 5000, REP_MS = 1500, EPINGLE_MS = 300000, ATTENTE_MS = 200000, T_RESEAU = 20000, REFUS_MS = 30000;   // REP_MS : relève de la réponse d'un ordre ; EPINGLE_MS : « ma clé est épinglée » relu au plus toutes les 5 min (le SERVEUR vérifie à chaque ordre)
@@ -174,6 +176,12 @@
         if (!a.e || !RE_B64U.test(String(a.e.x)) || !RE_B64U.test(String(a.e.y)) || !RE_B64U.test(String(a.n)) || !/^[A-Za-z0-9_-]{16}$/.test(String(a.iv)) || !/^[A-Za-z0-9_-]{40,800}$/.test(String(a.c))) return 'reel : clé chiffrée hors forme';
         return { action: 'cle', e: { x: String(a.e.x), y: String(a.e.y) }, n: String(a.n), iv: String(a.iv), c: String(a.c) };
       }
+      case 'reveil': {   // [GO RÉVEIL · 12/12/2026] AURA réveille Claude : liste fermée d'actions ; le jeton n'arrive que CHIFFRÉ pour le lanceur (19h, serveur/reveil.js)
+        if (a.action === 'essai' || a.action === 'oublier') return { action: a.action };
+        if (a.action !== 'jeton') return 'reveil : action inconnue';
+        if (!a.e || !RE_B64U.test(String(a.e.x)) || !RE_B64U.test(String(a.e.y)) || !RE_B64U.test(String(a.n)) || !/^[A-Za-z0-9_-]{16}$/.test(String(a.iv)) || !/^[A-Za-z0-9_-]{40,800}$/.test(String(a.c))) return 'reveil : jeton chiffré hors forme';
+        return { action: 'jeton', e: { x: String(a.e.x), y: String(a.e.y) }, n: String(a.n), iv: String(a.iv), c: String(a.c) };
+      }
       case 'auto': return typeof a.on === 'boolean' ? { on: a.on } : 'auto : on (vrai / faux) attendu';
       case 'play': return (mode() && typeof a.on === 'boolean') ? { mode: a.mode, on: a.on } : 'play : mode (sim, paperReal, real) et on attendus';
       case 'fermer': return (mode() && RE_POS.test(String(a.id))) ? { mode: a.mode, id: String(a.id), bot: a.bot === true } : 'fermer : mode et id de position attendus';
@@ -217,6 +225,7 @@
       case 'reel': { var rr = (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };
         if (rr && !rr._err && a.action === 'acheter') sauver();   // [GO MAN RÉEL] ta fiche (objectif, stop, consignes) est gardée tout de suite : une page rechargée avant l'achat ne la perd pas
         return rr; }   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
+      case 'reveil': return (window._auraReveil && typeof window._auraReveil.deposer === 'function') ? window._auraReveil.deposer(courant.id, courant.texte, a) : { _err: 'module du réveil absent (19h)' };   // [GO RÉVEIL · 12/12/2026] le TEXTE signé intact, revérifié par le lanceur
       case 'appairer': return { appairee: true };
       case 'auto': setBotMode(a.on); return { auto: S.botAutoMode !== false };   // setBotMode sauve l'état
       case 'play': return jouer(a);
@@ -353,6 +362,7 @@
     if (cmd === 'regler') { var R = Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) ? REGLAGES[r.fn] : null; return (R ? R.lab(r.a || []) : String(r.fn)) + ' · fait (' + LAB[r.mode] + ', valeur ' + txt(JSON.stringify(r.lu), 30) + ')'; }
     // [GO MAN RÉEL · 12/12/2026] un ordre « argent réel » : ce que la page du serveur en a fait (avant : « clé appairée ✓ » pour tous)
     if (cmd === 'reel') return r.action === 'acheter' ? 'achat à la main ' + txt(r.paire, 16) + ' · ' + dollars(r.mise) + ' $ : ' + txt(r.note, 160) : 'argent réel · ' + txt(r.action, 20) + ' : ' + txt(r.note, 160);
+    if (cmd === 'reveil') return 'réveil de Claude · ' + txt(r.action, 20) + ' : ' + txt(r.note, 160);   // [GO RÉVEIL · 12/12/2026]
     return 'clé appairée ✓';
   }
   function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur

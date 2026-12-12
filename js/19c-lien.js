@@ -35,6 +35,7 @@
     'paperRealTimeframe', 'realTimeframe', 'profitSplitCaissePct', 'paperRealKillSwitch', 'realKillSwitch', 'paperRealGlobalPauseUntil', 'paperRealConsecLosses',
     'tendance', 'twinByMode', 'decisionCascade', 'brainLog', 'learningHistory', 'reelBitvavo'];   // [GO RÉEL · 07/12/2026] + statut de l'exécuteur Bitvavo (aucun secret)
   CLES_S.push('botDisciples', 'discipleTasks', 'bdRegle');   // [GO DISCIPLES · 11/12/2026] + les sièges, les tâches et la règle bots / disciples : la page Agents d'un écran montre ceux du serveur   // [GO RÉEL · 07/12/2026] + statut de l'exécuteur Bitvavo (aucun secret)
+  CLES_S.push('reveilClaude');   // [GO RÉVEIL · 12/12/2026] + statut du réveil de Claude par le lanceur (serveur/reveil.js, aucun secret) : la barre « Réveil de Claude » d'un écran montre celui du serveur
   var CHAMPS_AG = ['score', 'conf', 'fitness', 'streak', 'lastPnl', 'errors', 'corrections', 'learningEvents', 'totalReward', 'mktWallet', 'mktGain', 'mktN', 'lmsrWallet', 'fitnessHistory'];
   var RE_URL = /^https:\/\/[a-z0-9-]{3,80}\.trycloudflare\.com$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/, RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/;
   var RE_JETON = /\b(github_pat_|gh[pousr]_)[A-Za-z0-9_]{6,}/g, RE_TG = /\bbot\d{5,}:[A-Za-z0-9_-]+/g;   // = 17b propre

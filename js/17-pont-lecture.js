@@ -219,6 +219,12 @@
           k: (function () { var K = lu(r, 'K'); if (!K || typeof K !== 'object') return null; var v = num(lu(K, 'val')); return v === null ? num(lu(K, 'eur')) : v; })(),
           ventes: (function () { var B = lu(r, 'bilan'), n = 0; if (B && typeof B === 'object') Object.keys(B).slice(0, 20).forEach(function (m) { n += ent(lu(lu(B, m), 'n')); }); return n; })() };
       });
+      sur(o, 'reveil', function () {   // [GO RÉVEIL · 12/12/2026] le réveil de Claude par le lanceur (19h, serveur/reveil.js) : branché, dernier appel, attente, erreur — aucun secret
+        var r = lu(S0, 'reveilClaude'); if (!r || typeof r !== 'object') return undefined;
+        var d = lu(r, 'dernier'), re = lu(r, 'err'), dOk = !!d && typeof d === 'object';
+        return { lie: lu(r, 'lie') === true, refuse: lu(r, 'refuse') === true, attente: ent(lu(r, 'attente')), tirs24: ent(lu(r, 'tirs24')), dernier: dOk ? ent(lu(d, 't')) : null, dernierOk: dOk ? lu(d, 'ok') === true : null,
+          err: (re && typeof re === 'object') ? String(lu(re, 'm') || '').slice(0, 160) : null, t: ent(lu(r, 't')), v: String(lu(r, 'v') || '').slice(0, 12) };
+      });
       sur(o, 'perf', function () {   // le DERNIER de chaque journal (ces journaux sont plafonnés par l'app : leur longueur ne dit rien)
         var pl = lu(S0, 'perfLog'); if (!pl || typeof pl !== 'object') return undefined;
         var q = function (k) { return dernier(lu(pl, k)); }, g = q('gels');
