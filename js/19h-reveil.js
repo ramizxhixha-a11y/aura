@@ -13,7 +13,7 @@
   if (typeof window === 'undefined' || window._auraReveil) return;
   var V = '20261212b', INFO = 'aura8-reveil-jeton-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
-  var file = [], FILE_MAX = 8, MODES = ['paperReal', 'real'], DER_MS = 3600000, DER_MAX = 20;
+  var file = [], FILE_MAX = 8, MODES = ['paperReal', 'real'], DER_MS = 3600000, DER_MAX = 20, FERMES = ['position', 'tendance', 'urgence'];   // FERMES : les types écrits par 02 closePosition
   var RE_JETON = /^sk-ant-[a-z0-9]{3,8}-[A-Za-z0-9_-]{20,400}$/;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
   var txt = function (x, n) { return String(x === undefined || x === null ? '' : x).replace(/\s+/g, ' ').slice(0, n || 200); };
@@ -33,7 +33,7 @@
     var pos = [], der = [];
     w.openPositions.slice(-40).forEach(function (p) {
       if (!p || typeof p !== 'object') return;
-      pos.push({ id: txt(p.id, 40), paire: txt(p.pair, 16), sens: txt(p.side, 8), auto: p.auto === true, main: !!(p._re && p._re.main === true), mise: num(p.stakeUsdt), entree: num(p.entryPrice) });
+      pos.push({ id: txt(p.id, 40), paire: txt(p.pair, 16), sens: txt(p.side, 8), auto: p.auto === true, main: !!(p._re && p._re.main === true), voix: p._voix === 'tendance', mise: num(p.stakeUsdt), entree: num(p.entryPrice) });
     });
     var ps = w.pairStates;
     if (!ps || typeof ps !== 'object') return null;
@@ -41,7 +41,10 @@
       var L = ps[pair] && ps[pair].trades; if (!Array.isArray(L)) return;
       L.slice(-10).forEach(function (x) {
         if (!x || typeof x !== 'object' || !(num(x.ts) > t - DER_MS)) return;
-        der.push({ paire: txt(pair, 16), sens: x.side === 'buy' ? 'long' : 'short', type: txt(x.type, 12), net: num(x.pnlUsdt), pct: num(x.pnl), ts: num(x.ts) });
+        if (FERMES.indexOf(x.type) < 0) return;   // l'historique d'une paire porte aussi ses OUVERTURES (type « open », 02 / 09c / 19g) : seules les lignes de fermeture sont remises
+        // « brut » : ce que la fermeture a rapporté AVANT frais, parts déjà fermées par paliers comprises (02 _closeRowUsd ; pnlUsdt est brut de frais)
+        var tot = null; try { tot = (typeof window._closeRowUsd === 'function') ? window._closeRowUsd(x) : null; } catch (e) { tot = null; }
+        der.push({ paire: txt(pair, 16), sens: x.side === 'buy' ? 'long' : 'short', type: txt(x.type, 12), brut: (tot && isFinite(num(tot.usd))) ? num(tot.usd) : num(x.pnlUsdt), pct: num(x.pnl), ts: num(x.ts) });
       });
     });
     der.sort(function (a, b) { return a.ts - b.ts; });
@@ -95,7 +98,7 @@
       var O = window._auraOrdres; if (!O || typeof O.monId !== 'function') { toast('🔔 module des ordres absent', 4000, 'warn'); return; }
       Promise.all([cleServeur(), O.monId()]).then(function (r) { if (!r[1]) throw new Error('écran pas appairé'); return chiffrer(r[0], j, r[1]); }).then(function (blob) {
         if (ij) ij.value = '';
-        envoyer(Object.assign({ action: 'jeton' }, blob), 'Réveil de Claude : brancher le jeton …' + j.slice(-4), 'Le jeton part CHIFFRÉ pour le serveur seul : ni la page du serveur, ni les backups, ni GitHub ne le voient en clair.\nAURA réveillera Claude ' + QUAND + ' (au plus un réveil toutes les 5 min).\nUn premier réveil d\'essai part aussitôt : Claude te répond par une notification.\nCe jeton ne sait que réveiller Claude : il ne donne aucun droit sur AURA ni sur ton argent.');
+        envoyer(Object.assign({ action: 'jeton' }, blob), 'Réveil de Claude : brancher le jeton', 'Le jeton part CHIFFRÉ pour le serveur seul : ni la page du serveur, ni les backups, ni GitHub ne le voient en clair.\nAURA réveillera Claude ' + QUAND + ' (au plus un réveil toutes les 5 min, 60 par 24 h).\nUn premier réveil d\'essai part aussitôt : Claude te répond par une notification.\nCe jeton ne sait que réveiller Claude : il ne donne aucun droit sur AURA ni sur ton argent.');
       }, function (e) { toast('🔔 chiffrement impossible : ' + txt(e && e.message, 120), 6000, 'warn'); });
     }
   };
@@ -121,12 +124,12 @@
     g.textContent = '';
     if (!s) ligne(g, role === 'serveur' ? 'Le lanceur n\'a pas encore répondu.' : 'Statut du serveur pas encore reçu (il arrive par le lien direct).');
     else {
-      ligne(g, s.lie ? '🔔 Branché (jeton …' + txt(s.fin, 4) + ') le ' + dt(s.lieAt) + (s.par ? ' depuis « ' + txt(s.par, 40) + ' »' : '') + (s.refuse ? ' · REFUSÉ par Claude : à rebrancher' : '')
+      ligne(g, s.lie ? '🔔 Branché (jeton, empreinte ' + txt(s.fin, 8) + ') le ' + dt(s.lieAt) + (s.par ? ' depuis « ' + txt(s.par, 40) + ' »' : '') + (s.refuse ? ' · REFUSÉ par Claude : à rebrancher' : '')
         : '🔕 Non branché : Claude n\'est réveillé que par l\'horloge (toutes les heures).', s.lie ? (s.refuse ? 'var(--down)' : 'var(--up)') : '');
       if (s.dernier) ligne(g, s.dernier.ok ? '✅ Dernier réveil : ' + dt(s.dernier.t) + ' · ' + (s.dernier.n || 0) + ' événement(s)' : '⛔ Dernier appel raté : ' + dt(s.dernier.t), s.dernier.ok ? '' : 'var(--down)');
       if (s.attente > 0) ligne(g, '⏳ ' + s.attente + ' événement(s) en attente' + (s.prochain > 0 ? ' · prochain réveil vers ' + dt(s.prochain) : ''));
       if (s.pause > 0) ligne(g, '⏸ En pause jusqu\'à ' + dt(s.pause), 'var(--text-muted,#999)');
-      ligne(g, '📊 ' + (s.tirs24 || 0) + ' réveil(s) en 24 h · positions ouvertes : EV ' + ((s.ouvertes && s.ouvertes.EV) || 0) + ' · RE ' + ((s.ouvertes && s.ouvertes.RE) || 0), 'var(--text-muted,#999)');
+      ligne(g, '📊 ' + (s.tirs24 || 0) + ' réveil(s) réussi(s) en 24 h (plafond ' + (s.plafondJour || 60) + ' appels) · positions ouvertes : EV ' + ((s.ouvertes && s.ouvertes.EV) || 0) + ' · RE ' + ((s.ouvertes && s.ouvertes.RE) || 0), 'var(--text-muted,#999)');
       if (s.err) ligne(g, '⚠ ' + dt(s.err.t) + ' : ' + txt(s.err.m, 240), 'var(--down)');
       (s.journal || []).slice(-5).reverse().forEach(function (j) { ligne(g, '· ' + dt(j.t) + ' ' + txt(j.quoi, 120) + (j.ok === false ? ' ✗ ' + txt(j.err, 120) : ' ✓'), j.ok === false ? 'var(--down)' : 'var(--text-muted,#999)'); });
     }

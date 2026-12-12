@@ -483,6 +483,21 @@ async function principal() {
     sauverFaits: () => { const a = [...faits.entries()].slice(-FAITS_MAX); faits.clear(); a.forEach(([k, v]) => faits.set(k, v)); try { ecrireJson(fichierFaits, { faits: a, v: V }); } catch (e) {} },
     evaluer: (id, texte) => (page ? borne(page.evaluate(([i, t]) => (window._auraOrdres && typeof window._auraOrdres.recevoir === 'function') ? window._auraOrdres.recevoir(i, t) : { attendre: true, err: 'module des ordres absent' }, [id, texte]), 60000, 'ordre') : Promise.resolve({ attendre: true, err: 'page absente' })) });
   if (!ESSAI && RE_PAT.test(PAT)) (async () => { while (!arret) { await dort(ORDRES_MS); if (arret) break; try { await relever(); } catch (e) { journal('ordres :', e.message); } } })();
+  // [GO RÉVEIL · 12/12/2026] le réveil de Claude : la page remet ses positions, ses trades fermés et les ordres « reveil » signés ; il rend son statut (aucun secret).
+  // Créé AVANT le lien direct et l'exécuteur Bitvavo : leurs alertes de démarrage passent par lui (relecture séparée, C8)
+  try {
+    const { creerReveil } = require('./reveil.js');
+    reveil = creerReveil({ ETAT, now: () => Date.now(), journal, http: https4,
+      clePrivee: () => crypto.createPrivateKey({ key: JSON.parse(fs.readFileSync(path.join(ETAT, 'lien-cle.json'), 'utf8')), format: 'jwk' }),
+      cles: () => { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return c && Array.isArray(c.cles) ? c.cles.slice(0, 8) : []; } });
+    (async () => { while (!arret) { await dort(REVEIL_MS); if (arret) break; if (!page) continue;
+      try {
+        const e = await borne(page.evaluate(() => (window._auraReveil && typeof window._auraReveil.pourLanceur === 'function') ? window._auraReveil.pourLanceur() : null), 15000, 'réveil');
+        if (arret) break;
+        const st = await borne(reveil.tic(e), 30000, 'réveil tic');
+        if (page) await borne(page.evaluate(s => { if (window._auraReveil && typeof window._auraReveil.statut === 'function') window._auraReveil.statut(s); }, st), 15000, 'réveil statut');
+      } catch (err) { journal('réveil :', err.message); } } })();
+  } catch (e) { reveil = null; await signaler('warning', 'appel de Claude non démarré : ' + e.message); }
   if (lienVoulu()) {   // [GO SYNCHRONISATION · 06/12/2026] le lien direct (serveur/lien.js) ; « lien » ≠ « oui » dans serveur/cerveau.json = pas de lien (repli GitHub seul)
     try {
       const { creerLien } = require('./lien.js');
@@ -513,20 +528,6 @@ async function principal() {
         if (page) await borne(page.evaluate(s => { if (window._auraReel && typeof window._auraReel.statut === 'function') window._auraReel.statut(s); }, st), 15000, 'réel statut');
       } catch (err) { journal('réel :', err.message); } } })();
   } catch (e) { await signaler('warning', 'exécuteur Bitvavo non démarré : ' + e.message); }
-  // [GO RÉVEIL · 12/12/2026] le réveil de Claude : la page remet ses positions, ses trades fermés et les ordres « reveil » signés ; il rend son statut (aucun secret)
-  try {
-    const { creerReveil } = require('./reveil.js');
-    reveil = creerReveil({ ETAT, now: () => Date.now(), journal, http: https4,
-      clePrivee: () => crypto.createPrivateKey({ key: JSON.parse(fs.readFileSync(path.join(ETAT, 'lien-cle.json'), 'utf8')), format: 'jwk' }),
-      cles: () => { const c = lireJson(path.join(CODE, 'serveur', 'cerveau.json'), null); return c && Array.isArray(c.cles) ? c.cles.slice(0, 8) : []; } });
-    (async () => { while (!arret) { await dort(REVEIL_MS); if (arret) break; if (!page) continue;
-      try {
-        const e = await borne(page.evaluate(() => (window._auraReveil && typeof window._auraReveil.pourLanceur === 'function') ? window._auraReveil.pourLanceur() : null), 15000, 'réveil');
-        if (arret) break;
-        const st = await borne(reveil.tic(e), 30000, 'réveil tic');
-        if (page) await borne(page.evaluate(s => { if (window._auraReveil && typeof window._auraReveil.statut === 'function') window._auraReveil.statut(s); }, st), 15000, 'réveil statut');
-      } catch (err) { journal('réveil :', err.message); } } })();
-  } catch (e) { reveil = null; await signaler('warning', 'appel de Claude non démarré : ' + e.message); }
   // [GO RÉGLAGES · 10/12/2026] l'enregistreur (js/14) : la page dépose ses fichiers du jour, le lanceur les écrit dans ETAT/rec et rend la main
   (async () => { const DOS = path.join(ETAT, 'rec'); while (!arret) { await dort(REC_MS); if (arret) break; if (!page) continue;
     try {
