@@ -418,3 +418,22 @@
 @media (max-width: 380px) {   /* petits téléphones (≈ 360 px) : réveil d'écran et diagnostic masqués (le diagnostic reste dans l'onglet « Santé ») */
   #statusBar #wakeLockBtn, #statusBar #diagBtn { display: none !important; }
 }
+
+/* [EN-TÊTE ÉPURÉ · 12/12/2026] Rams (22:52, capture de l'en-tête) : « Dans l'entête tu me retires l'icône santé, calme, le point vert de l'auto,
+   et RE en dessous du compteur ; le carré vert de connexion internet doit être un point comme forme et plus petit que le carré » — SUIVI S31.
+   MASQUÉS, rien d'effacé (éléments et code gardés : 08 écrit toujours CALM / VOLA, 01 le badge de mode) :
+   · 🩺 diagnostic : reste dans ⚙ Réglages › Diagnostics (04 « Ouvrir le diagnostic santé ») ;
+   · CALM / VOLA : reste dans Cerveau › Brain Network (#regimeBadgeOld) et sur chaque carte de paire (« RÉGIME ») ;
+   · point vert d'AUTO / MAN : le mot reste ;
+   · RE sous le chrono : le mode reste sur le bouton AA / EV / RE et dans la couleur de l'en-tête.
+   RÉSEAU : le carré venait de 01 (_auraTradeModeFix : « .net-indicator.online » peint EN PLEIN le cadre carré de 12 à 14 px) ; le cadre
+   redevient transparent et seul le point rond se voit (vert, jaune clignotant, rouge), 7 px (6 px au téléphone). */
+#statusBar #diagBtn, #statusBar #regimeBadge, #statusBar .mode-dot, #statusBar #modeBadge { display: none !important; }
+#statusBar #fpBtn { margin-right: 14px !important; }   /* l'écart outils (☾ ⚡) | état (AUTO, AA / EV / RE), porté avant par 🩺 (28) */
+#statusBar .net-indicator, #statusBar .net-indicator.online, #statusBar .net-indicator.unstable,
+#statusBar .net-indicator.offline { background: transparent !important; box-shadow: none !important; }
+#statusBar .net-indicator .net-dot { width: 7px !important; height: 7px !important; border-radius: 50% !important; }
+@media (max-width: 440px) {
+  #statusBar .header-buttons > #fpBtn { margin-right: 3px !important; }
+  #statusBar .net-indicator .net-dot { width: 6px !important; height: 6px !important; }
+}
