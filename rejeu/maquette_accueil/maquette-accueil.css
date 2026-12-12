@@ -1,0 +1,62 @@
+/* MAQUETTE · accueil en 3 questions (12/12/2026) — injectée dans le bac à sable seulement, aucun fichier de l'app touché.
+   Une seule chose forte : le montant. Tout le reste est calme, en phrases, sans étiquettes en capitales. */
+#page0 #accNav, #page0 > .acc-zone { display: none !important; }
+#accRange { display: none !important; }
+
+#accNow { padding: 14px 16px 4px; display: flex; flex-direction: column; gap: 12px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-variant-numeric: tabular-nums; }
+#accNow .an-card { background: var(--s1); border: 1px solid var(--border); border-radius: 18px; padding: 16px 18px; }
+#accNow .an-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+#accNow .an-q { font-size: 15px; font-weight: 600; color: var(--t2); }
+#accNow .an-when { font-size: 13px; color: var(--t3); white-space: nowrap; }
+
+/* 1 · l'argent : le seul élément fort de l'écran */
+#accNow .an-money { border-color: color-mix(in srgb, var(--mode-col, var(--ice)) 35%, var(--border)); }
+#accNow .an-big { font-family: var(--font-display), system-ui, sans-serif; font-weight: 700; color: var(--t1);
+  font-size: clamp(40px, 12vw, 58px); line-height: 1.05; letter-spacing: -0.02em; margin: 6px 0 2px; }
+#accNow .an-big small { font-size: 0.42em; font-weight: 600; color: var(--t3); letter-spacing: 0; margin-left: 8px; }
+#accNow .an-delta { font-size: 16px; font-weight: 600; margin: 6px 0 10px; }
+#accNow .an-delta span { color: var(--t3); font-weight: 400; }
+#accNow .up { color: var(--up); } #accNow .down { color: var(--down); } #accNow .flat { color: var(--t2); }
+#accNow .an-rows { border-top: 1px solid var(--border); padding-top: 8px; }
+#accNow .an-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 6px 0; font-size: 15px; color: var(--t2); }
+#accNow .an-row b { color: var(--t1); font-weight: 600; white-space: nowrap; }
+#accNow .an-row em { font-style: normal; font-size: 13px; color: var(--t3); }
+#accNow .an-split { display: flex; height: 8px; border-radius: 6px; overflow: hidden; background: var(--s3); margin: 12px 0 6px; }
+#accNow .an-split i { display: block; height: 100%; }
+#accNow .an-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--t3); }
+#accNow .an-legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; background: var(--c); }
+
+/* 2 · ce que fait AURA */
+#accNow .an-state { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; font-size: 17px; font-weight: 600; color: var(--t1); }
+#accNow .an-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--t3); flex: none; }
+#accNow .an-dot.live { background: var(--up); box-shadow: 0 0 0 4px color-mix(in srgb, var(--up) 20%, transparent); }
+#accNow .an-dot.pause { background: var(--gold); }
+#accNow .an-txt { font-size: 15px; line-height: 1.5; color: var(--t2); }
+#accNow .an-pos { display: flex; justify-content: space-between; padding: 9px 0; border-top: 1px solid var(--border); font-size: 15px; color: var(--t1); }
+#accNow .an-last { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 14px; line-height: 1.45; color: var(--t3); }
+#accNow .an-last b { color: var(--t2); font-weight: 600; }
+#accNow .an-go { margin-top: 12px; width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid var(--border2);
+  background: var(--s2); color: var(--t1); font: 600 15px system-ui, sans-serif; text-align: left; padding: 0 14px;
+  display: flex; justify-content: space-between; align-items: center; }
+#accNow .an-go::after { content: '›'; font-size: 22px; color: var(--t3); }
+#accNow .an-chip { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border2); color: var(--t2); white-space: nowrap; }
+#accNow .an-chip.auto { color: var(--up); border-color: color-mix(in srgb, var(--up) 45%, transparent); }
+
+/* 3 · tout va bien ? */
+#accNow .an-check { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; font-size: 15px; line-height: 1.4; color: var(--t2); }
+#accNow .an-check::before { content: '✓'; flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 13px; font-weight: 700; color: var(--bg); background: var(--up); }
+#accNow .an-check.ko::before { content: '!'; background: var(--down); }
+#accNow .an-check.att::before { content: '!'; background: var(--gold); }
+
+/* tablette : deux colonnes, l'argent en grand à gauche */
+@media (min-width: 700px) {
+  #accNow { display: grid; grid-template-columns: 1.15fr 1fr; align-items: start; padding: 18px 20px 4px; }
+  #accNow .an-money { grid-row: span 2; }
+  #accNow .an-q { font-size: 18px; } #accNow .an-when { font-size: 15px; }
+  #accNow .an-big { font-size: 58px; white-space: nowrap; } #accNow .an-delta { font-size: 19px; }
+  #accNow .an-row, #accNow .an-txt, #accNow .an-check, #accNow .an-go, #accNow .an-pos { font-size: 18px; }
+  #accNow .an-row em, #accNow .an-legend, #accNow .an-last, #accNow .an-chip { font-size: 15px; }
+  #accNow .an-state { font-size: 20px; }
+}

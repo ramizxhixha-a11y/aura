@@ -1,0 +1,17 @@
+# REPRISE — go accueil (maquette du 12/12/2026) — branche `travail/accueil`
+
+Rams, 12/12 22:01 : « je trouve un sacré bordel l'organisation de l'appli, ce n'est pas ordonné, pas épuré, pas intelligemment organisé, pas intuitif du tout » ; 22:09 : « Oui prends des exemples ailleurs si il le faut ». Suivi : S30.
+
+## Étapes
+- [x] Maquette sur la vraie page (bac à sable, aucun fichier de l'app touché) : `rejeu/maquette_accueil/` — doc projet `claude/MAQUETTE-ACCUEIL-20261212.md`
+- [x] Montrée à Rams (captures téléphone RE, tablette RE, téléphone EV)
+- [ ] OK de Rams (rien sur l'accueil sans son accord, CLAUDE.md § 0b)
+- [ ] Code : `#page0` = 3 cartes (Ton argent · AURA maintenant · Tout va bien ?), rendu par un nouveau script (lit S et S.reelBitvavo, aucun calcul de prix) ; zones déplacées (mêmes id, mêmes rendus) : Mes paires → Marché ; Comptes → Fiscal ; Réglages rapides → Outils › Trading ; Santé + 10 compteurs → Outils › Analytics ; humeur, pensées, bandeau, Brain, Intelligence, mémoire, Twin → Agents ; Derniers trades + journal → Chain ; sommaire retiré. CSS de 28 (scopé #page0, 91 sélecteurs) à rescoper pour les blocs déplacés.
+- [ ] Banc + sonde avant / après (téléphone 412 × 915, tablette 800 × 1 280), banc-all LIVRABLE, un commit sur main, appareils à la version (aura_etat)
+
+## Refaire la maquette
+`node rejeu/maquette_accueil/faire.js --mode real|paperReal --w 412 --h 915 --dpr 2 --nom tel-re --reel <statut.json>`
+- backup : `rejeu/backups/pont/aura_guardian_full_20261212-220751.json` (ou `node rejeu/pont.js backup`) ; le chemin est écrit dans faire.js
+- statut Bitvavo : `aura_lire S reelBitvavo` (connecteur) enregistré en JSON (le backup ne le contient pas)
+- l'état pèse 6,4 Mo : faire.js retire dcThreshold, agentMemories, tradeContextMemory pour tenir dans le localStorage du bac à sable (sinon la page démarre vide)
+- Playwright : celui de npm global (`/home/claude/.npm-global/lib/node_modules/playwright`) si le dépôt n'en a pas
