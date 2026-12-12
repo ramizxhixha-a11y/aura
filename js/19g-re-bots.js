@@ -1,3 +1,10 @@
+// [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · TON ACHAT À LA MAIN EN RE = UN VRAI ORDRE BITVAVO, SÉPARÉ DES ACHATS D'AURA (Rams 07/12 : « les achats AUTO
+//   d'AURA et mes achats manuels sont deux choses différentes » ; 12/12 « go MAN réel »). La fiche MAN de ta tablette envoie un ordre SIGNÉ « reel / acheter »
+//   (19e) ; sur la page du serveur, demanderMain() note ta fiche (mise, objectif, stop, consignes) dans w._re.main — JAMAIS dans les décisions des bots remises
+//   à l'exécuteur : c'est le lanceur qui revérifie TA signature et achète (serveur/reel.js acheterMain). La position naît à l'achat confirmé (statut.pos[m].main),
+//   aux chiffres réels, « à toi » : auto:false (un bot ne la ferme pas : 02, vendre()), objectif / stop de ta fiche posés sur le prix réellement payé,
+//   consignes (perte max, durée) surveillées par 09e, régime fiscal du trade manuel (16). Ton ✕, ton objectif, ton stop, tes consignes → vente réelle (chemin
+//   de go RE bots). Rien n'est appris par les bots d'un trade qui n'est pas leur décision. Un refus de l'exécuteur est dit au journal, sans position.
 // [GO RE BOTS · 11/12/2026] VERSION 20261211e · js/19g-re-bots.js — LE RE = LES BOTS D'AURA AVEC TON VRAI ARGENT, SUR BITVAVO
 // Rams (11/12 02:39) : « Dans le RE je ne veux pas du virtuel, c'est le principe » ; (02:43) « tu oublies la base de la raison de création d'AURA ».
 // Avant : les bots du RE comptaient sur un portefeuille VIRTUEL (1 145,42 $) et l'argent réel suivait la poche tendance. Ici :
@@ -16,7 +23,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._reBots) return;
-  var V = '20261211e', MODE = 'real';
+  var V = '20261212a', MODE = 'real';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   // un statut de l'exécuteur de plus de 60 s (il arrive toutes les 5 s) : rien n'est demandé ni rapproché — même borne que la relecture du solde (reel.js SOLDE_MS)
   var STATUT_MAX_MS = 60000;
@@ -38,6 +45,7 @@
   function etat(w) {
     if (!w._re || typeof w._re !== 'object' || w._re.v !== 1) w._re = { v: 1, dem: {}, archive: null, base: null };
     if (!w._re.dem || typeof w._re.dem !== 'object') w._re.dem = {};
+    if (!w._re.main || typeof w._re.main !== 'object') w._re.main = {};   // [GO MAN RÉEL] tes achats à la main en attente de la réponse de Bitvavo (paire → fiche)
     return w._re;
   }
   function heure() { try { return (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString(); } catch (e) { return ''; } }
@@ -75,7 +83,7 @@
     // dépôt ou retrait sur Bitvavo : l'écart du compte (au coût) que les ventes d'AURA n'expliquent pas. Mesuré seulement AU CALME — aucune décision en
     // attente, aucune vente demandée, aucun ordre à l'issue inconnue : pendant une vente le solde et les positions ne bougent pas au même instant
     // (relecture du 11/12 : le produit d'une vente lu avant sa confirmation passait pour un « dépôt », et le résultat du trade sortait du P&L).
-    var calme = !Object.keys(E.dem).length && !(w.openPositions || []).some(function (p) { return p && p._re && p._re.vente; }) && !(s.attente && typeof s.attente === 'object' && Object.keys(s.attente).length);
+    var calme = !Object.keys(E.dem).length && !Object.keys(E.main).length && !(w.openPositions || []).some(function (p) { return p && p._re && p._re.vente; }) && !(s.attente && typeof s.attente === 'object' && Object.keys(s.attente).length);
     if (calme) {
       if (E.base && isFinite(num(E.base.pf))) {
         var u = num(s.usdcEur), net = num(E.base.estime) || 0;   // estime : résultat estimé des positions closes sans vente confirmée depuis le dernier repère (finir)
@@ -130,7 +138,7 @@
     if (!pret(s)) { dire('pret', '⏳', 'RE · les bots voulaient acheter ' + pair + ' : l\'exécuteur Bitvavo ne répond pas (ou aucune clé liée) — aucun achat, aucune position'); return false; }
     if (s.arme !== true) { dire('arme', '🔒', 'RE · les bots voulaient acheter ' + pair + ' : argent réel DÉSARMÉ — aucun achat (« ▶ ARMER » dans la barre « Argent réel · Bitvavo »)'); return false; }
     if (!etat(w).archive) return false;   // le 1er rapprochement n'a pas encore eu lieu
-    if (etat(w).dem[pair]) return false;   // cette paire attend déjà la réponse de Bitvavo
+    if (etat(w).dem[pair] || etat(w).main[pair]) return false;   // cette paire attend déjà la réponse de Bitvavo (décision des bots, ou ton achat à la main)
     return true;
   }
   function enAttente() { var w = W(); return w ? Object.keys(etat(w).dem).length : 0; }
@@ -146,17 +154,57 @@
     journal('📥', 'RE · achat demandé à Bitvavo · ' + np.pair + ' LONG · mise ' + mise.toFixed(2) + ' $ (décision des bots ' + np.id + ')');
     return true;
   }
+  // ══════════ [GO MAN RÉEL · 12/12/2026] TON achat à la main : noté ici, acheté par le lanceur sur TA signature ══════════
+  // appelé par 19e deposer (page du serveur) pour l'ordre signé « reel / acheter », déjà vérifié par 19b : id = l'id de l'ordre, a = ses arguments relus.
+  // → { _err } (rien n'est remis au lanceur) ou { paire, mise }. Les mêmes gardes sont refaites par le lanceur sur le compte réel (reel.js acheterMain).
+  function pctOk(x, max) { var v = num(x); return (v > 0 && v <= max) ? v : null; }
+  function demanderMain(id, a) {
+    if (role !== 'serveur') return { _err: 'cette page n\'est pas le serveur' };
+    var w = W(); if (!w || !a || typeof a !== 'object') return { _err: 'portefeuille du RE illisible' };
+    var pair = paireDe(String(a.m)), mise = r2(pos0(a.mise));
+    if (!pair || !(w.pairStates && w.pairStates[pair])) return { _err: 'marché ' + txt(a.m, 16) + ' : pas une paire du RE' };
+    if (!(mise > 0)) return { _err: 'mise invalide' };
+    if (!pret() || !reel()) return { _err: 'l\'exécuteur Bitvavo du serveur ne répond pas (ou aucune clé liée) : aucun achat' };
+    var E = etat(w);
+    if ((w.openPositions || []).some(function (p) { return p && p.pair === pair; })) return { _err: pair + ' : une position est déjà ouverte en RE — ferme-la d\'abord (✕)' };
+    if (E.dem[pair] || E.main[pair]) return { _err: pair + ' : un achat attend déjà la réponse de Bitvavo' };
+    E.main[pair] = { id: String(id), m: String(a.m), t: Date.now(), mise: mise, tpPct: pctOk(a.tpPct, 1000), slPct: pctOk(a.slPct, 1000), perteMaxPct: pctOk(a.perteMaxPct, 100), dureeMin: pctOk(a.dureeMin, 525600) };
+    journal('📥', 'RE · achat À LA MAIN demandé à Bitvavo · ' + pair + ' LONG · mise ' + mise.toFixed(2) + ' $ (ton ordre signé ' + txt(id, 30) + ')');
+    return { paire: pair, mise: mise };
+  }
+  // la position d'un achat à la main (f = ta fiche, null : position à toi adoptée — état restauré) : à toi, pas aux bots
+  function modeleMain(w, f, b, pair) {
+    var c = null; try { c = dansRE(function () { return (typeof _manConsigneOf === 'function') ? _manConsigneOf(pair) : null; }); } catch (e) { c = null; }
+    c = (c && typeof c === 'object') ? c : {};
+    return { id: String(b.id), pair: pair, side: 'long', auto: false, tp: null, sl: null, conviction: 0, _openAgents: [],
+      _openReason: f ? 'Achat à la main · ordre signé de ta tablette' : 'Achat à la main tenu sur Bitvavo, adopté par le RE',
+      _manOpenedAt: num(b.t) > 0 ? num(b.t) : Date.now(),
+      // tes consignes : celles de ta fiche, sinon celles de la paire (02 _manConsigneOf : la règle de toute ouverture à la main depuis le 06/10). Position
+      // adoptée sans fiche (état restauré) : AUCUNE consigne — rien de réel n'est vendu sur une durée ou une perte que tu n'as pas vues pour elle (09e ne
+      // surveille que les positions qui portent des consignes ; ta fiche permet de les poser)
+      _manMaxLossPct: !f ? null : (f.perteMaxPct > 0 ? f.perteMaxPct : (pos0(c.maxLossPct) || null)), _manTimeoutMin: !f ? null : (f.dureeMin > 0 ? f.dureeMin : (pos0(c.timeoutMin) || null)),
+      _mainFiche: f ? { tpPct: f.tpPct || null, slPct: f.slPct || null } : null };
+  }
   // l'achat est confirmé par Bitvavo (b = statut.pos[m]) : la position du RE naît, aux chiffres réels. tpl = la décision des bots (null : position adoptée)
   function creer(w, tpl, b, m, u) {
     var pair = paireDe(m), base = num(b.base), cout = usd(num(b.cout), b.q, u);
     if (!pair || !(base > 0) || !(cout > 0)) return null;
     var t = num(b.t) > 0 ? num(b.t) : Date.now();
-    var p = tpl || { id: String(b.id), pair: pair, side: 'long', auto: true, tp: null, sl: null, conviction: 0, _openReason: 'position tenue sur Bitvavo, adoptée par le RE', _openAgents: [] };
+    var main = b.main === true;   // [GO MAN RÉEL] acheté sur TA signature (reel.js acheterMain) : jamais une position des bots, même adoptée
+    var p = tpl || (main ? modeleMain(w, null, b, pair) : { id: String(b.id), pair: pair, side: 'long', auto: true, tp: null, sl: null, conviction: 0, _openReason: 'position tenue sur Bitvavo, adoptée par le RE', _openAgents: [] });
+    if (main) p.auto = false;
     delete p._reDemande;
     p.pair = pair; p.side = 'long'; p.entryPrice = cout / base; p.amount = base; p.stakeUsdt = cout; p.totalExposure = cout; p.currentVal = cout;
     p.levBorrowed = 0; p._levCash = 0; p._reservedAmount = 0; p._twap = null; p._holdCycles = 0; p._peakPnl = 0; p.pnl = 0; p.pnlUsdt = 0;
     p.openedAt = t; p.entryTs = t; p.entryTime = heure(); p._fxIn = u;   // cours $ → € reçu à l'achat : celui de Bitvavo (registre fiscal, 16)
     p._re = { m: m, id: String(b.id), q: String(b.q), base: base, cout: num(b.cout), base0: base, cout0: cout, t: t, adoptee: !tpl };
+    if (main) {   // objectif et stop de ta fiche (en % de distance), posés sur le prix RÉELLEMENT payé (frais compris)
+      p._re.main = true;
+      p._votes = {};   // aucun vote des bots derrière ton achat : à sa fermeture, personne n'est jugé sur une décision qui n'est pas la sienne (02 → 03 _agentPairVote)
+      var F = p._mainFiche; delete p._mainFiche;
+      if (F && F.tpPct > 0) p.tp = p.entryPrice * (1 + F.tpPct / 100);
+      if (F && F.slPct > 0) p.sl = p.entryPrice * (1 - F.slPct / 100);
+    }
     if (!Array.isArray(w.openPositions)) w.openPositions = [];
     w.openPositions.push(p);
     var ps = w.pairStates && w.pairStates[pair];
@@ -164,8 +212,8 @@
       ps.trades.push({ side: 'buy', type: 'open', amount: String(base), price: p.entryPrice, pnl: 0, stakeUsdt: cout, levBorrowed: 0, totalExposure: cout, pnlUsdt: null, fee: null, ts: t, time: heure() });
       if (ps.trades.length > 100) ps.trades.splice(0, ps.trades.length - 100);
     }
-    journal('🟢', 'RE · ' + (tpl ? 'ACHETÉ sur Bitvavo' : 'position Bitvavo adoptée') + ' · ' + pair + ' LONG · ' + base + ' pour ' + r2(num(b.cout)).toFixed(2) + ' ' + txt(b.q, 5) + ' (frais compris) · ' + r2(cout).toFixed(2) + ' $');
-    if (tpl) { try { dansRE(function () { if (typeof recordDecisionCascade === 'function') recordDecisionCascade(pair, 'long', cout, 'auto'); }); } catch (e) {} }
+    journal(main ? '🎛️' : '🟢', 'RE · ' + (main ? (tpl ? 'TON ACHAT À LA MAIN est passé sur Bitvavo' : 'ton achat à la main tenu sur Bitvavo, adopté') : tpl ? 'ACHETÉ sur Bitvavo' : 'position Bitvavo adoptée') + ' · ' + pair + ' LONG · ' + base + ' pour ' + r2(num(b.cout)).toFixed(2) + ' ' + txt(b.q, 5) + ' (frais compris) · ' + r2(cout).toFixed(2) + ' $');
+    if (tpl && !main) { try { dansRE(function () { if (typeof recordDecisionCascade === 'function') recordDecisionCascade(pair, 'long', cout, 'auto'); }); } catch (e) {} }
     return p;
   }
 
@@ -230,7 +278,12 @@
         }
         return;
       }
-      var d = E.dem[pair];
+      var d = E.dem[pair], f = E.main[pair];
+      if (b.main === true) {   // [GO MAN RÉEL] ton achat à la main : la position est à toi (ta fiche si elle attendait, sinon adoptée à toi)
+        var mien = !!(f && String(f.id) === String(b.id));
+        creer(w, mien ? modeleMain(w, f, b, pair) : null, b, m, u); if (mien) delete E.main[pair];
+        return;
+      }
       if (d && String(d.id) === String(b.id)) { creer(w, d.pos, b, m, u); delete E.dem[pair]; }
       else creer(w, null, b, m, u);   // tenue sur Bitvavo, inconnue de l'app (état restauré, achat retrouvé) : adoptée — les bots décident de sa sortie
     });
@@ -248,6 +301,13 @@
       if (r) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' NON exécuté par Bitvavo : ' + txt(r.pourquoi, 140) + ' — aucune position, rien d\'appris'); return; }
       if (s.attente && typeof s.attente === 'object' && s.attente[d.m] === d.id) return;   // achat à l'issue inconnue : Bitvavo tranche (reel.js trancher)
       if (now - num(d.t) > SANS_REPONSE_MS) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' sans réponse de l\'exécuteur : décision retirée — aucune position'); }
+    });
+    // 3b. [GO MAN RÉEL] tes achats à la main en attente : refusés (dit, aucune position), à l'issue inconnue (Bitvavo tranche), ou sans réponse
+    Object.keys(E.main).forEach(function (pair) {
+      var f = E.main[pair], r = (s.refus && typeof s.refus === 'object') ? s.refus[f.id] : null;
+      if (r) { delete E.main[pair]; journal('🚫', 'RE · TON achat à la main ' + pair + ' NON exécuté par Bitvavo : ' + txt(r.pourquoi, 140) + ' — aucune position'); return; }
+      if (s.attente && typeof s.attente === 'object' && s.attente[f.m] === f.id) return;
+      if (now - num(f.t) > SANS_REPONSE_MS) { delete E.main[pair]; journal('🚫', 'RE · ton achat à la main ' + pair + ' sans réponse de l\'exécuteur : demande retirée — aucune position'); }
     });
     comptes(s);
     return true;
@@ -269,6 +329,6 @@
     return o;
   }
 
-  window._reBots = Object.freeze({ V: V, role: role, reel: reel, pret: function () { return pret(); }, peutOuvrir: peutOuvrir, enAttente: enAttente, enDemande: enDemande, demander: demander,
+  window._reBots = Object.freeze({ V: V, role: role, reel: reel, pret: function () { return pret(); }, peutOuvrir: peutOuvrir, enAttente: enAttente, enDemande: enDemande, demander: demander, demanderMain: demanderMain,
     vendre: vendre, enFin: function () { return fin; }, statut: rapprocher, pourLanceur: pourLanceur, comptes: function () { return comptes(); }, marche: marche, paireDe: paireDe });
 })();

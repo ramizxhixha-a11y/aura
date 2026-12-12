@@ -357,6 +357,10 @@ function _openManTrade(pair, side, donne) {
   if (!(stake > 0)) { if (typeof showToast === 'function') showToast('⚠ Mise invalide', 2500, 'warn'); return null; }
   const lv = _d ? { tp: _d.tpPct > 0 ? _d.tpPct : null, sl: _d.slPct > 0 ? _d.slPct : null } : ((typeof _manSideLevels === 'function') ? _manSideLevels(pair, side) : null);
   try { const _o = window._auraOrdres; if (!_d && _o && _o.ecran()) { const _c = (S._manConsignes && S._manConsignes[pair]) || {};
+    // [GO MAN RÉEL · 12/12/2026] écran sur le RE : ta fiche envoie un VRAI achat Bitvavo signé (19e acheter → serveur/reel.js), plus l'ordre « ouvrir » (que 02
+    // refusait en RE : aucune position virtuelle). vrai = pris en charge par 19e (ordre parti, ou refus dit : SHORT, paire sans marché, clé non liée).
+    const _r = window._auraReel;
+    if (_r && typeof _r.acheter === 'function' && _r.acheter({ paire: pair, sens: side, mise: stake, levier: lev, tpPct: lv && lv.tp, slPct: lv && lv.sl, perteMaxPct: _c.maxLossPct, dureeMin: _c.timeoutMin })) { try { closePairDetail(); } catch(e) {} return null; }
     if (_o.ouvrir({ paire: pair, sens: side, mise: stake, levier: lev, tpPct: lv && lv.tp, slPct: lv && lv.sl, perteMaxPct: _c.maxLossPct, dureeMin: _c.timeoutMin })) { try { closePairDetail(); } catch(e) {} return null; } } } catch(e) {}
 
   const before = {};
