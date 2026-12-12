@@ -119,7 +119,7 @@ T('rejeu, date, id, liste fermée, arguments : refusés AVANT d\'agir ; jamais d
     [{ cmd: 'auto', t: X.clock.t - 181000, args: { on: true } }, /périmé/],
     [{ cmd: 'auto', t: X.clock.t - 400000, ttl: 3600, args: { on: true } }, /périmé/],   // la validité est bornée à 5 min, quoi que dise l'ordre
     [{ cmd: 'auto', t: X.clock.t + 301000, args: { on: true } }, /futur/],
-    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer, regler, transferer, injecter, reel\)/],
+    [{ cmd: 'eval', t: X.clock.t, args: {} }, /commande inconnue \(liste fermée : auto, play, fermer, ouvrir, appairer, regler, transferer, injecter, reveil, reel\)/],   // [GO RÉVEIL · 12/12/2026] + « reveil » (AURA réveille Claude : aucun geste d'argent)
     [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2bank', montant: 10 } }, /sens cash2trade ou trade2cash/],
     [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2trade', montant: -10 } }, /montant/],
     [{ cmd: 'transferer', t: X.clock.t, args: { mode: 'paperReal', sens: 'cash2trade', montant: 2e7 } }, /montant/],
