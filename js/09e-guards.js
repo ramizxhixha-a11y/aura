@@ -104,6 +104,9 @@ function _manConsignesWatchdog() {
   const positions = (S.openPositions || []).filter(p => p.auto !== true && p._voix !== 'tendance' && (p._manMaxLossPct > 0 || p._manTimeoutMin > 0));   // [GO TENDANCE RÉELLE · 12/11/2026] la voix n'a pas de consignes
 
   positions.forEach(pos => {
+    // [GO MAN RÉEL · 12/12/2026] position tenue sur Bitvavo dont la vente est déjà demandée (19g) : elle reste ouverte jusqu'à la vente confirmée — ni 2e
+    // demande, ni « fermeture NON aboutie » (relecture du 12/12 : chaque sortie sur consigne en RE écrivait un échec et une erreur alors que la vente partait)
+    if (pos._re && pos._re.vente) return;
     const pnlUsd     = pos.pnlUsdt || 0;
     const openedAt   = pos._manOpenedAt || pos.openedAt || pos.entryTs || Date.now();
     const elapsedMin = (Date.now() - openedAt) / 60000;
@@ -112,7 +115,10 @@ function _manConsignesWatchdog() {
     const timeoutMin = pos._manTimeoutMin > 0 ? pos._manTimeoutMin : null;
 
     // Perte exprimée en % du trading account
-    const tradingCap     = S.tradingAccount || 1;
+    // [GO MAN RÉEL · 12/12/2026] en RE (position tenue sur Bitvavo), le « compte » est le COMPTE ENTIER (S.portfolio = argent libre + positions au coût, 19g
+    // comptes) : le trading du RE n'est que l'argent libre RESTANT après l'achat. Relecture du 12/12 (rejouée) : 100 € libres, achat de 94,5 €, consigne 2 % →
+    // les frais d'achat seuls (0,24 % du compte) faisaient « 4,6 % ≥ 2 % » sur les 5,85 $ restants : revente réelle au 1er passage, sans mouvement du marché.
+    const tradingCap     = (pos._re ? Number(S.portfolio) : S.tradingAccount) || 1;
     const lossAsPctOfCap = Math.abs(Math.min(0, pnlUsd)) / tradingCap * 100;
 
     let reason = null;
@@ -129,6 +135,12 @@ function _manConsignesWatchdog() {
     const _sortie = (maxLossPct !== null && lossAsPctOfCap >= maxLossPct) ? { sortie: { k: 'sl', why: 'perte max (consigne)' } } : undefined;
     try { closePosition(pos.id, false, _sortie); } catch (e) { err = e; }
     const gone = !(S.openPositions || []).some(p => p && p.id === pos.id);
+    if (!gone && pos._re && pos._re.vente) {   // [GO MAN RÉEL · 12/12/2026] RE : la vente est demandée à Bitvavo, la position sera close à sa confirmation (19g finir)
+      S.chainLog.push({ icon: '🛡️', desc: `Garde-fou MAN · ${pos.pair} ${pos.side.toUpperCase()} · ${reason} · vente demandée à Bitvavo`, hash: rndHash(), time: nowStr() });
+      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+      if (typeof showToast === 'function') showToast('🛡️ ' + pos.pair + ' : vente demandée à Bitvavo · ' + reason, 3500, 'warn');
+      return;
+    }
     if (gone) {
       S.chainLog.push({
         icon: '🛡️',

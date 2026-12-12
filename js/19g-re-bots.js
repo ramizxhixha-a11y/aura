@@ -173,16 +173,14 @@
     return { paire: pair, mise: mise };
   }
   // la position d'un achat à la main (f = ta fiche, null : position à toi adoptée — état restauré) : à toi, pas aux bots
-  function modeleMain(w, f, b, pair) {
-    var c = null; try { c = dansRE(function () { return (typeof _manConsigneOf === 'function') ? _manConsigneOf(pair) : null; }); } catch (e) { c = null; }
-    c = (c && typeof c === 'object') ? c : {};
+  function modeleMain(f, b, pair) {
     return { id: String(b.id), pair: pair, side: 'long', auto: false, tp: null, sl: null, conviction: 0, _openAgents: [],
       _openReason: f ? 'Achat à la main · ordre signé de ta tablette' : 'Achat à la main tenu sur Bitvavo, adopté par le RE',
       _manOpenedAt: num(b.t) > 0 ? num(b.t) : Date.now(),
-      // tes consignes : celles de ta fiche, sinon celles de la paire (02 _manConsigneOf : la règle de toute ouverture à la main depuis le 06/10). Position
-      // adoptée sans fiche (état restauré) : AUCUNE consigne — rien de réel n'est vendu sur une durée ou une perte que tu n'as pas vues pour elle (09e ne
-      // surveille que les positions qui portent des consignes ; ta fiche permet de les poser)
-      _manMaxLossPct: !f ? null : (f.perteMaxPct > 0 ? f.perteMaxPct : (pos0(c.maxLossPct) || null)), _manTimeoutMin: !f ? null : (f.dureeMin > 0 ? f.dureeMin : (pos0(c.timeoutMin) || null)),
+      // tes consignes : celles que ton ordre signé porte — celles que la boîte d'envoi t'a montrées —, rien d'autre : aucune valeur de repli posée par le
+      // serveur (rien de réel n'est vendu sur une durée ou une perte que tu n'as pas vues). Position adoptée sans fiche (état restauré) : aucune consigne
+      // (09e ne surveille que les positions qui en portent ; ta fiche permet de les poser)
+      _manMaxLossPct: (f && f.perteMaxPct > 0) ? f.perteMaxPct : null, _manTimeoutMin: (f && f.dureeMin > 0) ? f.dureeMin : null,
       _mainFiche: f ? { tpPct: f.tpPct || null, slPct: f.slPct || null } : null };
   }
   // l'achat est confirmé par Bitvavo (b = statut.pos[m]) : la position du RE naît, aux chiffres réels. tpl = la décision des bots (null : position adoptée)
@@ -191,7 +189,7 @@
     if (!pair || !(base > 0) || !(cout > 0)) return null;
     var t = num(b.t) > 0 ? num(b.t) : Date.now();
     var main = b.main === true;   // [GO MAN RÉEL] acheté sur TA signature (reel.js acheterMain) : jamais une position des bots, même adoptée
-    var p = tpl || (main ? modeleMain(w, null, b, pair) : { id: String(b.id), pair: pair, side: 'long', auto: true, tp: null, sl: null, conviction: 0, _openReason: 'position tenue sur Bitvavo, adoptée par le RE', _openAgents: [] });
+    var p = tpl || (main ? modeleMain(null, b, pair) : { id: String(b.id), pair: pair, side: 'long', auto: true, tp: null, sl: null, conviction: 0, _openReason: 'position tenue sur Bitvavo, adoptée par le RE', _openAgents: [] });
     if (main) p.auto = false;
     delete p._reDemande;
     p.pair = pair; p.side = 'long'; p.entryPrice = cout / base; p.amount = base; p.stakeUsdt = cout; p.totalExposure = cout; p.currentVal = cout;
@@ -281,7 +279,7 @@
       var d = E.dem[pair], f = E.main[pair];
       if (b.main === true) {   // [GO MAN RÉEL] ton achat à la main : la position est à toi (ta fiche si elle attendait, sinon adoptée à toi)
         var mien = !!(f && String(f.id) === String(b.id));
-        creer(w, mien ? modeleMain(w, f, b, pair) : null, b, m, u); if (mien) delete E.main[pair];
+        creer(w, mien ? modeleMain(f, b, pair) : null, b, m, u); if (mien) delete E.main[pair];
         return;
       }
       if (d && String(d.id) === String(b.id)) { creer(w, d.pos, b, m, u); delete E.dem[pair]; }

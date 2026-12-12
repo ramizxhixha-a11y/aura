@@ -102,14 +102,21 @@
     if (o.sens !== 'long') { toast('💶 RE : Bitvavo est au comptant — tu peux ACHETER (LONG) ou vendre ce que tu tiens, pas vendre à découvert (SHORT)', 6000, 'warn'); return true; }
     if (!m) { toast('💶 RE : ' + txt(o.paire, 16) + ' n\'a pas de marché Bitvavo — aucun achat', 5000, 'warn'); return true; }
     if (!(mise > 0)) { toast('⚠ Mise invalide', 2500, 'warn'); return true; }
-    if (!s || s.lie !== true) { toast('💶 RE : aucune clé Bitvavo liée (barre « Argent réel · Bitvavo ») — aucun achat', 6000, 'warn'); return true; }
-    var min = num(s.miseMin) > 0 ? num(s.miseMin) : 8;
-    var d = 'VRAI ORDRE sur ton compte Bitvavo : achat au marché de ' + n2(mise) + ' $ de ' + txt(o.paire, 16).split('/')[0] + ' (marché ' + m + '), frais Bitvavo compris dans le coût.'
-      + '\nC\'est TON achat, séparé de ceux d\'AURA : les bots ne le ferment pas ; il part même désarmé ou en MANU.'
-      + '\nIl sera VENDU sur Bitvavo par : ton ✕' + (o.tpPct > 0 ? ' · objectif +' + n2(o.tpPct) + ' %' : '') + (o.slPct > 0 ? ' · stop −' + n2(o.slPct) + ' %' : '')
-      + (o.perteMaxPct > 0 ? ' · perte max ' + n2(o.perteMaxPct) + ' % du compte' : '') + (o.dureeMin > 0 ? ' · durée max ' + Math.round(o.dureeMin) + ' min' : '') + ' (RE en play).'
-      + (num(o.levier) > 1 ? '\nLevier ×' + Math.round(num(o.levier)) + ' ignoré : Bitvavo est au comptant.' : '')
-      + '\nMise au moins ' + n2(min) + ', jamais plus que ton solde libre ; une position par paire.';
+    if (!s) { toast('💶 RE : le statut de l\'argent réel n\'est pas encore reçu du serveur — réessaie dans quelques secondes (aucun achat)', 6000, 'warn'); return true; }
+    if (s.lie !== true) { toast('💶 RE : aucune clé Bitvavo liée (barre « Argent réel · Bitvavo ») — aucun achat', 6000, 'warn'); return true; }
+    var min = num(s.miseMin) > 0 ? num(s.miseMin) : 8, q = m.split('-')[1] === 'EUR' ? 'euros' : 'USDC';
+    var pause = false; try { pause = (typeof _isModeRunning === 'function') && !_isModeRunning('real'); } catch (e) {}
+    // la boîte dit TOUT ce qui vendra (19b la coupe à 600 caractères : banc-man-reel le mesure). Les protections d'AURA valent aussi pour ta position (ta
+    // règle : « le bot surveille et stoppe si nécessaire ») : 10f _lossCapSweep (perte du trade plafonnée entre 1,5 et 3 % — elle passe AVANT un stop plus
+    // large), 07 trailing, « Tout vendre », Urgence / Bunker.
+    var d = 'VRAI ORDRE Bitvavo : achat au marché de ' + n2(mise) + ' $ de ' + txt(o.paire, 16).split('/')[0] + ' (' + m + '), frais compris.'
+      + '\nTON achat, séparé de ceux d\'AURA : les bots ne le ferment pas ; il part même désarmé ou en MANU.'
+      + '\nVENDU par : ton ✕' + (o.tpPct > 0 ? ' · objectif +' + n2(o.tpPct) + ' %' : '') + (o.slPct > 0 ? ' · stop −' + n2(o.slPct) + ' %' : '')
+      + (o.perteMaxPct > 0 ? ' · perte max ' + n2(o.perteMaxPct) + ' % du compte' : '') + (o.dureeMin > 0 ? ' · durée max ' + Math.round(o.dureeMin) + ' min' : '')
+      + ' · protections d\'AURA (perte du trade de 1,5 à 3 %, AVANT un stop plus large ; trailing ; Tout vendre ; Urgence).'
+      + (pause ? '\n⚠ RE en PAUSE : rien n\'est surveillé tant qu\'il n\'est pas en play ▶ (ton ✕ marche).' : '\nSurveillé tant que le RE est en play.')
+      + (num(o.levier) > 1 ? '\nLevier ×' + Math.round(num(o.levier)) + ' ignoré (comptant).' : '')
+      + '\nMise prise sur tes ' + q + ' libres (au moins ' + n2(min) + ') ; une position par paire.';
     envoyer({ action: 'acheter', m: m, mise: mise, tpPct: o.tpPct > 0 ? o.tpPct : null, slPct: o.slPct > 0 ? o.slPct : null, perteMaxPct: o.perteMaxPct > 0 ? o.perteMaxPct : null, dureeMin: o.dureeMin > 0 ? o.dureeMin : null },
       'ACHETER ' + txt(o.paire, 16) + ' à la main en RE · ' + n2(mise) + ' $ (vrai ordre Bitvavo)', d);
     return true;

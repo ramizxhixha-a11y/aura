@@ -214,7 +214,9 @@
   var courant = { id: null, texte: null };
   function executer(cmd, a) {
     switch (cmd) {
-      case 'reel': return (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
+      case 'reel': { var rr = (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };
+        if (rr && !rr._err && a.action === 'acheter') sauver();   // [GO MAN RÉEL] ta fiche (objectif, stop, consignes) est gardée tout de suite : une page rechargée avant l'achat ne la perd pas
+        return rr; }   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
       case 'appairer': return { appairee: true };
       case 'auto': setBotMode(a.on); return { auto: S.botAutoMode !== false };   // setBotMode sauve l'état
       case 'play': return jouer(a);
@@ -223,6 +225,9 @@
         if (!pos) return { _err: 'position introuvable en ' + LAB[a.mode] + ' (déjà fermée ?)' };
         var paire = pos.pair, sens = pos.side;
         closePosition(a.id, a.bot, { main: true });   // le ✕ de Rams, tel quel
+        // [GO MAN RÉEL · 12/12/2026] RE : la fermeture est une VENTE demandée à Bitvavo (19g), la position reste jusqu'à la vente confirmée — ce n'est pas un
+        // échec (relecture du 12/12 : la tablette lisait « le serveur n'a pas fermé BTC/USDT » alors que la vente réelle partait)
+        if (pos._re && pos._re.vente) { sauver(); return { ferme: true, vente: true, paire: paire, sens: sens }; }
         if ((S.openPositions || []).some(function (p) { return p && p.id === a.id; })) return { _err: 'le serveur n\'a pas fermé ' + paire };
         sauver(); return { ferme: true, paire: paire, sens: sens };
       });
@@ -341,7 +346,7 @@
   function resume(cmd, r) {
     if (cmd === 'auto') return r.auto ? 'AUTO (le bot peut ouvrir)' : 'MANU (le bot n\'ouvre plus)';
     if (cmd === 'play') return LAB[r.mode] + (r.play ? ' en play ▶' : ' en pause ⏸') + (r.moteur ? '' : ' · moteur arrêté (aucun mode en play)');
-    if (cmd === 'fermer') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' fermée';
+    if (cmd === 'fermer') return r.paire + ' ' + String(r.sens || '').toUpperCase() + (r.vente === true ? ' : vente demandée à Bitvavo (close dès qu\'elle est confirmée, ≈ 5 s)' : ' fermée');
     if (cmd === 'ouvrir') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' ouverte · mise $' + (isFinite(r.mise) ? Math.round(r.mise * 100) / 100 : '?') + ' · entrée ' + r.entree;
     if (cmd === 'transferer') return '$' + dollars(r.montant) + (r.sens === 'cash2trade' ? ' caisse → trading' : ' trading → caisse') + ' (' + LAB[r.mode] + ') · caisse $' + dollars(r.caisse) + ' · trading $' + dollars(r.trading) + (r.sens === 'trade2cash' ? ' · levier ×' + r.levier : '');
     if (cmd === 'injecter') return dollars(r.montant) + ' ' + r.devise + ' → +' + dollars(r.net) + ' USDT en caisse (' + LAB[r.mode] + ') · caisse $' + dollars(r.caisse);
