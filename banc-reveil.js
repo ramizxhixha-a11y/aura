@@ -367,6 +367,11 @@ async function scenario(SRC) {
     assert.ok(s17.includes("sur(o, 'reveil', function () {") && s17.includes("lu(S0, 'reveilClaude')"));
     for (const id of ['reveilBar', 'reveilBarCounter', 'reveilBarDernier', 'reveilGrid']) assert.strictEqual(html.split('id="' + id + '"').length, 2, id);
     assert.ok(html.includes('onclick="window._reveilToggle && window._reveilToggle()"'));
+    // [12/12 20:33] Rams : rien sur l'accueil sans son accord — la barre vit dans Outils Avancés › 🖥 Serveur (#outilsServeur), jamais entre les barres de l'accueil
+    const iZ = html.indexOf('<div id="outilsServeur"'), iB = html.indexOf('id="reveilBar"'), iC = html.indexOf('<div id="outilsContent"');
+    assert.ok(iZ > 0 && iB > iZ && iB < iC, 'reveilBar est dans #outilsServeur');
+    assert.ok(html.indexOf('id="reelBar"') < html.indexOf('id="paramBar"') && !(iB > html.indexOf('id="reelBar"') && iB < html.indexOf('id="paramBar"')), 'plus de barre « Réveil de Claude » sur l\'accueil');
+    assert.ok(s19h.includes("if (zs && (bar.parentNode !== zs || zs.lastElementChild !== bar)) zs.appendChild(bar);") && !/Surveillance AURA8/.test(s19h));
     assert.ok(html.indexOf('js/19h-reveil.js?v=') > html.indexOf('js/19g-re-bots.js?v=') && html.indexOf('js/19h-reveil.js?v=') > html.indexOf('js/19b-ordres.js?v='));
     assert.ok(sL.includes("const { creerReveil } = require('./reveil.js');") && sL.includes('window._auraReveil.pourLanceur()') && sL.includes('window._auraReveil.statut(s)'));
     assert.ok(sL.includes('try { if (reveil) reveil.anomalie(niveau, message); } catch (e) {}') && sL.includes('entetes: r.headers || {}'));

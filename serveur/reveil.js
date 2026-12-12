@@ -43,7 +43,7 @@ const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000;
 const PAUSE_REFUS_MS = 3600000, PAUSE_DEFAUT_MS = 600000;
 const RE_ID = /^\d{8}-\d{6}-[a-z0-9]{6}$/, RE_KID = /^[0-9a-f]{16}$/, RE_SIG = /^[A-Za-z0-9_-]{86}$/, RE_B64U = /^[A-Za-z0-9_-]{43}$/;
 const RE_IV = /^[A-Za-z0-9_-]{16}$/, RE_CHIFFRE = /^[A-Za-z0-9_-]{40,800}$/, RE_JETON = /^sk-ant-[a-z0-9]{3,8}-[A-Za-z0-9_-]{20,400}$/;
-const RE_POS = /^[A-Za-z0-9_-]{1,40}$/, RE_PAIRE = /^[A-Z0-9]{2,12}\/[A-Z]{3,5}$/, RE_SESSION = /^session_[A-Za-z0-9]{8,64}$/;
+const RE_POS = /^[A-Za-z0-9_-]{1,40}$/, RE_PAIRE = /^[A-Z0-9]{2,12}\/[A-Z]{3,5}$/, RE_SESSION = /^(session|cse)_[A-Za-z0-9]{8,64}$/;   // « cse_… » : la forme rendue par l'API le 12/12 (vue sur la tâche)
 const TYPES = ['position', 'tendance', 'urgence'];
 
 const deB64u = s => Buffer.from(String(s), 'base64url');
