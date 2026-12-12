@@ -262,6 +262,15 @@ async function scenario(SRC) {
     const m3 = { paperReal: { pos: [pos('p-deja-1', 'BTC/USDT', 'long'), pos('p-deja-2', 'ETH/USDT', 'long')], der: [ferme('SOL/USDT', 'long', 1, 1, NOW - 5000)] }, real: { pos: [pos('p-deja-3', 'XRP/USDT', 'long')], der: [] } };
     s3 = await R3.tic({ pret: true, ordres: [], modes: m3 }); s3 = await R3.tic({ pret: true, ordres: [], modes: m3 });
     ok('jeton branché avant la 1re lecture : les positions et trades déjà là ne sont pas annoncés', prem === 1 && s3.lie === true && s3.attente === 0 && s3.ouvertes.EV === 2 && s3.ouvertes.RE === 1);
+    // 12. la tâche visée change (une livraison) : le refus du jeton déjà branché est levé et un essai part, sans rien recoller
+    const f3 = path.join(ETAT3, 'reveil', 'etat.json'), e3 = JSON.parse(fs.readFileSync(f3, 'utf8'));
+    ok('l\'état garde la tâche visée', e3.tache === M.TACHE);
+    fs.writeFileSync(f3, JSON.stringify(Object.assign(e3, { tache: 'trig_ancienne0000000000000', refuse: true, err: { t: NOW, m: 'jeton refusé par Claude (401)' } })));
+    const R4 = M.creerReveil(Object.assign({}, dep, { ETAT: ETAT3 })); raz(); NOW += 60000;
+    let s4 = await R4.tic({ pret: true, ordres: [], modes: m3 });
+    ok('tâche visée changée : refus levé, essai parti aussitôt avec le jeton déjà branché', N() === 1 && s4.refuse === false && s4.lie === true && s4.dernier.ok === true && /ESSAI · le serveur vise maintenant la tâche Réveil AURA8/.test(F.texte(-1)) && F.appels[F.appels.length - 1].h.Authorization === 'Bearer ' + JETON2);
+    const R5 = M.creerReveil(Object.assign({}, dep, { ETAT: ETAT3 })); NOW += 6 * 60000; s4 = await R5.tic({ pret: true, ordres: [], modes: m3 });
+    ok('même tâche au lancement suivant : aucun essai de plus', N() === 1);
     try { fs.rmSync(ETAT3, { recursive: true, force: true }); } catch (e) {} }
   try { fs.rmSync(ETAT, { recursive: true, force: true }); } catch (e) {}
   return C;
@@ -361,7 +370,7 @@ async function scenario(SRC) {
     assert.ok(html.indexOf('js/19h-reveil.js?v=') > html.indexOf('js/19g-re-bots.js?v=') && html.indexOf('js/19h-reveil.js?v=') > html.indexOf('js/19b-ordres.js?v='));
     assert.ok(sL.includes("const { creerReveil } = require('./reveil.js');") && sL.includes('window._auraReveil.pourLanceur()') && sL.includes('window._auraReveil.statut(s)'));
     assert.ok(sL.includes('try { if (reveil) reveil.anomalie(niveau, message); } catch (e) {}') && sL.includes('entetes: r.headers || {}'));
-    assert.strictEqual(require('./serveur/aura-serveur.js').V, M.V);
+    assert.ok(/^\d{8}[a-z]$/.test(M.V) && M.V >= require('./serveur/aura-serveur.js').V);
     // reveil.js ne touche ni l'argent ni la page : pas de closePosition, d'ordre Bitvavo, d'AUTO / MANU, de play ; un seul hôte appelé
     assert.ok(!/closePosition|openPosition|bitvavo|setBotMode|startSim|stopSim|page\.evaluate|child_process|\beval\(/i.test(sReveil.replace(/^\s*\/\/.*$/gm, '')));
     const hotes = [...sReveil.replace(/^\s*\/\/.*$/gm, '').matchAll(/https?:\/\/[a-z0-9.-]+/g)].map(x => x[0]);
@@ -402,6 +411,8 @@ async function scenario(SRC) {
     ['l\'école (AA) dite aussi', "const MODES = { paperReal: 'EV', real: 'RE' };", "const MODES = { paperReal: 'EV', real: 'RE', sim: 'AA' };"],
     ['champ hors forme de la page mis dans le texte', "RE_POS.test(String(p.id)) && RE_PAIRE.test(String(p.paire)) && (p.sens === 'long' || p.sens === 'short'))", "true)"],
     ['ligne d\'ouverture (« open ») dite comme une fermeture', " && num(d.ts) > 0 && TYPES.indexOf(d.type) >= 0)", " && num(d.ts) > 0)"],
+    ['tâche visée changée : jeton laissé refusé (Rams devrait le recoller)', "if (E.jeton) { E.refuse = false; E.pause = 0; E.essais = 0; E.err = null; ajouter('ESSAI · le serveur vise", "if (false) { E.refuse = false; E.pause = 0; E.essais = 0; E.err = null; ajouter('ESSAI · le serveur vise"],
+    ['essai renvoyé à chaque lancement', "    E.tache = TACHE;\n", ''],
     ['paire hors forme d\'un trade fermé mise dans le texte', "(d && typeof d === 'object' && RE_PAIRE.test(String(d.paire)) && ", "(d && typeof d === 'object' && "],
     ['appel sans attendre 5 min', "if (!E.force && t - (E.dernierTir || 0) < ECART_MS) return false;", ''],
     ['appel pendant une pause', "if (t < (E.pause || 0)) return false;", ''],

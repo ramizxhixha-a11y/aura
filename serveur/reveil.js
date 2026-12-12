@@ -1,3 +1,7 @@
+// [GO RÉVEIL · 12/12/2026 20:10] VERSION 20261212c · la tâche visée devient « Réveil Aura8 » (trig_016iqthgu9iWLVNiX31CQmH1), une tâche Claude Code à déclencheur
+//   API créée par Rams : « Surveillance AURA8 » est une tâche de conversation, qui n'a pas de jeton d'API (son jeton à lui était refusé : 401 « Token is not
+//   authorized for this routine », vu sur son écran à 20:07). Un lanceur qui redémarre sur une AUTRE tâche que celle de son état lève le refus du jeton déjà
+//   branché et envoie un essai : Rams n'a rien à recoller.
 // [GO RÉVEIL · 12/12/2026] VERSION 20261212b · serveur/reveil.js — AURA RÉVEILLE CLAUDE À CHAQUE TRADE
 // Rams (12/12 15:11) : « Je veux que tu puisses avoir un accès sans restriction sur AURA en direct et le surveiller » ; 15:32 « Go reveil ».
 // Claude ne tourne que quand quelque chose le réveille : l'horloge de sa tâche planifiée « Surveillance AURA8 » (toutes les heures), ou un appel venu de
@@ -22,8 +26,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto');
 
-const V = '20261212b';
-const TACHE = 'trig_011EsqJDd5A3UJVvQEty3dCg';   // la tâche « Surveillance AURA8 » du compte Claude de Rams (liste des tâches lue le 12/12/2026) ; sans son jeton, cet id ne sert à rien
+const V = '20261212c';
+const TACHE = 'trig_016iqthgu9iWLVNiX31CQmH1';   // la tâche Claude Code « Réveil Aura8 » du compte de Rams, à déclencheur API (liste des tâches lue le 12/12/2026 20:10) ; sans son jeton, cet id ne sert à rien
 const ADRESSE = 'https://api.anthropic.com/v1/claude_code/routines/' + TACHE + '/fire';
 const VERSION_API = '2023-06-01';                // l'adresse accepte toute version à partir de celle-ci (même page)
 const INFO = 'aura8-reveil-jeton-1';
@@ -72,7 +76,7 @@ function dechiffrer(priv, blob, k) {
 function creerReveil(dep) {
   const now = dep.now || (() => Date.now());
   const DOS = path.join(dep.ETAT, 'reveil'), F = path.join(DOS, 'etat.json');
-  const vide = () => ({ v: 1, jeton: null, fin: null, lieAt: 0, lieePar: null, vus: {}, file: [], perdus: 0, tirs: [], reussis: [], dernierTir: 0, essais: 0, pause: 0, refuse: false, force: false, dernier: null, err: null, journal: [], faits: [], ouvertes: { EV: 0, RE: 0 } });
+  const vide = () => ({ v: 1, tache: null, jeton: null, fin: null, lieAt: 0, lieePar: null, vus: {}, file: [], perdus: 0, tirs: [], reussis: [], dernierTir: 0, essais: 0, pause: 0, refuse: false, force: false, dernier: null, err: null, journal: [], faits: [], ouvertes: { EV: 0, RE: 0 } });
   let E = vide();
   try {   // l'état relu du disque, champ par champ et type vérifié : un fichier d'une autre forme ne bloque pas le réveil (relecture séparée, C13)
     const j = JSON.parse(fs.readFileSync(F, 'utf8'));
@@ -82,7 +86,7 @@ function creerReveil(dep) {
       ['file', 'tirs', 'reussis', 'journal', 'faits'].forEach(tab); ['lieAt', 'perdus', 'dernierTir', 'essais', 'pause'].forEach(nb);
       E.file = E.file.filter(x => x && typeof x.l === 'string' && typeof x.t === 'number'); E.tirs = E.tirs.filter(x => typeof x === 'number'); E.reussis = E.reussis.filter(x => typeof x === 'number');
       E.faits = E.faits.filter(x => Array.isArray(x)); E.journal = E.journal.filter(x => x && typeof x === 'object');
-      E.refuse = j.refuse === true; E.force = j.force === true;
+      E.refuse = j.refuse === true; E.force = j.force === true; if (typeof j.tache === 'string') E.tache = j.tache.slice(0, 60);
       if (j.vus && typeof j.vus === 'object') Object.keys(MODES).forEach(m => { const v = j.vus[m]; if (v && Array.isArray(v.ids) && typeof v.ts === 'number') E.vus[m] = { ids: v.ids.filter(x => typeof x === 'string'), ts: v.ts }; });
       if (j.ouvertes && typeof j.ouvertes === 'object') ['EV', 'RE'].forEach(k => { if (typeof j.ouvertes[k] === 'number') E.ouvertes[k] = j.ouvertes[k]; });
       if (j.dernier && typeof j.dernier === 'object' && typeof j.dernier.t === 'number') E.dernier = j.dernier;
@@ -101,6 +105,14 @@ function creerReveil(dep) {
   function ajouter(ligne) {
     E.file.push({ t: now(), l: propre(ligne, 240) });
     if (E.file.length > FILE_MAX) { E.perdus += E.file.length - FILE_MAX; E.file.splice(0, E.file.length - FILE_MAX); }
+  }
+
+  // la tâche visée a changé depuis le dernier lancement (une livraison) : le jeton déjà branché est celui que Rams a créé pour la NOUVELLE tâche — son refus
+  // par l'ancienne ne vaut plus ; un essai part aussitôt, pour qu'il voie que le réveil marche sans rien recoller
+  if (E.tache !== TACHE) {
+    E.tache = TACHE;
+    if (E.jeton) { E.refuse = false; E.pause = 0; E.essais = 0; E.err = null; ajouter('ESSAI · le serveur vise maintenant la tâche Réveil AURA8'); E.force = true; noter({ quoi: 'tâche visée changée : essai', ok: true }); }
+    garder();
   }
 
   // ── ordres signés de Rams (revérifiés ici, comme serveur/reel.js) ──
@@ -239,14 +251,14 @@ function creerReveil(dep) {
       erreur(msg);
     } else if (r.status === 401) {   // jeton faux ou régénéré : plus aucun appel avant un nouveau jeton
       E.refuse = true; E.file = []; E.perdus = 0; noter({ quoi: 'jeton refusé par Claude · ' + n + ' événement(s) non dit(s)', ok: false, err: msg });
-      erreur('jeton refusé par Claude (401) : régénère le jeton de la tâche « Surveillance AURA8 » et rebranche-le');
+      erreur('jeton refusé par Claude (401) : régénère le jeton de la tâche « Réveil Aura8 » et rebranche-le');
     } else if (r.status === 429) {   // limite horaire : attendre ce que dit Retry-After
       const ra = num(r.entetes && (r.entetes['retry-after'] || r.entetes['Retry-After']));
       E.pause = t + Math.min(3600000, Math.max(60000, (ra > 0 ? ra * 1000 : PAUSE_DEFAUT_MS)));
       noter({ quoi: 'limite horaire de Claude atteinte : pause', ok: false, err: msg }); erreur(msg);
     } else {   // 400 (tâche en pause), 403, 404 : inutile d'insister — une heure, puis un nouvel essai
       E.pause = t + PAUSE_REFUS_MS; noter({ quoi: 'réveil refusé par Claude : pause d\'une heure', ok: false, err: msg });
-      erreur(msg + (r.status === 400 ? ' — la tâche « Surveillance AURA8 » est-elle en pause ?' : ''));
+      erreur(msg + (r.status === 400 ? ' — la tâche « Réveil Aura8 » est-elle en pause ?' : ''));
     }
     E.dernier = { t, ok: false, n, session: null };
     garder(); return false;
