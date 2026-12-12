@@ -3739,10 +3739,11 @@ function dismissInstall() {
       sizes:'512x512',type:'image/svg+xml',purpose:'any maskable'
     }]
   };
-  const blob = new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
-  const url  = URL.createObjectURL(blob);
+  // [ICÔNE GSM · 12/12/2026] la page porte un VRAI manifeste (aura.webmanifest, HTML) : il n'est plus remplacé par celui-ci, fabriqué en mémoire — Chrome ne
+  // peut pas installer une app depuis un manifeste en mémoire (adresse de départ en 404, icône SVG) et posait un raccourci avec le badge Chrome (Rams 12/12).
+  // Ce manifeste-ci ne sert plus que si la balise n'a pas d'adresse.
   const link = document.getElementById('pwaManifest');
-  if(link) link.href = url;
+  if(link && !link.getAttribute('href')) link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'}));
 
   // Show iOS banner after 4s if not standalone
   if(!window.navigator.standalone && /iphone|ipad|ipod/i.test(navigator.userAgent)) {

@@ -1,0 +1,17 @@
+{
+  "id": "./AURA8_v118.html",
+  "name": "AURA ∞",
+  "short_name": "AURA",
+  "description": "AURA ∞ — Adaptive Universal Risk Architect",
+  "start_url": "./AURA8_v118.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050709",
+  "theme_color": "#050709",
+  "icons": [
+    { "src": "icones/aura-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icones/aura-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icones/aura-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icones/aura-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
