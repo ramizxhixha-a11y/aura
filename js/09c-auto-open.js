@@ -186,7 +186,10 @@ function autoOpenPosition(pair, side, stakeOverride) {
     const _capMax = (S.tradingMode === 'real') ? 1 : ((typeof _capFor === 'function') ? _capFor('total') : ((S.paperRealConfig && S.paperRealConfig.maxConcurrentPos) || 3));
     // [GO RE BOTS · 11/12/2026] une décision du RE qui attend la réponse de Bitvavo (19g) compte comme une position : jamais deux achats pour un emplacement
     const _reDem = (S.tradingMode === 'real' && window._reBots && typeof window._reBots.enAttente === 'function') ? window._reBots.enAttente() : 0;
-    if ((S.openPositions || []).length + _reDem >= _capMax) {
+    // [GO MAN RÉEL · 12/12/2026] en RE, l'emplacement des bots ne compte que LEURS positions : un achat à la main de Rams (auto:false, 19g) est à lui
+    // (07/12 : « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes ») — il ne prend pas la place des bots. EV : comme avant.
+    const _nPos = (S.tradingMode === 'real') ? (S.openPositions || []).filter(p => p && p.auto === true).length : (S.openPositions || []).length;
+    if (_nPos + _reDem >= _capMax) {
       if (Math.random() < 0.15 && S.chainLog) {
         S.chainLog.push({ icon:'🛡️', desc:`Ouverture ${pair} refusée · plafond ${_capMax} position(s) atteint (${S.tradingMode === 'real' ? 'RE' : 'EV'})`, hash:Math.random().toString(36).slice(2,8), time:new Date().toLocaleTimeString() });
         if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);

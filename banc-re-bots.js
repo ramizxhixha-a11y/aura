@@ -309,7 +309,7 @@ async function scenario(SRC) {
     assert.strictEqual((f.match(/openPositions\.push\(/g) || []).length, 1);
     const iD = f.indexOf("if (S.tradingMode === 'real') { try { window._reBots.demander(_np); }"), iP = f.indexOf('S.openPositions.push(_np);');
     assert.ok(iD > 0 && iP > iD && /demander\(_np\); \} catch\(e\)\{[^\n]*\} return; \}/.test(f.slice(iD, iP)));
-    assert.ok(/\(S\.openPositions \|\| \[\]\)\.length \+ _reDem >= _capMax/.test(f));
+    assert.ok(/if \(_nPos \+ _reDem >= _capMax\) \{/.test(f));   // [GO MAN RÉEL · 12/12/2026] _nPos : en RE, les positions des bots seulement (banc-man-reel.js C)
   });
   T('10f : objectif, stop, votes et horizon posés sur la décision en attente (enDemande) ; une vente demandée n\'est pas un échec de fermeture', () => {
     assert.ok(/const np = S\.openPositions\.find\(p => p\.pair===pair && p\.auto===true\) \|\| \(\(S\.tradingMode === 'real' && window\._reBots[^\n]*enDemande\(pair\) : null\);/.test(s10f));

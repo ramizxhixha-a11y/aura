@@ -1,3 +1,6 @@
+// [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · ordre « reel » : + action « acheter » { m, mise, tpPct, slPct, perteMaxPct, dureeMin } — l'achat à la main de Rams en
+//   RE (fiche MAN → 19e acheter) ; arguments relus un par un ; le lanceur revérifie le texte signé et achète (serveur/reel.js acheterMain). resume() dit la
+//   réponse d'un ordre « argent réel » (avant : « clé appairée ✓ »).
 // [GO RÉEL · 07/12/2026] VERSION 20261207g · + ordre « reel » (argent réel Bitvavo : lier une clé CHIFFRÉE pour le lanceur, lire, essai, armer, désarmer, tout vendre, oublier) : la page le
 //   vérifie comme les autres puis remet le TEXTE signé à 19e ; le lanceur (serveur/reel.js) le revérifie et agit — la page ne voit jamais la clé en clair.
 // [BOUTON ▶ / ⏸ · 06/12/2026 21:00] VERSION 20261206i · bouton() : serveur pas encore lu → le drapeau de la copie (plus « rien ») ; appelé aussi par 01 startSim et 19
@@ -49,7 +52,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261207g';
+  var V = '20261212a';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter', 'reel'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
@@ -160,6 +163,13 @@
       }
       case 'reel': {   // [GO RÉEL · 07/12/2026] argent réel Bitvavo : liste fermée d'actions ; la clé n'arrive que CHIFFRÉE pour le lanceur (19e, serveur/reel.js)
         if (['lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier'].indexOf(a.action) >= 0) return { action: a.action };
+        if (a.action === 'acheter') {   // [GO MAN RÉEL · 12/12/2026] l'achat à la main de Rams en RE : marché Bitvavo, mise en $, objectif / stop / consignes de sa fiche
+          if (typeof a.m !== 'string' || !/^[A-Z0-9]{2,10}-(USDC|EUR)$/.test(a.m)) return 'reel acheter : marché hors forme';
+          var mz = num(a.mise), ach = { action: 'acheter', m: a.m, mise: mz, tpPct: pct(a.tpPct, 1000), slPct: pct(a.slPct, 1000), perteMaxPct: pct(a.perteMaxPct, 100), dureeMin: pct(a.dureeMin, 525600) };
+          if (typeof a.mise !== 'number' || !(mz > 0 && mz <= 1e6)) return 'reel acheter : mise (nombre > 0) attendue';
+          if ([ach.tpPct, ach.slPct, ach.perteMaxPct, ach.dureeMin].some(function (v) { return v !== null && !(v > 0); })) return 'reel acheter : objectif / stop / perte max / durée hors forme';
+          return ach;
+        }
         if (a.action !== 'cle') return 'reel : action inconnue';
         if (!a.e || !RE_B64U.test(String(a.e.x)) || !RE_B64U.test(String(a.e.y)) || !RE_B64U.test(String(a.n)) || !/^[A-Za-z0-9_-]{16}$/.test(String(a.iv)) || !/^[A-Za-z0-9_-]{40,800}$/.test(String(a.c))) return 'reel : clé chiffrée hors forme';
         return { action: 'cle', e: { x: String(a.e.x), y: String(a.e.y) }, n: String(a.n), iv: String(a.iv), c: String(a.c) };
@@ -204,7 +214,9 @@
   var courant = { id: null, texte: null };
   function executer(cmd, a) {
     switch (cmd) {
-      case 'reel': return (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
+      case 'reel': { var rr = (window._auraReel && typeof window._auraReel.deposer === 'function') ? window._auraReel.deposer(courant.id, courant.texte, a) : { _err: 'module argent réel absent (19e)' };
+        if (rr && !rr._err && a.action === 'acheter') sauver();   // [GO MAN RÉEL] ta fiche (objectif, stop, consignes) est gardée tout de suite : une page rechargée avant l'achat ne la perd pas
+        return rr; }   // [GO RÉEL · 07/12/2026] le TEXTE signé intact, revérifié par le lanceur
       case 'appairer': return { appairee: true };
       case 'auto': setBotMode(a.on); return { auto: S.botAutoMode !== false };   // setBotMode sauve l'état
       case 'play': return jouer(a);
@@ -213,6 +225,9 @@
         if (!pos) return { _err: 'position introuvable en ' + LAB[a.mode] + ' (déjà fermée ?)' };
         var paire = pos.pair, sens = pos.side;
         closePosition(a.id, a.bot, { main: true });   // le ✕ de Rams, tel quel
+        // [GO MAN RÉEL · 12/12/2026] RE : la fermeture est une VENTE demandée à Bitvavo (19g), la position reste jusqu'à la vente confirmée — ce n'est pas un
+        // échec (relecture du 12/12 : la tablette lisait « le serveur n'a pas fermé BTC/USDT » alors que la vente réelle partait)
+        if (pos._re && pos._re.vente) { sauver(); return { ferme: true, vente: true, paire: paire, sens: sens }; }
         if ((S.openPositions || []).some(function (p) { return p && p.id === a.id; })) return { _err: 'le serveur n\'a pas fermé ' + paire };
         sauver(); return { ferme: true, paire: paire, sens: sens };
       });
@@ -331,17 +346,21 @@
   function resume(cmd, r) {
     if (cmd === 'auto') return r.auto ? 'AUTO (le bot peut ouvrir)' : 'MANU (le bot n\'ouvre plus)';
     if (cmd === 'play') return LAB[r.mode] + (r.play ? ' en play ▶' : ' en pause ⏸') + (r.moteur ? '' : ' · moteur arrêté (aucun mode en play)');
-    if (cmd === 'fermer') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' fermée';
+    if (cmd === 'fermer') return r.paire + ' ' + String(r.sens || '').toUpperCase() + (r.vente === true ? ' : vente demandée à Bitvavo (close dès qu\'elle est confirmée, ≈ 5 s)' : ' fermée');
     if (cmd === 'ouvrir') return r.paire + ' ' + String(r.sens || '').toUpperCase() + ' ouverte · mise $' + (isFinite(r.mise) ? Math.round(r.mise * 100) / 100 : '?') + ' · entrée ' + r.entree;
     if (cmd === 'transferer') return '$' + dollars(r.montant) + (r.sens === 'cash2trade' ? ' caisse → trading' : ' trading → caisse') + ' (' + LAB[r.mode] + ') · caisse $' + dollars(r.caisse) + ' · trading $' + dollars(r.trading) + (r.sens === 'trade2cash' ? ' · levier ×' + r.levier : '');
     if (cmd === 'injecter') return dollars(r.montant) + ' ' + r.devise + ' → +' + dollars(r.net) + ' USDT en caisse (' + LAB[r.mode] + ') · caisse $' + dollars(r.caisse);
     if (cmd === 'regler') { var R = Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) ? REGLAGES[r.fn] : null; return (R ? R.lab(r.a || []) : String(r.fn)) + ' · fait (' + LAB[r.mode] + ', valeur ' + txt(JSON.stringify(r.lu), 30) + ')'; }
+    // [GO MAN RÉEL · 12/12/2026] un ordre « argent réel » : ce que la page du serveur en a fait (avant : « clé appairée ✓ » pour tous)
+    if (cmd === 'reel') return r.action === 'acheter' ? 'achat à la main ' + txt(r.paire, 16) + ' · ' + dollars(r.mise) + ' $ : ' + txt(r.note, 160) : 'argent réel · ' + txt(r.action, 20) + ' : ' + txt(r.note, 160);
     return 'clé appairée ✓';
   }
   function appliquerIci(cmd, r, t) {   // la copie affichée suit ce que le serveur a fait (affichage seulement : rien ne trade ici) ; t = heure du serveur
     try {
       if (!ecran()) return;   // [GO TÉLÉCOMMANDE · 06/12/2026] relecture d4 : redevenue cerveau → la réponse ne touche pas à SON état vivant (17b refuse déjà de la lire hors écran : seconde garde)
       if (cmd === 'play' && MODES.indexOf(r.mode) >= 0) { connu[r.mode] = { play: r.play === true, t: num(t) || now() }; bouton(); }
+      // [GO MAN RÉEL · 12/12/2026] ton achat à la main est remis à l'exécuteur : l'écran en suit l'issue par l'id de l'ordre (19e parti)
+      if (cmd === 'reel' && r.action === 'acheter') { try { if (window._auraReel && typeof window._auraReel.parti === 'function') window._auraReel.parti(r); } catch (e) {} }
       if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }
       if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
       if ((cmd === 'transferer' || cmd === 'injecter') && MODES.indexOf(r.mode) >= 0) {

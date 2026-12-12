@@ -3535,6 +3535,9 @@ function learnFromOpenPositions() {
     // de 2 min — coupure, ou app relancée sans réseau : les positions ne sont plus fermées à la sortie de page (09b2) et l'anti-zombie les fermait au
     // boot, en MANU comme en AUTO, au prix sauvegardé (revue du 13/10 : « 120min flat », aucun prix reçu). Même règle que 10f. Prix frais : inchangé.
     if ((S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcSeenAge === 'function' && _rcSeenAge(pos.pair) > 120000) return;
+    // [GO MAN RÉEL · 12/12/2026] RE : la vente de cette position est déjà demandée à Bitvavo (19g) — elle reste ouverte jusqu'à la vente confirmée ; sans cela
+    // « TP atteint », « SL déclenché » ou « Trailing stop » étaient réécrits au journal à chaque passage (relecture du 12/12 : 3 lignes pour une vente)
+    if (pos._re && pos._re.vente) return;
     const cur = ps.price;
     const unrealisedPct = pos.side === 'long'
       ? ((cur - pos.entryPrice) / pos.entryPrice) * 100

@@ -6282,10 +6282,11 @@ function openPosition(pair, side, opts) {
   // [SERVEUR PHASE 2 · 05/12/2026] tablette ÉCRAN (19-cerveau) : rien ne s'ouvre sur la copie affichée ; la fiche MAN envoie son ouverture au serveur (10e → 19b « ouvrir »)
   try { const _o = window._auraOrdres; if (_o && _o.ecran()) { _o.refuse('ouverture'); return null; } } catch(e) {}
   const _o = (opts && typeof opts === 'object') ? opts : {};
-  // [GO RE BOTS · 11/12/2026] en RE, aucune position sans achat réel sur Bitvavo (Rams 11/12 : « dans le RE je ne veux pas du virtuel »). L'ouverture À LA
-  // MAIN en RE (un vrai ordre Bitvavo signé de ta tablette, registre n° 126) n'est pas encore branchée : refusée et dite, plus jamais une position virtuelle.
+  // [GO RE BOTS · 11/12/2026] en RE, aucune position sans achat réel sur Bitvavo (Rams 11/12 : « dans le RE je ne veux pas du virtuel »).
+  // [GO MAN RÉEL · 12/12/2026] l'achat À LA MAIN en RE est un vrai ordre Bitvavo SIGNÉ de ta tablette : il part de ta fiche MAN (10e → 19e acheter →
+  // serveur/reel.js) et la position naît à l'achat confirmé (19g). Rien ne s'ouvre donc par ICI en RE : tout autre chemin est refusé et dit.
   if (S.tradingMode === 'real' && window._reBots && typeof window._reBots.reel === 'function' && window._reBots.reel()) {
-    showToast('💶 RE : aucune position virtuelle — l\'achat à la main en RE (vrai ordre Bitvavo signé de ta tablette) n\'est pas encore branché ; les bots du RE, eux, achètent pour de vrai', 6500, 'warn');
+    showToast('💶 RE : aucune position virtuelle — ton achat à la main part de ta fiche MAN (↑ LONG) sur ta tablette : un vrai ordre Bitvavo signé', 6500, 'warn');
     return null;
   }
   // [GO TENDANCE RÉELLE · 12/11/2026] { voix: true, stakeUsdt, voixT0 } : ouverture de la voix tendance longue (15b, l'EV suit la poche de 15) — mise donnée

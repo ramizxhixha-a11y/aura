@@ -264,7 +264,7 @@ async function scenario(fichier) {
     const r = rd('serveur/reel.js'), b = rd('js/19b-ordres.js'), c = rd('js/19c-lien.js'), h = rd('AURA8_v118.html'), l = rd('serveur/aura-serveur.js');
     assert.ok(!/withdraw/i.test(r) && !/withdraw/i.test(rd('js/19e-reel.js')));
     assert.ok(/var CMDS = \[[^\]]*'reel'\]/.test(b) && /courant = \{ id: id, texte: texte \};\s*\/\/[^\n]*\n\s*try \{ r = avecToasts\(dit, function \(\) \{ return executer\(rep\.cmd, a\); \}\); \}/.test(b));
-    assert.ok(/case 'reel': return \(window\._auraReel[^\n]*deposer\(courant\.id, courant\.texte, a\)/.test(b));
+    assert.ok(/case 'reel': \{ var rr = \(window\._auraReel[^\n]*deposer\(courant\.id, courant\.texte, a\)/.test(b));   // [GO MAN RÉEL · 12/12/2026] + la fiche d'un achat à la main sauvée au dépôt
     assert.ok(/'learningHistory', 'reelBitvavo'\]/.test(c));
     assert.ok(/id="reelBar"/.test(h) && /<script src="js\/19e-reel\.js\?v=/.test(h) && h.indexOf('<script src="js/19e-reel.js') > h.indexOf('<script src="js/19b-ordres.js') && h.indexOf('<script src="js/19e-reel.js') > h.indexOf('<script src="js/10e6-frais-slippage.js'));
     assert.ok(/require\('\.\/reel\.js'\)/.test(l) && /family: 4/.test(l) && /lien-cle\.json/.test(l));
