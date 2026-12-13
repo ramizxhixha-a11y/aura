@@ -2864,7 +2864,7 @@ function _pasVolatil(pair, coutPct, exclus) {
     }
     if (!choix) choix = dernier;
     var r = choix ? { tf: choix, lu: lu, cout: coutPct } : null;
-    _pasVolCache[k] = { t: now, r: r };
+    if (r) _pasVolCache[k] = { t: now, r: r };   // aucun pas frais : pas gardé en cache — la paire repart dès qu'une série arrive
     return r;
   } catch (e) { return null; }
 }
@@ -2872,6 +2872,9 @@ window._pasVolatil = _pasVolatil;
 // Le pas de l'AA pour une paire (AA réelle seulement) ; null = pas de choix (on garde le pas du RE)
 function _aaPas(pair) {
   if (!(typeof _aaReelle === 'function' && _aaReelle())) return null;
+  // [GO ORGANISATION · 13/12/2026] relecture séparée : une paire qui a une position ouverte à l'école GARDE son pas jusqu'à la fermeture (cibles, durée
+  // tenue et échelle restent celles de l'ouverture ; pas de bascule près du seuil pendant un trade)
+  try { var ps0 = S.pairStates && S.pairStates[pair]; if (S.tradingMode === 'sim' && ps0 && ps0._pas && (S.openPositions || []).some(function (q) { return q && q.pair === pair; })) return ps0._pas; } catch (e) {}
   var ex = [S.paperRealTimeframe || '15m', S.realTimeframe || '15m'];   // [GO ORGANISATION · 13/12/2026] ni le pas de l'EV ni celui du RE
   var r = _pasVolatil(pair, (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) : NaN, ex);
   try {   // le choix d'une paire qui change est dit au journal (📐), une fois
