@@ -43,7 +43,8 @@
 - [x] Rien à copier : ☀ / ☾ = « garder l'écran allumé » de CET appareil (wakeLockBtn), pas un thème ; MISE = ps.stake / pos.stakeUsdt du serveur (07 renderActionsGrid, déjà dans RENDUS).
 - *test* `banc-ecrans-miroir.js` 6/6 (vraies bougies du serveur, 3 modes : tablette = téléphone = serveur ; TÉMOINS du code d'avant 379baa4 : jamais repeinte, volume au hasard différent sur deux appareils) ; 5 mutants tués / 5. Retouche `ecrans-miroir`.
 - Laissé (n° 131) : `js/19f` peint déjà les chiffres Bitvavo du serveur sur l'accueil du RE ; le fondre dans 07 ne change rien à l'écran. Registre n° 144 : « Volume 24h » = 24 bougies du PAS du mode.
-- [ ] *app* : les deux écrans en 20261213b et la carte vue identique sur la tablette et le téléphone (`aura_voir_ecran`, app ouverte).
+- [x] *app* 13/12 02:00 UTC : serveur en 20261213b (74 scripts, 0 erreur de page, état repris) ; DOC_V 20261213b sur raw et Pages.
+- [ ] *app* : tablette et téléphone en 20261213b (fermés à 02:03 UTC : ils se rechargent seuls à l'ouverture) et la carte vue identique sur les deux (`aura_voir_ecran`).
 
 ## GO BILAN JOUR (l'EV au pas du jour contre ses trades de 15 min) — token `20261213a` — Rams (13/12 00:46 « Go bilan jour ») · ETAT § 4 mission 3 · SUIVI S32
 - [x] Bilan mesuré (*app*, backup du serveur 12/12 23:50 UTC ; `python3 -I rejeu/bilan_jour.py <backup>`) : depuis le passage au jour (06/12 11:22 UTC), **0 trade du jour en 6,5 jours** (2 clôtures, toutes deux de 15 min : AVAX ouvert avant le passage, ETH ouvert le 06/12 23:48 UTC hors de l'heure de décision) ; à 15 min, 329 trades notés (25/08 → 06/12), 50 % gagnants, brut +0,011 %/trade → net −0,264 % au barème de l'app.
