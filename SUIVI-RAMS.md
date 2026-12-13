@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261212e`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213a`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,6 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d : vrai manifeste + icônes (*test* `banc-icone-gsm.js`) ; Rams 21:09 : « l'affichage de l'appli c'est bon » ; *app* 12/12 21:48 : téléphone (app installée) en 20261212d, mêmes chiffres que le serveur (détail : `rejeu/suivi-archive.md`).
 
 ## Ordres ouverts (à reprendre en premier)
+- **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · mesuré (*app*, backup du serveur 12/12 23:50 UTC, `rejeu/bilan_jour.py`) : l'EV au jour = 0 trade du jour en 6,5 jours ; 76 décisions des bots, force ≤ 0,27, rien de prouvé (2 à 5 jours). Cause : l'EV jugeait ses 11 paires sur leurs clôtures de 15 min → plancher 0,42 (10f) ; retiré en 20261213a : un pas se juge sur SES clôtures (10e6, 02), RE inchangé (*test* `banc-bilan-jour.js`, relecture LIVRABLE). RESTE : appareils en 20261213a, décision du 14/12 00:00 UTC lue sur le serveur.
 - **S31** · 12/12 22:52 · « Dans l'entête tu me retires l'icône santé, calme, le point vert de l'auto, et RE en dessous du compteur ; le carré vert de connexions internet doit être un point comme forme et plus petit que le carré » → **EN COURS** · livré en 20261212e (`css/24-header-l1.css`, masqués, rien d'effacé) ; *test* `banc-entete.js` 5/5, `rejeu/sonde_entete.js` 38/38 (tailles de tes écrans) ; 23:25 « Ok pour la 2eme ligne de l'image » (tablette après). RESTE pour FAIT : l'en-tête vu sur tes deux écrans.
 - **S30** · 12/12 22:01 · « un sacré bordel l'organisation de l'appli … pas intuitif du tout » → **NON FAIT** · v1 et v2 refusées ; 22:39 : « Laisse tomber … je te dirai quoi, comment et où le placer moi-même ». Rien codé (`travail/accueil`). 22:52 : son 1er ordre précis = S31.
 - **S26** · 12/12 15:32 · « Go reveil » → **EN COURS** · le serveur réveille Claude à chaque ouverture et fermeture en EV et en RE et à chaque alerte tant qu'une position est ouverte (`serveur/reveil.js`, tâche Claude Code « Réveil Aura8 » créée par Rams, jeton branché depuis son téléphone). *test* `banc-reveil.js` 127 (48 témoins). *app* 12/12 20:18 : « Claude réveillé », passage de la tâche réussi en 22 s (essai). RESTE pour FAIT : le 1er réveil sur un vrai trade.
@@ -31,16 +32,16 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; 07/12 (*test*) : aucun gain prouvé des bots après frais Bitvavo au pas du jour ; la tendance longue passe sa porte.
 
 ## Ordres faits (preuve)
-- **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · livré en 20261211e (*test* `banc-re-bots.js`) ; *app* 12/12 12:37 UTC : serveur, tablette et téléphone à la même version.
-- **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC : les deux écrans à la version du serveur, rechargés seuls, chrono du serveur. Le reste : S8b.
-- **S19** · 11/12 06:01 · « desarmer refusé : seule la tablette qui a lié la clé commande l'argent réel » (capture de son téléphone) → **FAIT** · « Désarmer » obéit à tout appareil épinglé (`serveur/reel.js` 20261211f) ; *app* 11/12 05:50 UTC : désarmé depuis le téléphone.
-- **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · *app* : tablette et téléphone en RE montrent « TON ARGENT · BITVAVO » dans les briques ; photos de Rams 03:28–03:30.
-- **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » (pas d'ajout à côté) → **FAIT** · carte à part retirée (*app* : absente des deux écrans).
-- **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 en ligne (*app* : `aura_etat` rend l'argent réel ; `aura_verifier_re` listé).
-- **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié et cela doit suivre » → **FAIT** · `aura8-livraison` et `aura8-mission` enregistrés (chargés le 12/12).
+- **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e ; *app* 12/12 12:37 UTC (détail : archive).
+- **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
+- **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · « Désarmer » obéit à tout appareil épinglé (20261211f) ; *app* 11/12 05:50 UTC (détail : archive).
+- **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · *app* : photos de Rams 03:28–03:30 (détail : archive).
+- **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » (pas d'ajout à côté) → **FAIT** · carte à part retirée (*app*).
+- **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 en ligne (détail : archive).
+- **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié et cela doit suivre » → **FAIT** · `aura8-livraison`, `aura8-mission`.
 - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0, relu à chaque session.
 - **S7** · 11/12 02:46 · « pourquoi tu poses des questions que tu sais déjà » → **FAIT** · règle permanente (`CLAUDE.md` § 0) : décider, dire en une ligne.
-- **S10** · 11/12 03:34 · « Je veux un suivi strict et point par point de ta part à vie » → **FAIT** · ce fichier ; `banc-all.js` BLOQUE sans lui ; lu au démarrage (`CLAUDE.md`) ; servi par le connecteur (`aura_regles`).
-- **S11** · 11/12 03:34 · « tu ne peux pas passer ton temps à recommencer et me demander sans cesse » → **FAIT** · règle permanente : ce fichier se lit avant toute réponse, un ordre déjà donné n'est pas redemandé.
+- **S10** · 11/12 03:34 · « Je veux un suivi strict et point par point de ta part à vie » → **FAIT** · ce fichier (`banc-all` BLOQUE sans lui, `aura_regles`).
+- **S11** · 11/12 03:34 · « tu ne peux pas passer ton temps à recommencer et me demander sans cesse » → **FAIT** · règle permanente : ce fichier avant toute réponse.
 
 Ordres d'avant le 11/12 : `ETAT-AURA8.md` § 2 et § 3 ; ils entrent ici dès qu'une session les touche.

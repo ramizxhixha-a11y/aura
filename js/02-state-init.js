@@ -6700,7 +6700,8 @@ function closePosition(id, botClose = false) {
       entryTime: pos.entryTime || null,
       ts:        Date.now(),
       time:      nowStr(),
-      paliers:   Array.isArray(pos._paliers) && pos._paliers.length ? pos._paliers : undefined   // [GO NETTOYAGE · 19/10/2026] (n° 55) parts déjà fermées par paliers (05)
+      paliers:   Array.isArray(pos._paliers) && pos._paliers.length ? pos._paliers : undefined,   // [GO NETTOYAGE · 19/10/2026] (n° 55) parts déjà fermées par paliers (05)
+      tf:        (pos._tf && pos._tf !== '15m') ? pos._tf : undefined   // [GO BILAN JOUR · 13/12/2026] le pas de la position (10f / 10i, hors 15 min) : 10e6 juge un pas sur SES clôtures
     });
     if(ps.trades.length > 100) ps.trades.splice(0, ps.trades.length - 100);
     if (!_urg) {

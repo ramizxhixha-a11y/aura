@@ -45,12 +45,32 @@ function _expectedGainPct(conviction, volCV, k) {
   const s = (isFinite(k) && k > 0) ? k : 1;
   return Math.round(Math.max(0.6 * s, c * 3.2 * (s + v * 9)) * 1000) / 1000;
 }
-// Les COST_EXP_TRADES dernières clôtures exploitables (type 'position', mise > 0), plus récente en premier.
+// [GO BILAN JOUR · 13/12/2026] UN PAS DE TEMPS SE JUGE SUR SES PROPRES CLÔTURES. Constat (rejeu/bilan_jour.py, backup du serveur du 13/12 00:50) :
+// depuis go jour (06/12), l'EV décide sur la bougie du jour, mais les 20 dernières clôtures de chacune de ses 11 paires étaient des trades de
+// 15 min (net −0,32 à −0,97 %/trade, l'aller-retour mangeant 74 % d'une bougie de 15 min) → 10f : +0,10 sur la porte par régime et plancher
+// 0,30 + 0,12 = 0,42 sur les 11 paires ; la décision du jour la plus forte de la semaine valait 0,27 (60 des 76 décisions ne pouvaient pas ouvrir,
+// même avec le bonus technique maximal). Sans trade du jour, ces clôtures de 15 min n'étaient jamais remplacées : un VERROU qui ne s'ouvrait
+// jamais seul (1 trade de l'EV en 6,5 jours). Même règle que 10i depuis go jour (une règle apprise ne lit que les trades du pas ACTUEL de l'EV) :
+// une clôture compte pour le pas du MODE TRAITÉ seulement si elle est de ce pas — 02 closePosition écrit le pas de la position sur sa ligne
+// (t.tf, hors 15 min ; absent = 15 min, toute ligne d'avant ce jour). Clé du pas : 18d _tfKey (5 min → 15 min : l'AA et une EV à 15 min lisent
+// les mêmes clôtures qu'avant). EV au jour : moins de 10 clôtures du jour → neutre (comme toute paire sans historique), puis ses propres trades du
+// jour la jugent. Le RE (argent réel) n'est JAMAIS filtré, quel que soit son pas : son veto « paire perdante » (09c), sa porte +0,10 (10f) et ses
+// bases solides AA + EV (_learnedNetUsd) lisent toutes les clôtures, comme avant (relecture séparée du 13/12 : un RE passé au jour aurait perdu
+// son veto jusqu'à 10 clôtures du jour — jamais plus lâche). Sans 18d (bancs, fonctions extraites seules) : toutes les clôtures, comme avant.
+function _closeTfKey() {
+  // le RE : jamais filtré (« 'real' === … » écrit dans ce sens, comme le reste du fichier : banc-p6 refuse toute affectation du mode ici)
+  try { if (typeof S !== 'undefined' && S && 'real' === S.tradingMode) return null; } catch (e) {}
+  try { if (typeof _tfKey === 'function' && typeof _modeTf === 'function') return _tfKey(_modeTf()); } catch (e) {}
+  return null;
+}
+// Les COST_EXP_TRADES dernières clôtures exploitables (type 'position', mise > 0, du pas du mode traité), plus récente en premier.
 function _lastCloses(trades) {
   const closes = [];
   if (!Array.isArray(trades)) return closes;
+  const key = _closeTfKey();
   for (let i = trades.length - 1; i >= 0 && closes.length < COST_EXP_TRADES; i--) {
     const t = trades[i];
+    if (key !== null && _tfKey((t && t.tf) || '15m') !== key) continue;   // [GO BILAN JOUR · 13/12/2026] clôture d'un autre pas
     if (t && t.type === 'position' && isFinite(t.pnlUsdt) && isFinite(t.stakeUsdt) && t.stakeUsdt > 0) closes.push(t);
   }
   return closes;

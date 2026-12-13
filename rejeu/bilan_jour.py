@@ -103,7 +103,6 @@ def main():
     ev = S['walletStore']['paperReal']
     T = S.get('dcThreshold') or {}
     A = T.get('avantBots') or {}
-    now = max(int(json.load(open(src)).get('savedAt') and 0 or 0), 0)
     R = {'backup': src, 'savedAt': S.get('savedAt')}
 
     # ── B. les décisions du jour (EV) ──
@@ -124,7 +123,7 @@ def main():
     if m15:
         g, n = moy(gross15)
         print(f"  15 min (mémoire 10c, {u(m15[0]['openedAt'])} → {u(m15[-1]['closedAt'])}) : {n} trades, {sum(1 for t in m15 if t['pnlPct'] > 0)} gagnants ({round(100 * sum(1 for t in m15 if t['pnlPct'] > 0) / n)} %), "
-              f"brut moyen {g:+.3f} %/trade → net {g - COUT_APP:+.3f} % au barème de l'app, {g - 0.10 - 0.06:+.3f} % au coût Bitvavo le moins cher (BTC)")
+              f"brut moyen {g:+.3f} %/trade → net {g - COUT_APP:+.3f} % au barème de l'app, {g - cout_bitvavo('BTC/USDT'):+.3f} % au coût Bitvavo le moins cher (BTC)")
         days = (m15[-1]['closedAt'] - m15[0]['openedAt']) / F_JOUR
         print(f"  rythme 15 min : {n / days:.1f} trades / jour sur {days:.0f} jours")
     rows = []
@@ -134,7 +133,8 @@ def main():
                 rows.append((p, t))
     print(f"  depuis le passage au jour ({u(mig)} UTC) : {len(rows)} clôture(s)")
     for p, t in rows:
-        print(f"    {p} {t.get('side')} ouvert {u(t.get('entryTs'))} fermé {u(t.get('ts'))} · brut {t.get('pnlUsdt'):+.3f} $ sur {t.get('stakeUsdt')} $ · pas {t.get('tf') or '15m (non marqué)'}")
+        avant = (t.get('entryTs') or 0) < mig
+        print(f"    {p} {t.get('side')} ouvert {u(t.get('entryTs'))}{' (AVANT le passage)' if avant else ''} fermé {u(t.get('ts'))} · brut {t.get('pnlUsdt'):+.3f} $ sur {round(t.get('stakeUsdt') or 0, 2)} $ · pas écrit sur la ligne : {t.get('tf') or 'aucun (15 min ; ligne d avant 20261213a)'}")
     R['A'] = {'total': ev.get('totalTrades'), 'n15': len(m15), 'brut15': moy(gross15)[0], 'depuisJour': len(rows)}
 
     print(f"\nB. DÉCISIONS DU JOUR (app : seuil appris 03, {len(dec)} décisions, {len(set(q['k'] for q in dec))} bougies du jour)")
@@ -163,7 +163,7 @@ def main():
                     res[nom][h].append(o[i])
                     if nom == 'bitvavo':
                         jour['bitvavo'][h][q['k']].append(o[i])
-    print('  résultat VIRTUEL net (sortie à la clôture de la bougie de l\'horizon, perte max comprise) — %/trade, n jugés, jours indépendants :')
+    print('  résultat VIRTUEL net (03 _thWalk : horizon h = sortie à la clôture de la bougie qui contient t + h jours, perte max comprise) — %/trade, n jugés, jours indépendants :')
     for h in TH_HZ[:3]:
         b, nb = moy(res['bitvavo'][h]); a, _ = moy(res['app'][h]); lg, _ = moy(res['long'][h]); ct, _ = moy(res['contraire'][h])
         nj = len(jour['bitvavo'][h])
