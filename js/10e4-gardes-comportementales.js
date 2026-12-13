@@ -105,9 +105,10 @@ function _behavVerdict(pairStates, pair, regime, now, opts) {
 // de mesure (posés le 06/09 ; le cerveau d'alors n'avait jamais dépassé 26 ouvertures / jour). Désormais : quand les bots TIENNENT la décision de la paire
 // à ce battement (12b _bdTient : leur décision fraîche, hors repli), l'ouverture est la leur → pas de plafond du jour, dans les trois modes (mêmes bots ;
 // le RE garde SA porte : le seuil appris, 10f). Restent : le refroidissement de 15 min après une perte et la mise ≤ mise précédente (pour tous), et le
-// plafond du jour pour une décision qui n'est pas celle des bots (repli 12b, règle débranchée). Réversible : S.bdRegle.on = 0 rend l'ancien comportement.
-function _behavParBots(pair) {
-  try { return (S && S.bdRegle && S.bdRegle.on === 0) ? false : (typeof window !== 'undefined' && typeof window._bdTient === 'function' && window._bdTient(pair) === true); } catch (e) { return false; }
+// plafond du jour pour une décision qui n'est pas celle des bots (repli 12b, règle débranchée). Réversible : la règle bots / disciples débranchée (12b) rend
+// le plafond à toute ouverture dès le battement suivant ; les ouvertures « commun » déjà faites ce jour-là restent hors du compte (relecture séparée du 13/12).
+function _behavParBots(pair) {   // 12b _bdTient répond non quand la règle est débranchée (12b actif) ou en repli, et hors du battement qui a décidé
+  try { return typeof window !== 'undefined' && typeof window._bdTient === 'function' && window._bdTient(pair) === true; } catch (e) { return false; }
 }
 function _behavGateForOpen(pair) {
   const regime = (typeof detectMarketRegime === 'function') ? detectMarketRegime() : 'calm';

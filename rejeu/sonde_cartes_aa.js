@@ -69,7 +69,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
       const vBots = _behavGateForOpen('BTC/USDT');
       window._bdTient = () => false;
       const vPasBots = _behavGateForOpen('BTC/USDT');
-      window._bdTient = () => true; S.bdRegle = Object.assign({ v: 1 }, bdAvant || {}, { on: 0 });
+      window._bdTient = tientAvant; S.bdRegle = Object.assign({ v: 1 }, bdAvant || {}, { on: 0 });   // la VRAIE réponse de 12b (actif() : règle débranchée → non)
       const vOff = _behavGateForOpen('BTC/USDT');
       out.plafond = { bots: { veto: vBots.veto, reason: vBots.reason, dayCap: String(vBots.dayCap) }, pasBots: { veto: vPasBots.veto, reason: vPasBots.reason }, off: { veto: vOff.veto } };
       // l'ouverture marquée : une entrée « open » écrite par 09c pendant que les bots tiennent la décision porte bot = 'commun' (lu dans le code exécuté :
@@ -109,7 +109,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
       T1.forEach(n => { try { if (typeof window[n] === 'function') window[n](); } catch (e) {} });
       const apres = sp.toDataURL();
       out.repeinte = avant !== apres;
-      out.sigFinitPrix = !!(sp.dataset && sp.dataset.sig && sp.dataset.sig.endsWith(',' + String(c0 * 1.01)));
+      out.sigFinitPrix = !!(sp._auraSig && sp._auraSig.endsWith(',' + String(c0 * 1.01)));
       out.chgApres = chg ? chg.textContent : null;
       ps.price = p0;
     } catch (e) { out.courbeErr = String(e && e.message || e); }
@@ -134,7 +134,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     R(`${ecran.nom} · TÉMOIN plafond : AVANT, 40 ouvertures en CALM → la décision des BOTS refusée (« ${(a.plafond || {}).bots && a.plafond.bots.reason} »)`, a.plafond && a.plafond.bots.veto === true, a.plafond);
     R(`${ecran.nom} · APRÈS : la décision des bots n'est plus refusée par le plafond du jour (plafond ${b.plafond && b.plafond.bots.dayCap})`, b.plafond && b.plafond.bots.veto === false && b.plafond.bots.dayCap === 'Infinity', b.plafond);
     R(`${ecran.nom} · APRÈS : une décision qui n'est pas celle des bots garde le plafond (40 en CALM)`, b.plafond && b.plafond.pasBots.veto === true && /max 40/.test(b.plafond.pasBots.reason || ''), b.plafond);
-    R(`${ecran.nom} · APRÈS : règle bots / disciples débranchée (S.bdRegle.on = 0) → comportement d'avant (refus)`, b.plafond && b.plafond.off.veto === true, b.plafond);
+    R(`${ecran.nom} · APRÈS : règle bots / disciples débranchée (S.bdRegle.on = 0) → 12b _bdTient répond non → refus comme avant`, b.plafond && b.plafond.off.veto === true, b.plafond);
     R(`${ecran.nom} · APRÈS : l'ouverture des bots est reconnue pour la marque « commun » de 09c (_behavParBots)`, b.marque === true, b.marque);
     // 2. barre des bots
     R(`${ecran.nom} · TÉMOIN barre : AVANT, la même barre sur toutes les cartes (« ${bar(a, 'BTC/USDT').emojis} ${bar(a, 'BTC/USDT').score} »)`, new Set((a.barres || []).map(c => c.emojis + c.score)).size === 1, (a.barres || []).slice(0, 3));

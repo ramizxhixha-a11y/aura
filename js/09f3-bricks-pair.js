@@ -183,8 +183,9 @@ function ac2UpdateXInd(pair) {
   // Extraction des closes depuis les bougies (source de données NEXUS)
   const closes = (ps.candles || []).map(c => c.c).filter(v => typeof v === 'number');
 
-  // ── Sparkline ── [GO CARTES AA · 13/12/2026] dessinée par _ac2Spark (ci-dessous) : les 20 dernières bougies + le prix en direct au bout
-  _ac2Spark(pair);
+  // ── Sparkline ── [GO CARTES AA · 13/12/2026] dessinée par _ac2Spark (ci-dessous) : les 20 dernières bougies + le prix en direct au bout ;
+  // un dessin qui échoue (toile sans 2D) n'empêche pas les indicateurs ci-dessous
+  try { _ac2Spark(pair); } catch (e) {}
 
   // ── Volume ──
   const volVal  = document.getElementById('ac2_volval_'  + k);
@@ -321,8 +322,8 @@ function _ac2Spark(pair) {
   const W = spark.clientWidth, H = spark.clientHeight || 28;
   if (!(W > 0) || !(H > 0)) return false;   // carte repliée ou cachée : rien à peindre (elle le sera à la trame où elle se montre)
   const sig = W + '|' + H + '|' + ph.join(',');
-  if (spark.dataset.sig === sig) return false;   // rien n'a bougé depuis la dernière peinture
-  spark.dataset.sig = sig;
+  if (spark._auraSig === sig) return false;   // rien n'a bougé depuis la dernière peinture
+  spark._auraSig = sig;
   const chg = (ph[ph.length - 1] - ph[0]) / ph[0] * 100;
   if (chgEl && isFinite(chg)) {
     const t = (chg >= 0 ? '+' : '') + (Math.abs(chg) >= 0.1 ? chg.toFixed(2) : chg.toFixed(3)) + ' %';

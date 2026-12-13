@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213g`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213h`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,6 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d : vrai manifeste + icônes (*test* `banc-icone-gsm.js`) ; Rams 21:09 : « l'affichage de l'appli c'est bon » ; *app* 12/12 21:48 : téléphone (app installée) en 20261212d, mêmes chiffres que le serveur (détail : `rejeu/suivi-archive.md`).
 
 ## Ordres ouverts (à reprendre en premier)
+- **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold pk le AA ne pas le laisser le dysheme evoluer et entraîner pk 40 traides par jours max ? Pk pas plus.? Top 3 agents pk pas laisser plus et que les bâtiments sont figer et infiquer à 0.00 tout a droite ? Sur la courde plus bas indiqué pas assez fluides lew muses a jours et le côté droit indiqué 20P cela correspond a quoi. Vérifie et corrigés et synchroniser fluides » → **EN COURS** · cause (*app* 14:10 UTC) : l'AA à 40 ouvertures, tout refusé par le plafond du jour (10e4, CALM 40) qui frappait la décision des bots → HOLD partout. 20261213h : plus de plafond du jour pour la décision des bots ; barre « Bots » = les 10 bots de la paire (▲ / ▼) ; courbe = 20 bougies + prix en direct, chaque seconde, « 20P » remplacé (*test* `rejeu/sonde_cartes_aa.js` 28/28). RESTE pour FAIT : vu sur tes deux écrans, l'AA qui rouvre.
 - **S35** · 13/12 13:57 · « Toute a droite du nombre des traides est afficher approximativement 0.00 ơ cela corresponde a quoi est pk c'est dans yout Led cartes figer pareil? Vérifie e corriges dans toutes les carte . » → **FAIT** · cause (*code*) : `ps.atr`, jamais écrit → 0,00 % partout. 20261213f–g : σ ÷ prix des 20 dernières clôtures (08 calcStdDev). *app* 13:24 UTC : deux écrans en g, un σ par paire (AA : DOT 0,083 %, ADA 0,054 %…).
 - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune correspond a quoi sur les cartes a voir aussi a mieux les disposer ? » → **FAIT** · 20261213d–e : côte à côte ; le jaune = la décision des bots de la paire (*app* 12:50 UTC, deux écrans ; archive).
 - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c : chaque appareil garde son emoji (*test* M5).

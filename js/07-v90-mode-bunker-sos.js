@@ -4457,7 +4457,7 @@ function renderActionsGrid() {
       // les mêmes sur les 11 cartes, moyenne +0.00 ; repeint seulement quand ça change (pas de DOM réécrit à chaque trame)
       if(agDotsEl && agScEl) {
         const _bb = _acBotsBar(pair, ps), _bar = document.getElementById('ac2_agbar_'+pairKey), _lbl = _bar && _bar.querySelector('.ac-agents-bar-label');
-        if (agDotsEl.dataset.sig !== _bb.html) { agDotsEl.innerHTML = _bb.html; agDotsEl.dataset.sig = _bb.html; }
+        if (agDotsEl._auraSig !== _bb.html) { agDotsEl.innerHTML = _bb.html; agDotsEl._auraSig = _bb.html; }
         if (agScEl.textContent !== _bb.txt) agScEl.textContent = _bb.txt;
         if (agScEl.style.color !== _bb.col) agScEl.style.color = _bb.col;
         if (_bar && _bar.title !== _bb.title) _bar.title = _bb.title;
