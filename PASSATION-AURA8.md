@@ -44,7 +44,8 @@
 - [x] `css/34-finitions.css` : 24 h en flux, jamais coupée ; étiquettes « agents » et « 24h » (CSS) ; ligne qui passe à la ligne sur une carte étroite (tablette : grille de 2) au lieu de chevaucher.
 - *test* `rejeu/sonde_carte_pastilles.js` 16/16 (vraie page, 411 × 805 et 686 × 1 073, AVANT / APRÈS ; TÉMOIN : l'avant chevauche et coupe 8 / 8). Retouche `carte-pastilles`.
 - Registre n° 146 : le jaune n'est pas le vote des bots de la paire (base § 0) — remède proposé à Rams : y mettre le consensus des bots de CETTE paire.
-- [ ] *app* : vu sur la tablette et le téléphone en 20261213d.
+- [x] *app* 13/12 12:12 UTC : serveur et tablette en 20261213d ; carte BTC lue « BTC/USDT · +0.01 · +0.03% » (nom, agents, 24 h), 0 dépassement, 0 texte coupé, 0 erreur ; DOC_V 20261213d sur raw et Pages.
+- [ ] *app* : le téléphone (app installée) en 20261213d — il se recharge seul à sa prochaine ouverture.
 
 ## GO ÉCRANS MIROIR (la tablette et le téléphone montrent les chiffres du serveur) — token `20261213b` — Rams (13/12 02:37 « Go ecrans miroir ») · SUIVI S8b
 - Relevé du 11/12 (*app*) : BTC RSI 61 / 48, volume 589 M / 564 M, ⏸ bleu / jaune, ☀ / ☾. Causes (*code*) : sur un écran 08 simTick est muet → la carte « Paramètres & Analyse » (09f3 `ac2UpdateXInd` : RSI 14, momentum, régime, streak, volume, courbe 20P) n'était peinte qu'à sa création (07:4209), jamais par 19c `RENDUS` ; le serveur la repeint tous les 4 battements (08:3357). Volume : nombre tiré au hasard (09f3:243) quand les bougies n'en ont pas. ⏸ / ▶ : emoji de la police de chaque appareil.
