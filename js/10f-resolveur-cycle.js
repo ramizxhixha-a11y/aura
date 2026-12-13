@@ -266,8 +266,16 @@ function _resolvePairCycleCore(pair, ps) {
   // EV et RE : inchangés. Débrancher (réversible) : S.bdRegleAA.ouvre = 0.
   const _ecoleBots = (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true && !!_dcR && _dcR.mode === 'bots' && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0));
   const _VOIX_ECOLE = 0.03;   // 12b VETO
-  const _boost = (_thOn || _ecoleBots) ? 0 : _boostHand;
-  const _gates = _ecoleBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
+  // [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] LE RE CHOISIT : quand 08 l'a fait décider sur le pas d'une stratégie « prête pour le RE » (window._reStratCtx),
+  // que les bots décident LONG (au comptant) et que cette stratégie reste prouvée au coût Bitvavo de la paire (12d _strat.pourRE, sur ses derniers trades
+  // ET ses trades nouveaux, et pas déjà perdue par le RE), sa preuve tient lieu du seuil appris et des « bases solides » (0,40 + net appris) : la décision
+  // des bots non muette suffit, comme à l'école. Le gain net au coût Bitvavo (_gainNet), le capital et l'entonnoir 09c restent. Sans stratégie : rien ne change.
+  const _reStrat = (S.tradingMode === 'real' && !!_dcR && _dcR.mode === 'bots' && typeof window !== 'undefined' && window._reStratCtx && window._strat && typeof window._strat.pourRE === 'function')
+    ? window._strat.pourRE(pair, finalSignalWithMem > 0 ? 'long' : '?') : null;
+  const _reStratOK = !!(_reStrat && _reStrat.pas === window._reStratCtx && _reStrat.sens === 'long');
+  const _voieBots = _ecoleBots || _reStratOK;
+  const _boost = (_thOn || _voieBots) ? 0 : _boostHand;
+  const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
   // [S3+ · 03/09/2026, NET 06/09/2026] PORTE D'EXPECTANCY PAR PAIRE — le système possédait l'historique
   // de chaque paire sans le consulter à l'ouverture (PEPE : 114 trades, −17,9$, rouvert sans cesse).
   // Les 20 dernières clôtures de LA paire, dans LE mode courant, décident — NETTES de frais (source unique
@@ -393,7 +401,7 @@ function _resolvePairCycleCore(pair, ps) {
     return;
   }
 
-  if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette
+  if(action==='hold' || effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette
     // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)
     if(_ecoMalus > 0 && finalSignalWithMem !== 0 && !convGate && dirGate &&
        effectiveConviction >= (_gates.conv + _expPenalty + _heatDelta + _newsDelta - _corrBonus - _boost)) _ecoMalusTrace(pair, _ecoG);
@@ -465,7 +473,7 @@ function _resolvePairCycleCore(pair, ps) {
       try { _learnedNet = _learnedNetUsd(pair); } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
       _reSolid = !!(_learnedNet && _learnedNet.netUsd > 0);
     }
-    if (!_reSolid) {
+    if (!_reSolid && !_reStratOK) {   // [ÉTAPE 4] la stratégie choisie, prouvée au coût Bitvavo, tient lieu de « bases solides »
       learnFromOutcome('cycle', 0, pair);
       if (!_mktQ) { ps.qYes = Math.max(20, 100 + (ps.qYes - 100) * 0.95); ps.qNo = Math.max(20, 100 + (ps.qNo - 100) * 0.95); }   // [MARCHÉ RÉPARÉ · 30/09/2026] AA seulement
       return;
@@ -496,7 +504,7 @@ function _resolvePairCycleCore(pair, ps) {
     _pairGood  = _pairExp > 0.03;
   }
   window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);
-  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
+  const _convFloor = ((_voieBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
   // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)
   const _corrDecisive = _corrBonus > 0 && (
     effectiveConviction < (_gates.conv + _expPenalty + _ecoMalus + _heatDelta + _newsDelta - _boost) ||
@@ -650,6 +658,20 @@ function _resolvePairCycleCore(pair, ps) {
     _thP = (_thOn && np.side === side && typeof _thPick === 'function') ? _thPick(Math.abs(finalSignalWithMem)) : null;
     if (_thP && _thP.f > 0) { const _t0 = Number(np.openedAt) || Date.now(); np._thH = _thP.h; np._thX = Math.floor((_t0 + _thP.h * _thP.f) / _thP.f) * _thP.f + _thP.f; }
   } catch(e) { _thP = null; }   // [DÉCISION COMMUNE · 27/09/2026] jugés à la fermeture sur ce qu'ils disaient À L'OUVERTURE
+  // [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] « tient le cycle choisi jusqu'au bout (sauf perte max) » : la position du RE prise sur une stratégie choisie est
+  // marquée d'un horizon (np._thX) = SA durée tenue (bougies de son pas), à la clôture de la bougie de sortie — l'infrastructure des horizons appris (07, 10d,
+  // 04, 10f : ni trailing, ni retournement, ni proposition ne la ferment avant) ; son stop = SA perte max (_lossCapSweep : plafond = 2 × stop) ; elle porte la
+  // clé de sa stratégie (12d retient l'erreur ou la raison à la fermeture) et son pas (08 : la paire y reste jusqu'à la fermeture).
+  try {
+    if (_reStratOK && np.side === side) {
+      const _t0s = Number(np.openedAt) || Date.now(), _hS = Math.max(1, Math.round(_reStrat.duree)), _fS = _reStrat.dureeMs / _hS, _slS = _reStrat.perteMax / 2;
+      np._strat = _reStrat.src; np._stratPas = _reStrat.pas; np._thH = _hS; np._thX = Math.floor((_t0s + _reStrat.dureeMs) / _fS) * _fS + _fS;
+      np.sl = ps.price * (1 - _slS / 100); np._slPct0 = _slS;
+      const _lb = { '15m': '15 min', '1h': '1 h', '4h': '4 h', '1j': '24 h', '1d': '24 h', '5m': '5 min' }[_reStrat.pas] || _reStrat.pas;
+      S.chainLog.push({ icon: '🎯', desc: 'RE · choisit la stratégie ' + ({ sim: 'AA', paperReal: 'EV' })[_reStrat.mode] + ' ' + pair + ' ' + _lb + ' LONG (net ' + (_reStrat.netRE >= 0 ? '+' : '−') + Math.abs(_reStrat.netRE).toFixed(2) + ' % au coût Bitvavo, ' + _reStrat.n + ' trades) · tenue ' + _hS + ' bougie(s) de ' + _lb + ', perte max ' + Number(_reStrat.perteMax).toFixed(1) + ' %', hash: rndHash(), time: nowStr(), m: 'real' });
+      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+    }
+  } catch(e) { try{window._decErr&&window._decErr(e)}catch(_e){} }
   // [P1] trace de diversification : ouverture obtenue grâce au bonus anti-corrélé
   if(_corrDecisive){
     S.chainLog.push({icon:'🔗',
