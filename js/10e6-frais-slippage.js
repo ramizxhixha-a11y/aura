@@ -130,6 +130,12 @@ function _pairNetExpectancy(ps, pair) {
     const c = pair ? _coutRePct(pair) : null;
     return (c === null) ? null : _netExpectancyPct(ps && ps.trades, c);
   }
+  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école réelle, l'histoire nette d'une paire se lit sur SON terrain : les clôtures prises depuis qu'elle
+  // décide sur son pas actuel (ps._pasDepuis, posé par 10f quand les bots décident ; débrancher : S.bdRegleAA.ouvre = 0). EV / RE : inchangés.
+  if ('sim' === S.tradingMode && ps && ps._pasDepuis && typeof _aaReelle === 'function' && _aaReelle() === true && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0)) {
+    var t0 = Number(ps._pasDepuis.t) || 0;
+    return _netExpectancyPct((ps.trades || []).filter(function (t) { return t && (Number(t.ts) || 0) >= t0; }), _ownStakeCostPct());
+  }
   return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct());
 }
 // Bases solides RÉEL : net cumulé en $ des dernières clôtures AA + EV de la paire (walletStore sim + paperReal,
