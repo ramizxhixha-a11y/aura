@@ -2833,10 +2833,49 @@ window._getActiveRealPairs = _getActiveRealPairs;
 // de l'EV / RE ni les T$ (règle du 10/12 : le cerveau apprend à UN pas de temps, celui de l'EV). Débrancher (jusqu'au rechargement) : S.aaReelle = 0.
 function _aaReelle() { try { return !(typeof S !== 'undefined' && S && S.aaReelle === 0); } catch (e) { return false; } }
 window._aaReelle = _aaReelle;
+// [GO INTERVALLE · 13/12/2026] Rams (13/12 17:32) : « on laisse les bots en AA décider sur l'intervalle de volatilité … de 5 min à 1 jour » — pour que
+// l'AA ne soit pas un doublon du RE. LE PAS D'UNE PAIRE SE CHOISIT PAR SA VOLATILITÉ : le pas le plus COURT (5 min, 15 min, 1 h, 4 h, 24 h) où le
+// mouvement typique d'une bougie de la paire paie l'aller-retour et laisse le gain net minimum que le système exige déjà de tout trade —
+// étendue moyenne (haut − bas) ÷ clôture des 20 dernières bougies CLOSES ≥ coût aller-retour + COST_MIN_NET_PCT (10e6, 0,15 % : la porte des frais).
+// Mesuré le 06/12 (go jour) : l'aller-retour mange 74 % d'une bougie de 15 min et 6 % d'un jour — une paire agitée descend à 5 / 15 min, une paire
+// calme monte à 1 h, 4 h ou 24 h. Aucun chiffre neuf. Série du pas périmée ou trouée (02 _realCandlesStale) : ce pas est sauté ; aucun pas ne paie :
+// le plus long pas frais. Relu toutes les 60 s par paire. Renvoie { tf, lu: { pas: étendue % | 'périmé' } } ou null (aucune série fraîche).
+var PAS_VOLATIL = ['5m', '15m', '1h', '4h', '1j'];
+var _pasVolCache = {};
+function _pasVolatil(pair, coutPct) {
+  try {
+    if (!pair || !(coutPct >= 0)) return null;
+    var k = pair + '|' + coutPct, c = _pasVolCache[k], now = Date.now();
+    if (c && now - c.t < 60000) return c.r;
+    var min = (typeof COST_MIN_NET_PCT === 'number') ? COST_MIN_NET_PCT : null;
+    var lu = {}, choix = null, dernier = null;
+    for (var i = 0; i < PAS_VOLATIL.length; i++) {
+      var tf = PAS_VOLATIL[i];
+      if (typeof _realCandlesStale !== 'function' || _realCandlesStale(pair, tf)) { lu[tf] = 'périmé'; continue; }
+      var arr = S.realCandles[pair][tf].slice(-21, -1), sum = 0, n = 0;   // les 20 dernières bougies CLOSES (la dernière est en cours)
+      arr.forEach(function (b) { var h = Number(b && b.h), l = Number(b && b.l), cl = Number(b && b.c); if (cl > 0 && h >= l && !(b && b._gap)) { sum += (h - l) / cl * 100; n++; } });
+      if (n < 10) { lu[tf] = 'périmé'; continue; }
+      var et = Math.round(sum / n * 1000) / 1000; lu[tf] = et; dernier = tf;
+      if (min !== null && et >= coutPct + min) { choix = tf; break; }
+    }
+    if (!choix) choix = dernier;
+    var r = choix ? { tf: choix, lu: lu, cout: coutPct } : null;
+    _pasVolCache[k] = { t: now, r: r };
+    return r;
+  } catch (e) { return null; }
+}
+window._pasVolatil = _pasVolatil;
+// Le pas de l'AA pour une paire (AA réelle seulement) ; null = pas de choix (on garde le pas du RE)
+function _aaPas(pair) {
+  if (!(typeof _aaReelle === 'function' && _aaReelle())) return null;
+  var r = _pasVolatil(pair, (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) : NaN);
+  return r ? r.tf : null;
+}
+window._aaPas = _aaPas;
 function _getActiveRealTimeframe() {
   if (S.tradingMode === 'real') return S.realTimeframe || '15m';
   if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';
-  if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE
+  if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return (typeof window !== 'undefined' && window._aaPasCtx) || S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE ; [GO INTERVALLE · 13/12/2026] pendant la décision d'une paire : SON pas (08 resolvePairCycle)
   return '15m';
 }
 window._getActiveRealTimeframe = _getActiveRealTimeframe;
