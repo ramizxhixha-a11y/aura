@@ -13,5 +13,5 @@ précises, volatilité > 2 % sur différentes paires ; Fibonacci » ; « une org
       FAIT 20261213k : js/12d-strategies.js (S.bdStrat, enveloppe 12b _bdPhoto / _bdJuge), 10f np._slPct0 ; banc-strategies 8/8, rejeu/sonde_strategies.js 8/8.
 - [x] 3 · PORTES : AA → EV (gagnante après frais, seuil appris / Wilson) ; EV compare avec ses meilleures ; EV → RE sur des trades NOUVEAUX.
       FAIT 20261213m (6397aa5) : l'école ouvre sur la décision des bots (10f), leçons par terrain (12b, 10e6), portes proposée → prête pour le RE (12d).
-- [ ] 4 · LE RE choisit son pas et sa stratégie parmi les prouvées ; tient la durée jusqu'au bout sauf perte max ; retient l'erreur ou la raison.
+- [x] 4 · LE RE choisit son pas et sa stratégie parmi les prouvées ; tient la durée jusqu'au bout sauf perte max ; retient l'erreur ou la raison.
 - [ ] 5 · NOUVELLES LECTURES : Bot Sessions (chevauchements Asie / Europe / US, pics > 2 %) — mesuré d'abord sur des années (rejeu) ; Fibonacci (12c) dans l'entonnoir.
