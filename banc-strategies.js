@@ -8,6 +8,7 @@
 //   S5 · RE : le net est celui de Bitvavo (aucun frais retranché deux fois) ; durée tenue en bougies du pas ; perte max = formule de 10f _lossCapSweep
 //   S6 · TÉMOINS : repli (décision d'avant en service), trade contre la décision, registre débranché (S.bdStrat.on = 0), sans 12d → rien n'est noté
 //   S7 · liste(mode) : gardées d'abord, puis par net moyen après frais
+//   S9 · amorce : le registre vide existe sur le serveur dès le chargement (preuve sur l'app), jamais sur un écran
 //   S8 · au texte : 12d chargé après 12b et 12c ; sauvé (09b1 / 09b2 / manifeste) ; 10f pose np._slPct0 au stop prévu
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
@@ -113,6 +114,11 @@ T('S6 · TÉMOINS : repli, contre la décision, débranché, sans 12d → aucune
   assert.ok(R && !e.S.bdStrat, 'sans 12d : 12b juge comme avant, aucun registre');
   const f = monde('paperReal'), pf = ouvre(f, 'BTC/USDT', 'long'); f._auraCerveau = { ecran: () => true }; f._bdJuge(pf, 8, 0.8);
   assert.ok(!Object.keys(M(f, 'paperReal')).length, 'un écran ne note rien');
+});
+T('S9 · amorce : sur le serveur prêt, le registre vide existe (aura_lire S bdStrat le montre) ; sur un écran ou avant l\'état prêt : rien', () => {
+  const c = monde('paperReal'); c._strat.amorce(); assert.ok(!c.S.bdStrat, 'état pas prêt');
+  c._stateReady = true; c._auraCerveau = { ecran: () => true }; c._strat.amorce(); assert.ok(!c.S.bdStrat, 'écran');
+  c._auraCerveau = { ecran: () => false }; c._strat.amorce(); assert.strictEqual(JSON.stringify(c.S.bdStrat.m), '{"sim":{},"paperReal":{},"real":{}}');
 });
 T('S7 · liste(EV) : gardée d\'abord, puis à l\'étude, puis écartée', () => {
   const c = monde('paperReal');

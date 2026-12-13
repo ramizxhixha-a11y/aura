@@ -1,13 +1,11 @@
-# ÉTAT-AURA8 — 13/12/2026 (go organisation ; go AA réelle ; go cartes AA) — token `20261213j` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 13/12/2026 (go organisation ; go AA réelle ; go cartes AA) — token `20261213k` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 13/12 16:05 UTC : serveur et deux écrans en 20261213i, AUTO, AA / EV / RE en play, ARMÉ, 222,06 €, RE 0 trade, AA sur vraies bougies)
-- **go organisation, étape 1** (13/12, 20261213j, S38) : l'AA choisit le pas de CHAQUE paire par sa volatilité (02 `_pasVolatil` / `_aaPas` : le plus court qui paie l'aller-retour + 0,15 %), jamais celui de l'EV ni du RE ; sinon gel ; 📐. Étapes 2–5 : `REPRISE-ORGANISATION.md` (`travail/organisation`), § 4.
+- **go organisation** (13/12, S38) : étape 1 (20261213j) l'AA choisit le pas de CHAQUE paire par sa volatilité (02 `_pasVolatil` / `_aaPas`), ni celui de l'EV ni du RE ; 📐. Étape 2 (20261213k) : la STRATÉGIE = mode · paire · pas · sens (entrée = décision des bots), net après frais, durée tenue, perte max (10f `_slPct0`) ; les bots votent pour la garder (12d `S.bdStrat`, 🧭) — rien ne décide encore avec. Étapes 3–5 : `REPRISE-ORGANISATION.md` (`travail/organisation`).
 - **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`, 08) ; elle note dans SON registre (12b `S.bdRegleAA`) — ni T$, ni sièges, ni EV / RE ; pause = leçon dite (12b `_bdLecon`). `S.aaReelle = 0` débranche.
-- **go cartes AA** (20261213h, S36) : plus de plafond du jour sur la décision des bots (10e4) ; barre « Bots » ; courbe en direct.
-- **go écrans miroir** (13/12, 20261213b–c, S8b) : carte Analyse repeinte par 19c `RENDUS` (données du serveur).
-- **Cartes paires** (20261213d–g, S34–35) : pastille « bots » = `ps._bd.C` ; σ mesurée — 07 `_acVoteBots`, `_acSigma`.
+- **Cartes** (20261213d–h, S34–36) : pas de plafond du jour sur la décision des bots (10e4) ; barre « Bots » ; pastille = `ps._bd.C` ; σ mesurée (07).
 - **go bilan jour** (13/12, 20261213a, S32) : l'EV au jour jugée sur ses clôtures de 15 min (0 trade du jour en 6,5 j) — un pas se juge sur SES clôtures (10e6) ; RE jamais filtré. `rejeu/bilan_jour.py`.
 - **go réveil** (20261212b, S26) : `serveur/reveil.js` réveille Claude à chaque trade EV / RE.
 - **go MAN réel** (20261212a, S12) : fiche MAN en RE = ordre signé « reel / acheter » (`reel.js`).
@@ -74,7 +72,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 27 points corrigés, 6 périmés, 7 énoncés faux rectifiés — `rejeu/audit-20261013/registre.md` §2–4.
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams ; seulement ce qui sert le SUJET)
-0. **go organisation, étapes 2–5** (S38) : stratégie = objet voté (paire, pas, entrée, durée, perte max) ; portes AA → EV → RE après frais ; le RE choisit pas et stratégie ; Bot Sessions (chevauchements Asie / Europe / US, pics > 2 %), mesuré sur des années d'abord.
+0. **go organisation, étapes 3–5** (S38) : portes AA → EV → RE après frais (lisent `S.bdStrat`) ; le RE choisit pas et stratégie, tient la durée sauf perte max ; Bot Sessions (chevauchements Asie / Europe / US, pics > 2 %), mesuré sur des années d'abord.
 1. **suite disciples / Fibonacci** (S20, S23) : sur le serveur, `ps._bd` (C, `anc`, vote de `fib_bot_v1`), 1res paies ⚖️.
 2. **go MAN téléphone** (argent réel, n° 139) : la tablette qui a lié la clé autorise, par un ordre signé, le téléphone à acheter à la main.
 3. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (il peint déjà les chiffres Bitvavo du serveur : rien ne change à l'écran, n° 131).

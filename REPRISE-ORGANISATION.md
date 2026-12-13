@@ -8,8 +8,9 @@ précises, volatilité > 2 % sur différentes paires ; Fibonacci » ; « une org
 - [x] 1 · CHAQUE MODE SON TERRAIN : l'AA choisit son pas (5 min → 24 h, jamais celui de l'EV ni du RE) — le plus court dont le mouvement médian d'une
       bougie couvre les frais aller-retour (02 _pasVolatil / _aaPas) ; libellé et journal 📐 le disent.
       LIVRÉ 20261213j (4e5d009) ; *app* 13/12 17:41 UTC : DOT, PEPE à 15 min, les autres à 1 h.
-- [ ] 2 · LA STRATÉGIE = un objet : paire, pas, entrée (décision des bots), durée tenue, perte max ; enregistrée par mode avec son net après frais ; les
+- [x] 2 · LA STRATÉGIE = un objet : paire, pas, entrée (décision des bots), durée tenue, perte max ; enregistrée par mode avec son net après frais ; les
       bots votent pour la garder (12b).
+      FAIT 20261213k : js/12d-strategies.js (S.bdStrat, enveloppe 12b _bdPhoto / _bdJuge), 10f np._slPct0 ; banc-strategies 8/8, rejeu/sonde_strategies.js 8/8.
 - [ ] 3 · PORTES : AA → EV (gagnante après frais, seuil appris / Wilson) ; EV compare avec ses meilleures ; EV → RE sur des trades NOUVEAUX.
 - [ ] 4 · LE RE choisit son pas et sa stratégie parmi les prouvées ; tient la durée jusqu'au bout sauf perte max ; retient l'erreur ou la raison.
 - [ ] 5 · NOUVELLES LECTURES : Bot Sessions (chevauchements Asie / Europe / US, pics > 2 %) — mesuré d'abord sur des années (rejeu) ; Fibonacci (12c) dans l'entonnoir.

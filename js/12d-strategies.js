@@ -160,7 +160,9 @@
   branche();
 
   if (typeof window !== 'undefined') {
-    window._strat = { V: '20261213k', note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
+    window._strat = { V: '20261213k', amorce: amorce, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
   }
-  if (typeof setInterval === 'function') setInterval(function () { branche(); }, 20000);   // 12b chargé après coup (ordre des scripts changé) : branché dès qu'il est là
+  // Le registre existe dès le chargement sur le SERVEUR (vide tant qu'aucun résultat n'est jugé) : `aura_lire S bdStrat` montre que 12d tourne ; jamais sur un écran
+  function amorce() { try { if (typeof window !== 'undefined' && window._stateReady === true && !ecran() && actif()) registre(); } catch (e) {} }
+  if (typeof setInterval === 'function') setInterval(function () { branche(); amorce(); }, 20000);   // 12b chargé après coup (ordre des scripts changé) : branché dès qu'il est là
 })();
