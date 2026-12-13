@@ -91,13 +91,31 @@ T('R8 · marques des vraies bougies : 09c pose _aaR à l\'ouverture de l\'AA ré
 T('R6 · branchements (texte) : 02 _aaReelle + pas du RE ; 08 projection AA, plus de bougie fabriquée, prix réel ; 12c lit à l\'école réelle ; 09c dit la leçon ; 09f1 vrai 24 h', () => {
   const s02 = rd('js/02-state-init.js'), s08 = rd('js/08-learning-history-render.js');
   assert.ok(/function _aaReelle\(\) \{ try \{ return !\(typeof S !== 'undefined' && S && S\.aaReelle === 0\); \}/.test(s02));
-  assert.ok(s02.includes("if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';"));
+  assert.ok(s02.includes("if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return (typeof window !== 'undefined' && window._aaPasCtx) || S.realTimeframe || '15m';"));
   assert.ok(s08.includes("(S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()))) return 0;"));
   assert.ok(s08.includes("function _simCandleStep() {\n  if (typeof _aaReelle === 'function' && _aaReelle()) return;"));
   assert.ok(rd('js/12c-bot-fibonacci.js').includes("(S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle()))"));
   assert.ok(rd('js/09c-auto-open.js').includes("window._bdLecon(pair)"));
   assert.strictEqual(rd('js/09c-auto-open.js').split('\n').length, 1092);
   assert.ok(rd('js/09f1-bricks-action.js').includes("(S.tradingMode !== 'sim' || (typeof _aaReelle === 'function' && _aaReelle()))"));
+});
+// [GO ORGANISATION · 13/12/2026, étape 1] Rams (18:13) : « AA et EV n'étudient pas les mêmes bougies » ; (17:54) « laisser les bots en AA décider sur
+// l'intervalle de volatilité, de 5 min à 1 jour ». Le VRAI 02 _pasVolatil en vm : le pas le plus court dont l'étendue moyenne d'une bougie paie
+// l'aller-retour + COST_MIN_NET_PCT ; les pas de l'EV et du RE exclus ; série périmée sautée ; aucun pas ne paie → le plus long permis.
+T('R9 · pas de l\'AA par la volatilité : 1 h (le plus court qui paie), jamais 5 min (RE) ni 24 h (EV, même en repli : 4 h) ; série périmée sautée — TÉMOIN : sans exclusion, 5 min', () => {
+  const src = rd('js/02-state-init.js'), i = src.indexOf('var PAS_VOLATIL'), j = src.indexOf('window._pasVolatil = _pasVolatil;');
+  assert.ok(i > 0 && j > i, 'fonction trouvée');
+  const now = Date.now(), PAS = { '5m': [300000, 1.0], '15m': [900000, 0.2], '1h': [3600000, 0.6], '4h': [14400000, 1.2], '1j': [86400000, 3.0] }, RC = { 'BTC/USDT': {} };
+  Object.keys(PAS).forEach(tf => { const f = PAS[tf][0], e = PAS[tf][1] / 100, t0 = Math.floor(now / f) * f, arr = []; for (let k = 59; k >= 0; k--) arr.push({ ts: t0 - k * f, o: 100, h: 100 * (1 + e / 2), l: 100 * (1 - e / 2), c: 100 }); RC['BTC/USDT'][tf] = arr; });
+  const ctx = { S: { realCandles: RC }, Math, Number, Date, Array, Object, isFinite, window: {}, COST_MIN_NET_PCT: 0.15 };
+  ctx._realCandlesStale = (p, tf) => !(ctx.S.realCandles[p] && ctx.S.realCandles[p][tf] && ctx.S.realCandles[p][tf].length >= 30);
+  vm.createContext(ctx); vm.runInContext(src.slice(i, j), ctx);
+  const r = ctx._pasVolatil('BTC/USDT', 0.28, ['1j', '5m']);
+  assert.strictEqual(r.tf, '1h', JSON.stringify(r)); assert.strictEqual(r.lu['5m'], 'autre mode');
+  assert.strictEqual(ctx._pasVolatil('BTC/USDT', 5, ['1j', '5m']).tf, '4h', 'aucun pas ne paie : le plus long permis, pas 24 h');
+  assert.strictEqual(ctx._pasVolatil('BTC/USDT', 0.28, []).tf, '5m', 'témoin : sans exclusion, le 5 min du RE serait pris');
+  ctx.S.realCandles['BTC/USDT']['1h'] = ctx.S.realCandles['BTC/USDT']['1h'].slice(-10);
+  assert.strictEqual(ctx._pasVolatil('BTC/USDT', 0.27, ['1j', '5m']).tf, '4h', 'série 1 h périmée : sautée');
 });
 console.log('\n' + (fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');
 process.exit(fail ? 1 : 0);

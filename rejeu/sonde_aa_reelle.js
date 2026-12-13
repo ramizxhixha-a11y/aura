@@ -1,4 +1,4 @@
-// rejeu/sonde_aa_reelle.js — [GO AA RÉELLE · 13/12/2026] vraie page, AVANT / APRÈS, aux tailles des écrans de Rams
+// rejeu/sonde_aa_reelle.js — [GO AA RÉELLE · 13/12/2026 ; GO ORGANISATION, étape 1 : avant = 20261213i (343dc58)] vraie page, AVANT / APRÈS, aux tailles des écrans de Rams
 // (téléphone 411 × 805, dpr 2,63 ; tablette 686 × 1 073, dpr 1,75 — fiches aura_ecrans du 13/12).
 // Usage : node rejeu/sonde_aa_reelle.js --root . --avant <copie du code d'avant go AA réelle (5cf5f0a)> [--out <dossier>]
 //   (un seul navigateur, les versions l'une après l'autre — CLAUDE.md règle 8 ; page locale, réseau coupé hors 127.0.0.1, rien n'est écrit nulle part)
@@ -46,20 +46,38 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     try { const b = document.getElementById('paramBar'); if (b && !b.classList.contains('open') && typeof toggleBar === 'function') toggleBar('param'); } catch (e) {}
     // données mortes (aucune série réelle, aucun prix réel) : l'AA réelle ne décide pas (relecture séparée du 13/12) — TÉMOIN : l'avant décide quand même
     try { const pe = S.pairStates['ETH/USDT']; delete pe._aaGel; const k0 = pe.cycleTimer; resolvePairCycle('ETH/USDT', pe); out.gelMort = !!pe._aaGel; } catch (e) { out.gelErr = String(e && e.message || e); }
-    // de VRAIES bougies de 5 min posées comme le flux Binance les tient (S.realCandles), BTC 48 000 → 48 600, fraîches ; le RE au pas de 5 min (*app* 13/12)
+    // [GO ORGANISATION · relecture séparée] seules les séries du RE (5 min) et de l'EV (24 h) sont fraîches : l'AA ne se replie PAS sur elles — la paire gèle
     try {
-      S.realTimeframe = '5m';
-      const now = Date.now(), f = 300000, t0 = Math.floor(now / f) * f;
+      S.realTimeframe = '5m'; S.paperRealTimeframe = '1j';
+      const now = Date.now(), pe = S.pairStates['ETH/USDT'], base = pe.price || 1500; S.realCandles = S.realCandles || {}; S.realCandles['ETH/USDT'] = {};
+      [['5m', 300000], ['1j', 86400000]].forEach(([tf, f]) => { const t0 = Math.floor(now / f) * f, arr = []; for (let i = 59; i >= 0; i--) arr.push({ ts: t0 - i * f, o: base, h: base * 1.01, l: base * 0.99, c: base, v: 1, n: 1 }); S.realCandles['ETH/USDT'][tf] = arr; });
+      try { window._rcOutlier('ETH/USDT', base, now); } catch (e) {}
+      const avantC = pe.candles; _projectRealCandles(); delete pe._aaGel; resolvePairCycle('ETH/USDT', pe);
+      out.sansRepli = { pas: pe._pas === undefined ? 'absent' : pe._pas, reelles: !!(pe.candles && pe.candles._real), gel: !!pe._aaGel };
+    } catch (e) { out.sansRepliErr = String(e && e.message || e); }
+    // de VRAIES bougies de 5 min posées comme le flux Binance les tient (S.realCandles), BTC 48 000 → 48 600, fraîches ; le RE au pas de 5 min (*app* 13/12)
+    // [GO ORGANISATION · 13/12/2026] une série par pas, étendue (haut − bas) propre à chaque pas : 5 min 1 % (le pas du RE : exclu malgré tout),
+    // 15 min 0,2 %, 1 h 0,6 %, 4 h 1,2 %, 24 h 3 % (le pas de l'EV : exclu) — l'AA doit prendre 1 h (le plus court qui paie l'aller-retour + 0,15 %)
+    try {
+      S.realTimeframe = '5m'; S.paperRealTimeframe = '1j';
+      const now = Date.now(), PAS = { '5m': [300000, 1.0], '15m': [900000, 0.2], '1h': [3600000, 0.6], '4h': [14400000, 1.2], '1j': [86400000, 3.0] };
       Object.keys(PAIRS).forEach((p, j) => {
         const base = p === 'BTC/USDT' ? 48000 : (S.pairStates[p] && S.pairStates[p].price) || 1;
-        const arr = []; for (let i = 59; i >= 0; i--) { const c = base * (1 + (59 - i) * 0.0002); arr.push({ ts: t0 - i * f, o: c, h: c * 1.001, l: c * 0.999, c: c, v: 10 + i, n: 5 }); }
-        S.realCandles = S.realCandles || {}; S.realCandles[p] = S.realCandles[p] || {}; S.realCandles[p]['5m'] = arr;
-        try { window._rcOutlier(p, arr[arr.length - 1].c * 1.0005, now); } catch (e) {}
+        S.realCandles = S.realCandles || {}; S.realCandles[p] = S.realCandles[p] || {};
+        Object.keys(PAS).forEach((tf, q) => {
+          const f = PAS[tf][0], e = PAS[tf][1] / 100, t0 = Math.floor(now / f) * f, arr = [];
+          for (let i = 59; i >= 0; i--) { const c = base * (1 + (59 - i) * 0.0002) * (1 + q * 0.00001); arr.push({ ts: t0 - i * f, o: c, h: c * (1 + e / 2), l: c * (1 - e / 2), c: c, v: 10 + i, n: 5 }); }
+          S.realCandles[p][tf] = arr;
+        });
+        try { window._rcOutlier(p, S.realCandles[p]['1h'][59].c * 1.0005, now); } catch (e) {}
       });
     } catch (e) { out.injErr = String(e && e.message || e); }
     const ps = S.pairStates['BTC/USDT'];
-    out.tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : null;
+    out.tf = (typeof _aaPas === 'function') ? _aaPas('BTC/USDT') : ((typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : null);
     out.proj = (typeof _projectRealCandles === 'function') ? _projectRealCandles() : null;
+    try { const _rf = _pasVolatil('BTC/USDT', 5, [S.paperRealTimeframe, S.realTimeframe]); out.repli = _rf ? _rf.tf : null; out.repliLu = _rf ? _rf.lu : null; } catch (e) { out.repli = 'err'; }   // aucun pas ne paie : le plus long pas permis (4 h), jamais 24 h (l'EV)
+    out.pas = ps._pas || null; out.journal = (S.chainLog || []).filter(l => l && l.icon === '📐').map(l => l.desc).slice(-1)[0] || null;
+    out.attendu = S.realCandles['BTC/USDT'] && S.realCandles['BTC/USDT']['1h'] ? S.realCandles['BTC/USDT']['1h'][59].c : null;
     out.reelles = !!(ps.candles && ps.candles._real); out.derniere = ps.candles && ps.candles.length ? ps.candles[ps.candles.length - 1].c : null;
     try { delete ps._aaGel; resolvePairCycle('BTC/USDT', ps); out.gelVivant = !!ps._aaGel; } catch (e) { out.gelErr2 = String(e && e.message || e); }
     const n0 = ps.candles.length, c0 = JSON.stringify(ps.candles[ps.candles.length - 1]);
@@ -96,13 +114,14 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     const ap = await mesure(browser, NEW, port++, ecran, 'apres');
     const a = av.m, b = ap.m;
     R(`${ecran.nom} · page en AA, vraies bougies posées, mesures sans erreur`, b.mode === 'sim' && !b.injErr && !b.carteErr, [b.injErr, b.carteErr]);
-    R(`${ecran.nom} · TÉMOIN : AVANT, l'AA garde ses bougies FABRIQUÉES (projection ${a.proj}, une bougie inventée de plus à chaque pas)`, a.reelles === false && a.fabriquee === true, a);
-    R(`${ecran.nom} · APRÈS : l'AA lit les VRAIES bougies de 5 min (pas « ${b.tf} », dernière clôture ${b.derniere}), plus aucune bougie fabriquée`, b.tf === '5m' && b.reelles === true && b.fabriquee === false && Math.abs(b.derniere - 48000 * (1 + 59 * 0.0002)) < 1e-6, b);
+    R(`${ecran.nom} · APRÈS : l'AA lit les VRAIES bougies, plus aucune bougie fabriquée (dernière clôture ${b.derniere})`, b.reelles === true && b.fabriquee === false && Math.abs(b.derniere - b.attendu) < 1e-6, b);
+    R(`${ecran.nom} · TÉMOIN pas : AVANT (20261213i), l'AA décide au pas du RE (« ${a.tf} ») — le doublon dont Rams ne veut pas`, a.tf === '5m', a.tf);
+    R(`${ecran.nom} · APRÈS : le pas de BTC en AA = « ${b.pas} » : le plus court qui paie (1 h), jamais celui du RE (5 min) ni celui de l'EV (24 h, même en repli : 4 h) ; dit au journal 📐`, b.tf === '1h' && b.pas === '1h' && /bougies de 1 h/.test(b.journal || '') && /5 min autre mode/.test(b.journal || '') && b.repli === '4h' && b.repliLu && b.repliLu['1j'] === 'autre mode', [b.tf, b.pas, b.journal, b.repli, b.repliLu]);
     R(`${ecran.nom} · APRÈS : 6 s de battements en AA (en play : ${ap.apres && ap.apres.joue}) — toujours les vraies bougies ; en play, prix = dernier prix réel (${ap.apres && ap.apres.prix} / ${ap.apres && ap.apres.reel})`, ap.apres && ap.apres.reelles === true && (!ap.apres.joue || Math.abs(ap.apres.prix - ap.apres.reel) < 1e-6), ap.apres);
-    R(`${ecran.nom} · APRÈS : données mortes → l'AA ne décide pas (gel noté) ; vraies bougies fraîches → elle décide — TÉMOIN : l'avant ne gèle jamais`, b.gelMort === true && b.gelVivant === false && a.gelMort === false && !b.gelErr && !b.gelErr2, [b.gelMort, b.gelVivant, a.gelMort, b.gelErr, b.gelErr2]);
-    R(`${ecran.nom} · TÉMOIN libellé : AVANT « ${a.label} »`, /école/.test(a.label || ''), a.label);
-    R(`${ecran.nom} · APRÈS : « ${b.label} » (le pas sur lequel les bots décident)`, b.label === 'Prix · 20 bougies de 5 min', b.label);
-    R(`${ecran.nom} · TÉMOIN couleurs : AVANT, « ${a.score} » d'une seule couleur, pastille « ${a.pastille} »`, (a.couleursScore || []).length === 0 && /pill-up/.test(a.pastille || ''), [a.score, a.pastille]);
+    R(`${ecran.nom} · APRÈS : données mortes → l'AA ne décide pas (gel noté) ; vraies bougies fraîches → elle décide`, b.gelMort === true && b.gelVivant === false && !b.gelErr && !b.gelErr2, [b.gelMort, b.gelVivant, b.gelErr, b.gelErr2]);
+    R(`${ecran.nom} · APRÈS : seules les séries du RE (5 min) et de l'EV (24 h) fraîches → l'AA ne s'y replie pas : la paire gèle (pas « ${b.sansRepli && b.sansRepli.pas} »)`, b.sansRepli && b.sansRepli.pas === null && b.sansRepli.reelles === false && b.sansRepli.gel === true && !b.sansRepliErr, [b.sansRepli, b.sansRepliErr]);
+    R(`${ecran.nom} · TÉMOIN libellé : AVANT « ${a.label} »`, a.label === 'Prix · 20 bougies de 5 min', a.label);
+    R(`${ecran.nom} · APRÈS : « ${b.label} » (le pas sur lequel les bots de l'AA décident pour cette paire)`, b.label === 'Prix · 20 bougies de 1 h', b.label);
     R(`${ecran.nom} · APRÈS : « ${b.score} » — ▲4 vert, ▼0 JAUNE ; bots neutres en jaune ; pastille « 0.00 » jaune`,
       JSON.stringify(b.couleursScore) === JSON.stringify(['▲4:var(--up)', '▼0:var(--gold)']) && (b.neutres || []).length > 0 && b.neutres.every(c => c === 'var(--gold)') && /^0\.00 pill pill-gold$/.test(b.pastille || ''), [b.couleursScore, b.neutres, b.pastille]);
     R(`${ecran.nom} · APRÈS : 0 erreur de page`, ap.perr.length === 0, ap.perr);

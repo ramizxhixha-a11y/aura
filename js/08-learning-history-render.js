@@ -2669,10 +2669,14 @@ window._pairGenomeRollover = _pairGenomeRollover;
 
 function _projectRealCandles() {
   if (!(S.tradingMode === 'paperReal' || S.tradingMode === 'real' || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()))) return 0;   // [GO AA RÉELLE · 13/12/2026] + l'AA sur vraies bougies
-  const tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';
+  const tfMode = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';
   let n = 0;
   _livePairEntries().forEach(([pair, ps]) => {   // [PAIRES VIVANTES · 10/10/2026]
     if (!ps) return;
+    // [GO INTERVALLE · 13/12/2026] l'AA : chaque paire sur SON pas, choisi par sa volatilité (02 _aaPas) ; ps._pas le dit aux écrans
+    // relecture séparée : aucun pas permis n'est frais → la paire GÈLE (aucune projection, aucune décision) — jamais de repli sur le pas du RE
+    const tf = (S.tradingMode === 'sim' && typeof _aaPas === 'function') ? _aaPas(pair) : tfMode;
+    if (S.tradingMode === 'sim') { ps._pas = tf || null; if (!tf) { ps._candlesStale = true; return; } }
     const arr = (S.realCandles && S.realCandles[pair] && S.realCandles[pair][tf]) || [];
     const stale = (typeof _realCandlesStale === 'function') ? _realCandlesStale(pair, tf) : (arr.length < 30);
     if (stale) { ps._candlesStale = true; return; }
@@ -3527,8 +3531,12 @@ function resolvePairCycle(pair, ps) {
     // courte, périmée ou trouée (02 _realCandlesStale, le critère des portes EV / RE), ou dernier prix réel de plus de 2 min → pas de décision ce
     // cycle (sinon : trades au prix figé, net = −frais, bots notés faux à tort)
     if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) {
-      const _tfA = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';
-      if ((typeof _realCandlesStale === 'function' && _realCandlesStale(pair, _tfA)) || !(ps && ps.candles && ps.candles._real) || (typeof _rcPriceAge === 'function' && _rcPriceAge(pair) > 120000)) { if (ps) ps._aaGel = Date.now(); return; }
+      // [GO INTERVALLE · 13/12/2026] la paire décide sur SON pas (posé par la projection : ps._pas) ; pendant sa décision, 02 _getActiveRealTimeframe
+      // le rend à tous (10f : pas de la position np._tf, échelle des sorties, porte des frais ; 18d _modeTf) — rendu à la fin, même en cas d'erreur
+      const _tfA = (ps && ps._pas) || null;   // pas de pas choisi (aucun frais) : gel, jamais le pas du RE (relecture séparée)
+      if (!_tfA || (typeof _realCandlesStale === 'function' && _realCandlesStale(pair, _tfA)) || !(ps && ps.candles && ps.candles._real) || (typeof _rcPriceAge === 'function' && _rcPriceAge(pair) > 120000)) { if (ps) ps._aaGel = Date.now(); return; }
+      const _ctx0 = window._aaPasCtx; window._aaPasCtx = _tfA;
+      try { return _resolvePairCycleCore(pair, ps); } finally { window._aaPasCtx = _ctx0; }
     }
     return _resolvePairCycleCore(pair, ps);
   }

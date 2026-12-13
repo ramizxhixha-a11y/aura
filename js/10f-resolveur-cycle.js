@@ -347,7 +347,7 @@ function _resolvePairCycleCore(pair, ps) {
     const sigRev=sigDir!==0&&sigDir!==posDir&&effectiveConviction>0.65;
     botPos._holdCycles=(botPos._holdCycles||0)+1;
     const minHoldMet = botPos._holdCycles >= 5;
-    const maxHold=Math.ceil(8/Math.max(0.1,effectiveConviction));
+    const maxHold=Math.ceil(8/Math.max(0.1,effectiveConviction))*((S.tradingMode==='sim'&&typeof _posTfTime==='function')?_posTfTime(botPos):1);   // [GO ORGANISATION · 13/12/2026] l'AA : durée tenue à l'échelle du pas de SA position (18d, en bougies de 15 min ; relecture séparée) — EV / RE inchangés
     // ★ LAISSER COURIR (06/07/2026) · le timeout fermait au chrono QUEL QUE SOIT
     // le P&L : 13 sorties/41 quasi nulles, gain moyen plafonne a +0.4 % alors que
     // le TP vise 0.6-1.2 % — l'edge brut (+0.29 $) etait mange par les frais.

@@ -304,11 +304,12 @@ window.ac2UpdateXIndTous = ac2UpdateXIndTous;
 // [GO AA RÉELLE · 13/12/2026] Rams (16:17) : « je préfère bougies correspondantes de 5 min à 24 h, ou correspondant aux bougies que les bots décident
 // pour ouvrir un trade » — le libellé dit le PAS des bougies sur lesquelles les bots du mode décident (02 _getActiveRealTimeframe, celui que 10f lit),
 // en minutes ou en heures : 5 min · 15 min · 1 h · 4 h · 24 h. AA sur bougies inventées (08 _simCandleStep, une par 3 battements) : « inventées de 3 s ».
-function _ac2SparkPas() {
+function _ac2SparkPas(ps) {
   const m = S.tradingMode;
   const reelle = m !== 'sim' || (typeof _aaReelle === 'function' && _aaReelle());
   if (!reelle) return 'inventées de 3 s';
-  const tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : (m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m'));
+  // [GO INTERVALLE · 13/12/2026] l'AA : le pas de CETTE paire, choisi par sa volatilité (08 projection → ps._pas, porté aux écrans par la vue)
+  const tf = (m === 'sim' && ps && ps._pas) ? ps._pas : (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : (m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m'));
   return 'de ' + (({ '5m': '5 min', '15m': '15 min', '1h': '1 h', '4h': '4 h', '1j': '24 h' })[tf] || tf);
 }
 function _ac2Spark(pair) {
@@ -320,7 +321,7 @@ function _ac2Spark(pair) {
   const live = Number(ps.price);
   if (ph.length && isFinite(live) && live > 0 && live !== ph[ph.length - 1]) ph.push(live);   // le prix en direct au bout de la courbe
   const chgEl = document.getElementById('ac2_sparkchg_' + k), lblEl = document.getElementById('ac2_sparklbl_' + k);
-  const lbl = 'Prix · ' + Math.min(20, (ps.candles || []).length) + ' bougies ' + _ac2SparkPas();
+  const lbl = 'Prix · ' + Math.min(20, (ps.candles || []).length) + ' bougies ' + _ac2SparkPas(ps);
   if (lblEl && lblEl.textContent !== lbl) { lblEl.textContent = lbl; lblEl.title = 'La courbe : clôtures des ' + Math.min(20, (ps.candles || []).length) + ' dernières bougies de la paire (mode affiché) et, au bout, le prix en direct'; }
   if (ph.length < 5) { if (chgEl) chgEl.textContent = '—'; return false; }
   const W = spark.clientWidth, H = spark.clientHeight || 28;
