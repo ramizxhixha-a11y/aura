@@ -89,11 +89,50 @@
     return s.st;
   }
 
+  // ═══ [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] LES PORTES ═══ Rams (13/12, S38) : « AA donne ses meilleures stratégies votées, EV les compare et garde
+  // les plus pertinentes, RE compare avec sa stratégie votée et celles de l'AA et de l'EV, décide ». Plan : « AA → EV (gagnante après frais, Wilson) ;
+  // EV compare avec ses meilleures ; EV → RE sur des trades NOUVEAUX ».
+  // PROUVÉE = la loi de preuve du système (03 _fitProven : note prouvée, mise des bots, seuil appris) sur les nets APRÈS FRAIS de la stratégie :
+  //   E = Σ net / Σ |net| (chaque trade pèse sa taille), p = (E + 1) / 2, effectif de Kish (Σ|net|)² / Σ net², borne basse de Wilson à 95 % > 50 %,
+  //   au moins FIT_MIN_N trades (03). Aucun chiffre neuf.
+  //   · PORTE 1 (AA / EV → proposée) : la stratégie est GARDÉE par le vote des bots ET PROUVÉE → « proposée » (date) ; ses trades suivants sont
+  //     comptés à part (ap) : ce sont les trades NOUVEAUX. Elle perd sa preuve ou le vote des bots → retirée (dit), ses trades nouveaux repartent de 0.
+  //   · PORTE 2 (proposée → prête pour le RE) : PROUVÉE aussi sur ses seuls trades NOUVEAUX (hors de l'échantillon qui l'a proposée) → « prête pour le RE ».
+  //   · EV COMPARE : chaque stratégie de l'AA porte la meilleure de l'EV sur la même paire et le même sens (net moyen après frais) — liste(), comparer().
+  // RIEN NE DÉCIDE ENCORE AVEC : le RE choisira parmi les « prêtes pour le RE » à l'étape 4 (son pas, sa stratégie, la durée tenue, la perte max).
+  function prouvee(n, abs, net, net2) {
+    n = num(n); abs = num(abs); net = num(net); net2 = num(net2);
+    if (n < minN() || !(abs > 0) || !(net > 0)) return false;
+    try { if (typeof _fitProven === 'function') return _fitProven(abs, net, net2, n) > 0; } catch (e) {}
+    var E = net / abs, k = net2 > 0 ? (abs * abs) / net2 : n, z = 1.96, p = (E + 1) / 2;   // même formule que 03 _fitProven (si 03 n'est pas chargé : bancs)
+    if (!(k > 0)) return false;
+    var lo = (p + z * z / (2 * k) - z * Math.sqrt(Math.max(0, p * (1 - p) / k + z * z / (4 * k * k)))) / (1 + z * z / k);
+    return lo > 0.5;
+  }
+  function portes(s, k, mode, now) {
+    if (mode === 'real') return;                                     // les stratégies du RE sont ce qu'il fait (étape 4), pas des candidates
+    var ok = s.st === 'gardée' && prouvee(s.n, s.abs, s.net, s.net2), pfx = 'Stratégie ' + NOM_MODE[mode] + ' · ' + s.pair + ' ' + lab(s.pas) + ' ' + String(s.sens).toUpperCase();
+    if (ok && !s.prop) { s.prop = now; s.ap = { n: 0, abs: 0, net: 0, net2: 0 }; s.pret = 0; journal('🎓', pfx + ' · PROPOSÉE (gardée par les bots, gagnante après frais prouvée : ' + s.n + ' trades) · ses trades nouveaux la confirmeront pour le RE', mode); return; }
+    if (!ok && s.prop) { journal('↩️', pfx + ' · retirée (' + (s.st !== 'gardée' ? 'plus gardée par les bots' : 'plus prouvée après frais') + ')', mode); delete s.prop; delete s.ap; s.pret = 0; return; }
+    if (s.prop && s.ap) {
+      var pr = prouvee(s.ap.n, s.ap.abs, s.ap.net, s.ap.net2) ? 1 : 0;
+      if (pr !== (s.pret || 0)) { s.pret = pr; journal(pr ? '🎯' : '↩️', pfx + (pr ? ' · PRÊTE POUR LE RE (prouvée aussi sur ' + s.ap.n + ' trades nouveaux)' : ' · plus prête pour le RE (ses trades nouveaux ne la prouvent plus)'), mode); }
+    }
+  }
+  // EV COMPARE : la meilleure stratégie de l'EV (net moyen après frais) sur la même paire et le même sens qu'une stratégie de l'AA
+  function meilleureEV(pair, sens) {
+    var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null, M = R && R.m && R.m.paperReal, best = null;
+    if (!M) return null;
+    Object.keys(M).forEach(function (k) { var x = M[k]; if (!x || x.pair !== pair || x.sens !== sens || !(num(x.n) > 0)) return; var nm = num(x.net) / num(x.n); if (!best || nm > best.netMoyen) best = { cle: k, pas: x.pas, n: num(x.n), netMoyen: r3(nm), statut: x.st || 'étude' }; });
+    return best;
+  }
   function resume(s, k, mode) {
     var n = num(s.n);
     return { cle: k, mode: mode, pair: s.pair, pas: s.pas, sens: s.sens, n: n, gagnants: num(s.g), net: r3(s.net), netMoyen: n ? r3(num(s.net) / n) : null,
       duree: num(s.nd) ? r3(num(s.dur) / num(s.nd)) : null, perteMax: num(s.nc) ? r3(num(s.cap) / num(s.nc)) : null, conviction: n ? r3(num(s.c) / n) : null,
-      vote: num(s.V), bots: num(s.nv), statut: s.st || 'étude', depuis: s.t0, dernier: s.t };
+      vote: num(s.V), bots: num(s.nv), statut: s.st || 'étude', depuis: s.t0, dernier: s.t,
+      prouvee: prouvee(s.n, s.abs, s.net, s.net2), proposee: s.prop || null, nouveaux: s.ap ? num(s.ap.n) : 0, pretePourRE: !!s.pret,
+      ev: mode === 'sim' ? meilleureEV(s.pair, s.sens) : undefined };
   }
 
   // LE RÉSULTAT JUGÉ (12b juge, au net après frais) rangé dans sa stratégie
@@ -110,7 +149,8 @@
       var Rg = registre(), M = Rg.m[mode], k = cle(pos.pair, pas, pos.side);
       var s = M[k] || (M[k] = { pair: pos.pair, pas: pas, sens: pos.side, n: 0, g: 0, net: 0, net2: 0, dur: 0, nd: 0, cap: 0, nc: 0, c: 0, t0: now, b: {}, V: 0, nv: 0, st: 'étude' });
       s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;
-      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
+      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.abs = r3(num(s.abs) + Math.abs(net)); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
+      if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = r3(num(s.ap.net) + net); s.ap.net2 = r3(num(s.ap.net2) + net * net); s.ap.abs = r3(num(s.ap.abs) + Math.abs(net)); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)
       var t0 = num(pos.openedAt), ms = TF_MS[pas];
       if (t0 > 0 && ms > 0 && now >= t0) { s.dur = r3(num(s.dur) + (now - t0) / ms); s.nd = num(s.nd) + 1; }
       var cap = perteMax(pos); if (cap !== null) { s.cap = r3(num(s.cap) + cap); s.nc = num(s.nc) + 1; }
@@ -128,6 +168,7 @@
           + rs.n + ' trade(s), net moyen ' + sg(rs.netMoyen, 2) + ' % après frais' + (rs.duree !== null ? ', tenue ' + rs.duree.toFixed(1) + ' bougie(s)' : '')
           + (rs.perteMax !== null ? ', perte max ' + rs.perteMax.toFixed(1) + ' %' : ''), mode);
       }
+      portes(s, k, mode, now);
       return s;
     } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
   }
@@ -160,7 +201,8 @@
   branche();
 
   if (typeof window !== 'undefined') {
-    window._strat = { V: '20261213k', amorce: amorce, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
+    window._strat = { V: '20261213m', amorce: amorce, prouvee: prouvee, portes: portes, meilleureEV: meilleureEV,
+      pretes: function () { return ['sim', 'paperReal'].reduce(function (L, m) { return L.concat(liste(m).filter(function (x) { return x.pretePourRE; })); }, []); }, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
   }
   // Le registre existe dès le chargement sur le SERVEUR (vide tant qu'aucun résultat n'est jugé) : `aura_lire S bdStrat` montre que 12d tourne ; jamais sur un écran
   function amorce() { try { if (typeof window !== 'undefined' && window._stateReady === true && !ecran() && actif()) registre(); } catch (e) {} }

@@ -9,6 +9,8 @@
 //   S6 · TÉMOINS : repli (décision d'avant en service), trade contre la décision, registre débranché (S.bdStrat.on = 0), sans 12d → rien n'est noté
 //   S7 · liste(mode) : gardées d'abord, puis par net moyen après frais
 //   S9 · amorce : le registre vide existe sur le serveur dès le chargement (preuve sur l'app), jamais sur un écran
+//   S10 · PORTES (étape 3) : proposée (gardée + prouvée : 03 _fitProven) → prête pour le RE (prouvée sur ses trades NOUVEAUX) → retirée ; RE jamais candidate
+//   S11 · témoin de la preuve (net > 0 non prouvé : pas proposée) ; l'EV compare (meilleure de l'EV, même paire et sens)
 //   S8 · au texte : 12d chargé après 12b et 12c ; sauvé (09b1 / 09b2 / manifeste) ; 10f pose np._slPct0 au stop prévu
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
@@ -17,6 +19,7 @@ let pass = 0, fail = 0;
 function T(name, fn) { try { fn(); pass++; console.log('  ✅ ' + name); } catch (e) { fail++; console.log('  ❌ ' + name + '\n     ' + (e && e.stack || e).toString().split('\n').slice(0, 4).join('\n     ')); } }
 
 const bil = n => Array.from({ length: n }, () => ({ s: 1, w: 1, t: 0 }));
+const bilp = (n, p) => Array.from({ length: n }, () => ({ s: 1, w: 1, t: 0, p }));   // [ÉTAPE 3] notes de l'école sur le pas p (12b : une leçon vaut sur son terrain)
 function monde(mode, opts) {
   opts = opts || {};
   const ctx = { console: { log() {}, warn() {} }, Promise, Date, Math, Number, Object, Array, JSON, isFinite, String, setInterval: () => 0, clearInterval() {}, setTimeout: () => 0 };
@@ -25,7 +28,7 @@ function monde(mode, opts) {
     agents: [{ id: 'b1', isBot: true, fitness: 500, name: 'Bot Un' }, { id: 'b2', isBot: true, fitness: 500, name: 'Bot Deux' }, { id: 'd1', fitness: 500, name: 'Disciple' }],
     botDisciples: { b1: ['d1'], b2: [] }, pairStates: { 'BTC/USDT': { trades: [] }, 'ETH/USDT': { trades: [] } },
     bdRegle: { v: 1, on: 1, depuis: 0, bots: { b1: { j: bil(10), gagne: 0, repris: 0 }, b2: { j: bil(10), gagne: 0, repris: 0 } }, dis: { 'b1|d1': { j: bil(10), serie: 0, ech: 0, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: 0, k0: 0 } }, per: { n: 0, k: 0 } },
-    bdRegleAA: { v: 1, ecole: 1, depuis: 0, bots: { b1: { j: bil(10), gagne: 0, repris: 0 }, b2: { j: bil(10), gagne: 0, repris: 0 } }, dis: { 'b1|d1': { j: bil(10), serie: 0, ech: 0, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: 0, k0: 0 } }, per: { n: 0, k: 0 } }, chainLog: [] };
+    bdRegleAA: { v: 1, ecole: 1, depuis: 0, bots: { b1: { j: bilp(10, '1h'), gagne: 0, repris: 0 }, b2: { j: bilp(10, '1h'), gagne: 0, repris: 0 } }, dis: { 'b1|d1': { j: bilp(10, '1h'), serie: 0, ech: 0, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: 0, k0: 0 } }, per: { n: 0, k: 0 } }, chainLog: [] };
   ctx._DISCIPLE_BOTS = ['b1', 'b2'];
   ctx._dcConsensus = function () { return { C: 0.1, n: 1 }; };
   ctx._aaReelle = () => true;
@@ -119,6 +122,32 @@ T('S9 · amorce : sur le serveur prêt, le registre vide existe (aura_lire S bdS
   const c = monde('paperReal'); c._strat.amorce(); assert.ok(!c.S.bdStrat, 'état pas prêt');
   c._stateReady = true; c._auraCerveau = { ecran: () => true }; c._strat.amorce(); assert.ok(!c.S.bdStrat, 'écran');
   c._auraCerveau = { ecran: () => false }; c._strat.amorce(); assert.strictEqual(JSON.stringify(c.S.bdStrat.m), '{"sim":{},"paperReal":{},"real":{}}');
+});
+T('S10 · PORTES : AA gardée + prouvée (Wilson / Kish, 03 _fitProven) → PROPOSÉE 🎓 ; 5 trades NOUVEAUX gagnants → PRÊTE POUR LE RE 🎯 ; pertes → retirée ↩️ ; RE : jamais candidate', () => {
+  const c = monde('sim', { pasAA: '1h' }), k = 'BTC/USDT|1h|long', S_ = () => M(c, 'sim')[k];
+  for (let i = 0; i < 5; i++) { const p = ouvre(c, 'BTC/USDT', 'long', { tf: '1h', sl: 0.5 }); c._bdJuge(p, 8, 0.8); }
+  assert.strictEqual(S_().st, 'gardée'); assert.ok(S_().prop > 0, 'proposée au 5e trade gagnant : ' + JSON.stringify(S_()));
+  assert.ok(c.S.chainLog.some(l => l.icon === '🎓' && /Stratégie AA · BTC\/USDT 1 h LONG · PROPOSÉE/.test(l.desc)));
+  assert.strictEqual(c._strat.liste('sim')[0].pretePourRE, false); assert.strictEqual(c._strat.pretes().length, 0);
+  for (let i = 0; i < 5; i++) { const p = ouvre(c, 'BTC/USDT', 'long', { tf: '1h', sl: 0.5 }); c._bdJuge(p, 8, 0.8); }
+  assert.strictEqual(S_().ap.n, 5); assert.strictEqual(S_().pret, 1, 'prouvée sur ses 5 trades nouveaux');
+  assert.ok(c.S.chainLog.some(l => l.icon === '🎯' && /PRÊTE POUR LE RE \(prouvée aussi sur 5 trades nouveaux\)/.test(l.desc)));
+  assert.strictEqual(c._strat.pretes().length, 1);
+  for (let i = 0; i < 12; i++) { const p = ouvre(c, 'BTC/USDT', 'long', { tf: '1h', sl: 0.5 }); c._bdJuge(p, -8, -0.9); if (!S_().prop) break; }
+  assert.ok(!S_().prop && !S_().pret, 'retirée : ' + JSON.stringify({ st: S_().st, n: S_().n, net: S_().net }));
+  assert.ok(c.S.chainLog.some(l => l.icon === '↩️' && /retirée/.test(l.desc)));
+  const r = monde('real'); for (let i = 0; i < 6; i++) { const p = ouvre(r, 'BTC/USDT', 'long', { re: { m: 'BTC-EUR' } }); r._bdJuge(p, 8, 0.8); }
+  assert.ok(!M(r, 'real')['BTC/USDT|5m|long'].prop, 'RE : jamais proposée');
+});
+T('S11 · TÉMOIN de la preuve : gardée mais gains et pertes mêlés (net > 0, non prouvé) → pas proposée ; EV COMPARE : l\'AA porte la meilleure de l\'EV (même paire, même sens)', () => {
+  const c = monde('sim', { pasAA: '1h' });
+  [1.2, -0.5, 1.2, -0.5, 1.2, -0.5].forEach(x => { const p = ouvre(c, 'BTC/USDT', 'long', { tf: '1h' }); c._bdJuge(p, x * 10, x); });
+  const s = M(c, 'sim')['BTC/USDT|1h|long'];
+  assert.ok(s.net > 0 && !s.prop, JSON.stringify({ st: s.st, net: s.net, prop: s.prop }));
+  assert.strictEqual(c._strat.prouvee(s.n, s.abs, s.net, s.net2), false);
+  c.S.bdStrat.m.paperReal['BTC/USDT|1j|long'] = { pair: 'BTC/USDT', pas: '1j', sens: 'long', n: 4, net: 1.2, st: 'étude' };
+  c.S.bdStrat.m.paperReal['BTC/USDT|1j|short'] = { pair: 'BTC/USDT', pas: '1j', sens: 'short', n: 4, net: 9, st: 'étude' };
+  const L = c._strat.liste('sim'); assert.strictEqual(JSON.stringify(L[0].ev), JSON.stringify({ cle: 'BTC/USDT|1j|long', pas: '1j', n: 4, netMoyen: 0.3, statut: 'étude' }));
 });
 T('S7 · liste(EV) : gardée d\'abord, puis à l\'étude, puis écartée', () => {
   const c = monde('paperReal');

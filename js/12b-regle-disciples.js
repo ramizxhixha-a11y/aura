@@ -80,6 +80,18 @@
   // du 10/12 : le cerveau apprend à UN pas de temps, celui de l'EV) ni les T$ ni les sièges : à l'école, un résultat est une NOTE (crédibilité, poids du
   // bot dans les décisions de l'AA), pas une paie ; personne n'y est remplacé. L'AA décide avec SES bilans. Registre d'école sur bougies inventées : aucun.
   function ecole() { try { return typeof S !== 'undefined' && !!S && S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true; } catch (e) { return false; } }
+  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] À L'ÉCOLE, UNE LEÇON VAUT SUR SON TERRAIN : depuis 20261213j chaque paire de l'AA décide sur SON pas (02 _aaPas :
+  // le plus court pas dont la bougie paie l'aller-retour). Une note de l'école porte le pas du trade jugé (p) ; la crédibilité d'un disciple, d'une lecture
+  // et le poids d'un bot ne se lisent, à l'école, que sur les notes du pas où la paire décide. Mesuré (*app* 13/12 21:11 UTC, backup) : les 5 premières
+  // leçons de l'école, prises sur 5 min (un pas qui ne paie pas ses frais : étape 1), avaient mis à zéro la crédibilité de ses disciples ; sur 1 h et
+  // 15 min, la décision des bots restait près de 0 — l'école n'a plus ouvert un trade de 17:15 à 21:11 UTC, donc plus rien appris (deadlock).
+  // Les notes d'AVANT ce marquage (sans p) ont été prises sur 5 min (AA réelle sur bougies de 5 min, 20261213i → 20261213j) : PAS_ECOLE_AVANT.
+  // Rien n'est effacé : une note sur 5 min reste au registre et compte si la paire revient à 5 min. EV et RE (un seul pas chacun) : inchangés.
+  // Débrancher (réversible) : S.bdRegleAA.parPas = 0.
+  var PAS_ECOLE_AVANT = '5m';
+  function parPas() { try { return ecole() && !(S.bdRegleAA && S.bdRegleAA.parPas === 0); } catch (e) { return false; } }
+  function pasEcole(pair) { try { var ps = S.pairStates && S.pairStates[pair]; if (ps && ps._pas) return ps._pas; if (typeof _getActiveRealTimeframe === 'function') return _getActiveRealTimeframe() || null; } catch (e) {} return null; }
+  function surPas(js, pas) { if (!pas || !Array.isArray(js)) return js; return js.filter(function (j) { return j && (j.p || PAS_ECOLE_AVANT) === pas; }); }
   function etat() {
     if (!ecole()) return etatPrincipal();
     var E = S.bdRegleAA;
@@ -122,22 +134,22 @@
     return 0;
   }
   // Crédibilité qu'un bot donne à son disciple : son bilan auprès de CE bot (suivi ou non : remède 4) ; pas encore de bilan → son poids mesuré
-  function credibilite(botId, a) {
-    var E = etat(), r = E.dis[cle(botId, a.id)];
-    if (!r || !Array.isArray(r.j) || r.j.length < minN()) return poidsMesure(a);
-    var nj = r.j.slice(-fenetre()).filter(function (j) { return j && j.s > 0; }).length;
-    var h = (Array.isArray(r.h) && nj > 0) ? r.h.slice(-Math.min(r.h.length, nj)) : [];   // l'héritage : un résultat repris par résultat JUSTE à lui (il confirme ce qu'il reprend), devant les siens (il sort de la fenêtre le premier)
-    var b = bilan(h.concat(r.j));
+  function credibilite(botId, a, pas) {
+    var E = etat(), r = E.dis[cle(botId, a.id)], rj = r ? surPas(r.j, pas) : null;   // [ÉTAPE 3] à l'école : les notes du pas où la paire décide
+    if (!r || !Array.isArray(rj) || rj.length < minN()) return poidsMesure(a);
+    var nj = rj.slice(-fenetre()).filter(function (j) { return j && j.s > 0; }).length;
+    var rh = surPas(r.h, pas), h = (Array.isArray(rh) && nj > 0) ? rh.slice(-Math.min(rh.length, nj)) : [];   // l'héritage : un résultat repris par résultat JUSTE à lui (il confirme ce qu'il reprend), devant les siens (il sort de la fenêtre le premier)
+    var b = bilan(h.concat(rj));
     return b !== null ? Math.max(0, b) : poidsMesure(a);
   }
   function ligneLect(botId, k) { var E = etat(); if (!E.lect || typeof E.lect !== 'object') E.lect = {}; var c = cle(botId, k); return E.lect[c] || (E.lect[c] = { j: [] }); }
-  function credLecture(botId, k) { var E = etat(), r = E.lect && E.lect[cle(botId, k)], b = r ? bilan(r.j) : null; return b !== null ? Math.max(0, b) : 1; }
+  function credLecture(botId, k, pas) { var E = etat(), r = E.lect && E.lect[cle(botId, k)], b = r ? bilan(surPas(r.j, pas)) : null; return b !== null ? Math.max(0, b) : 1; }
   // Vote d'UN bot sur la paire : il pèse les avis de ses disciples, ajoute sa propre lecture s'il en a une, et décide seul
   function voteBot(botId, pair, voteOf) {
-    var out = { V: 0, o: 0, W: 0, avis: [] }, numr = 0, den = 0, sc = 0, nc = 0;
+    var out = { V: 0, o: 0, W: 0, avis: [] }, numr = 0, den = 0, sc = 0, nc = 0, pe = parPas() ? pasEcole(pair) : null;   // [ÉTAPE 3] pe : le terrain de la paire à l'école
     sieges(botId).forEach(function (id) {
       var a = agent(id); if (!a) return;
-      var c = credibilite(botId, a), v = num(voteOf(a));
+      var c = credibilite(botId, a, pe), v = num(voteOf(a));
       sc += c; nc++;
       if (Math.abs(v) < VETO) { out.avis.push([id, 0]); den += c; return; }   // veto : pas prêt — il retient son bot
       out.avis.push([id, v > 0 ? 1 : -1]); numr += c * v; den += c;
@@ -155,7 +167,7 @@
         out.l = []; out.sansEquipe = (nc === 0);
         L.forEach(function (x) {
           if (x[1] === null || x[1] === undefined) return;         // série illisible (courte, trouée, périmée) : cette lecture n'existe pas à ce battement — elle ne retient pas le bot
-          var k = String(x[0]), s = x[1] > 0 ? 1 : x[1] < 0 ? -1 : 0, c = credLecture(botId, k);
+          var k = String(x[0]), s = x[1] > 0 ? 1 : x[1] < 0 ? -1 : 0, c = credLecture(botId, k, pe);
           out.l.push([k, s]); den += c; if (s) numr += c * s;      // une lecture qui LIT et se tait (pas dans la zone) retient le bot, comme un veto
         });
       } else if (typeof fl === 'function' && nc === 0) out.muet = 1;   // bot à lectures qui ne lit rien ici (école) et sans disciple : il ne pèse pas
@@ -163,7 +175,7 @@
     out.V = den > 0 ? Math.max(-1, Math.min(1, numr / den)) : 0;
     out.o = Math.abs(out.V) >= VETO ? (out.V > 0 ? 1 : -1) : 0;
     // Poids du bot dans la décision commune : son bilan (résultats finals) ; pas encore de bilan → la crédibilité moyenne de son équipe
-    wb = bilan(ligneBot(botId).j);
+    wb = bilan(surPas(ligneBot(botId).j, pe));
     out.W = out.muet ? 0 : (wb !== null ? Math.max(0, wb) : (nc > 0 ? sc / nc : 0));
     return out;
   }
@@ -176,7 +188,7 @@
       // [BOT FIBONACCI · 11/12/2026] un bot à lectures, sans disciple ni bilan encore : il pèse comme un bot MOYEN (la moyenne des poids de TOUS les autres
       // bots, ceux qui ne pèsent rien compris — relecture séparée : la moyenne des seuls bots qui pèsent lui aurait donné le poids du meilleur) —
       // il compte dès le départ, sans chiffre posé à la main ; dès FIT_MIN_N résultats, son propre bilan (0 s'il se trompe autant qu'il a raison)
-      Object.keys(B).forEach(function (b) { var r1 = B[b]; if (r1.sansEquipe && bilan(ligneBot(b).j) === null) r1.W = nw > 0 ? sw / nw : 0; });
+      Object.keys(B).forEach(function (b) { var r1 = B[b]; if (r1.sansEquipe && bilan(surPas(ligneBot(b).j, parPas() ? pasEcole(pair) : null)) === null) r1.W = nw > 0 ? sw / nw : 0; });
       bots().forEach(function (botId) {
         var r = B[botId]; if (!r) return;
         if (!(r.W > 0)) return;
@@ -236,7 +248,7 @@
     } catch (e) {}
   }
   function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }
-  function note(js, s, w) { js.push({ s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
+  function note(js, s, w, p) { var n = { s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }; if (p) n.p = p; js.push(n); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }   // [ÉTAPE 3] p : le pas du trade jugé (école)
   // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé
   function tsBouge(a, delta, plafond) {
     if (!a) return 0;
@@ -322,19 +334,20 @@
         return contre > 0 ? { s: 1, w: taille(contre) } : null;    // contre un trade perdant : juste seulement si son sens aurait payé ses frais
       };
       P.fait = 1;
+      var PJ = EC ? (P.pas || pos._tf || pasEcole(pos.pair) || null) : null;   // [ÉTAPE 3] à l'école, chaque note porte le pas du trade (photo 12d, sinon la position)
       Object.keys(P.b).forEach(function (botId) {
         var pb = P.b[botId], ba = agent(botId); if (!pb || !ba || bots().indexOf(botId) === -1) return;
         // le bot
         if (pb.o) {
           var vb = verdict(pb.o), lb = ligneBot(botId);
           if (vb) {
-            note(lb.j, vb.s, vb.w);
+            note(lb.j, vb.s, vb.w, PJ);
             if (vb.s > 0 && pb.o === sd) { var g = EC ? 0 : tsBouge(ba, PAIE_MAX * vb.w, PLAFOND_BOT); lb.gagne = num(lb.gagne) + g; R.bots.payes++; R.bots.ts += g; }
             else if (vb.s < 0) { var p = EC ? 0 : tsBouge(ba, -RETRAIT_MAX * vb.w, PLAFOND_BOT); lb.repris = num(lb.repris) - p; R.bots.repris++; R.bots.ts += p; }
           }
         }
         // ses lectures (12c) : chacune jugée sur le sens qu'elle donnait — sa crédibilité auprès de son bot évolue à chaque résultat
-        (pb.l || []).forEach(function (x) { if (!x[1]) return; var vl = verdict(x[1]); if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w); });
+        (pb.l || []).forEach(function (x) { if (!x[1]) return; var vl = verdict(x[1]); if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w, PJ); });
         // ses disciples (ceux qui sont encore assis auprès de lui)
         (pb.a || []).forEach(function (x) {
           var id = x[0], o = x[1], da = agent(id);
@@ -343,7 +356,7 @@
           if (!o) { r.veto = num(r.veto) + 1; R.dis.veto++; return; }
           r.avis = num(r.avis) + 1;
           var v = verdict(o); if (!v) return;
-          note(r.j, v.s, v.w);
+          note(r.j, v.s, v.w, PJ);
           if (v.s > 0) r.pj = num(r.pj) + 1; else r.pf = num(r.pf) + 1;
           if (v.s > 0) {
             r.serie = 0; r.ech = 0; r.prep = null;
