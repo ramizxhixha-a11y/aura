@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213m`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213n`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
-- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … les modes AA et EV n'étudient pas les mêmes bougies … ouverture de marché intercontinental qui se chevauchent … Fibonacci … organisation complète et coordonnée et évolutive » (17:54 et 18:13) → **EN COURS** · étapes 1 (j) pas par paire, 2 (k) stratégie = objet voté (12d). 22:07 « go étape 3 » → 20261213m : *app* l'école n'ouvrait plus rien depuis 17:15 UTC (rejoué : 0 ouverture) — elle ouvre sur la décision des bots, ses leçons valent sur leur terrain (rejoué : 5) ; portes : proposée (gardée + prouvée) → prête pour le RE (prouvée sur trades nouveaux). Étapes 4–5 : `REPRISE-ORGANISATION.md`.
+- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … les modes AA et EV n'étudient pas les mêmes bougies … ouverture de marché intercontinental qui se chevauchent … Fibonacci … organisation complète et coordonnée et évolutive » (17:54 et 18:13) → **EN COURS** · 1 (j) pas par paire ; 2 (k) stratégie = objet voté (12d) ; 3 (m, 22:07 « go étape 3 ») l'école ouvre sur la décision des bots (*app* 21:47 UTC : 4 positions AA), portes proposée → prête pour le RE ; 4 (n, 23:18 « go étape 4 ») le RE choisit une prête, prouvée au coût Bitvavo, la tient jusqu'au bout sauf perte max, retient l'erreur (*test* vraie page et témoins ; *app* 23:07 UTC : serveur en n, 0 stratégie prête, le RE attend). Étape 5 : `REPRISE-ORGANISATION.md`.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel et que les bot peuvent apprendre en permanences avec les bougies. Une pauses de 15 min doit etres une leçons por les bots … La bzrres des bots montre un défaut 0 vert … Je préfère jaune quant c’est neutre. … je préfère bougie correspondent de 5 min à 24h ou … que les bots décide pour ouvrir un traide » → **EN COURS** · 20261213i : AA sur vraies bougies au pas du RE, elle note dans son registre (ni T$ ni EV / RE) ; pause = leçon dite ; neutre jaune ; « de 5 min ». RESTE : 1re leçon 🎓.
 - **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
 - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).
