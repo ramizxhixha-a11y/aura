@@ -1,10 +1,10 @@
-# ÉTAT-AURA8 — 13/12/2026 (go organisation étape 3 ; affichage GSM) — token `20261213m` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 13/12/2026 (go organisation étape 4 ; affichage GSM) — token `20261213n` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 13/12 21:47 UTC : serveur en m, 0 erreur ; l'école a rouvert : 4 positions AA en 5 min ; EV / RE : 0 position ; ARMÉ, 216,95 € (retrait de 5 € vu par l'app) ; écrans en l)
-- **Affichage GSM** (13/12, 20261213l, S39) : un fichier local (CSS / JS) perdu au chargement → la page se recharge seule (3 essais par version ; serveur : dit, jamais rechargé) — `#auraGardeChargement`.
-- **go organisation** (13/12, S38) : 1 (j) l'AA choisit le pas de CHAQUE paire (02 `_aaPas`) ; 2 (k) stratégie = objet mode · paire · pas · sens, net après frais, voté par les bots (12d `S.bdStrat`) ; 3 (m) L'ÉCOLE OUVRE sur la décision des bots (10f `_ecoleBots` : portes 0,03 = 12b VETO ; expectancy sur le terrain `ps._pasDepuis`), ses leçons valent sur leur pas (12b `surPas`, notes `p`) ; portes 12d : proposée (gardée + prouvée, 03 `_fitProven`) → prête pour le RE (prouvée sur trades nouveaux). Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`.
+## 1. L'app (*app* 13/12 22:23 UTC : serveur en m, 0 erreur ; AA 4 positions, EV / RE 0 ; ARMÉ, 216,91 € ; 0 stratégie prête (1 en étude) ; GSM m, tablette l)
+- **Affichage GSM** (13/12, 20261213l, S39) : un fichier local (CSS / JS) perdu au chargement → la page se recharge seule (3 essais ; le serveur : signalé, jamais rechargé) — `#auraGardeChargement`.
+- **go organisation** (S38) : 1 (j) l'AA choisit le pas de chaque paire (02 `_aaPas`) ; 2 (k) stratégie = mode · paire · pas · sens au net après frais, votée (12d `S.bdStrat`) ; 3 (m) l'école ouvre sur la décision des bots (10f `_ecoleBots`, 0,03 = 12b VETO), leçons par pas (12b `surPas`), portes proposée → prête pour le RE ; 4 (n) LE RE CHOISIT : 12d `pourRE` = une prête, prouvée 2 fois au coût Bitvavo, LONG, non perdue en RE ; 08 décide sur son pas, 10f `_reStratOK` ouvre, tient `_thX`, stop = perte max / 2 ; 12d `retient` 📗/📕. Sans prête : rien ne change. Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`, `S.bdStrat.on = 0`.
 - **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`, 08) ; elle note dans SON registre (12b `S.bdRegleAA`) — ni T$, ni sièges, ni EV / RE ; pause = leçon dite (12b `_bdLecon`). `S.aaReelle = 0` débranche.
 - **Cartes** (20261213d–h, S34–36) : pas de plafond du jour sur la décision des bots (10e4) ; barre « Bots » ; pastille = `ps._bd.C` ; σ mesurée (07).
 - **go bilan jour** (20261213a, S32) : un pas se juge sur SES clôtures (10e6). **go réveil** (S26) : `serveur/reveil.js`. **go MAN réel** (S12) : fiche MAN en RE = ordre signé (`reel.js`).
@@ -71,7 +71,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 27 points corrigés, 6 périmés, 7 énoncés faux rectifiés — `rejeu/audit-20261013/registre.md` §2–4.
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams ; seulement ce qui sert le SUJET)
-0. **go organisation, étapes 4–5** (S38) : le RE choisit pas et stratégie parmi les « prêtes pour le RE » (`_strat.pretes()`), tient la durée sauf perte max ; Bot Sessions (chevauchements, pics > 2 %), mesuré sur des années d'abord.
+0. **go organisation, étape 5** (S38) : Bot Sessions (Asie / Europe / US, chevauchements, pics > 2 %), mesuré sur des années d'abord ; Fibonacci (12c) dans l'entonnoir.
 1. **suite disciples / Fibonacci** (S20, S23) : sur le serveur, `ps._bd` (C, `anc`, vote de `fib_bot_v1`), 1res paies ⚖️.
 2. **go MAN téléphone** (argent réel, n° 139) : la tablette qui a lié la clé autorise, par un ordre signé, le téléphone à acheter à la main.
 3. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (il peint déjà les chiffres Bitvavo du serveur : rien ne change à l'écran, n° 131).

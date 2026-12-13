@@ -1,10 +1,12 @@
 // rejeu/sonde_re_strategie.js — [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] le RE choisit une stratégie « prête pour le RE », la tient jusqu'au bout sauf perte max.
 // Usage : node rejeu/sonde_re_strategie.js --root . --backup <aura_guardian_full_….json> [--port 8821] [--pair BTC/USDT]
 // La VRAIE page (rôle serveur), réseau coupé (aucun ordre ne peut partir : l'exécuteur Bitvavo vit dans serveur/reel.js, hors de la page), l'état RÉEL du
-// serveur (backup du pont) en RE. Sur une paire : une stratégie de l'AA « prête pour le RE » est posée dans S.bdStrat (12 trades bruts +1,5 %, 1 h, LONG),
-// la décision des bots est fixée LONG (|C| 0,2 : sous les 0,40 des « bases solides », le seuil appris du serveur est fermé), puis la VRAIE boucle du RE
-// (08 resolvePairCycle → 10f → 09c → 19g demande d'achat) tourne une fois. Mesures : la demande d'achat du RE existe, au pas de la stratégie, marquée de sa
-// clé, de son horizon (durée tenue) et de son stop (perte max / 2) ; journal 🎯. TÉMOIN : même état SANS la stratégie → aucune demande.
+// serveur (backup du pont) en RE, bougies réelles ramenées à maintenant d'un nombre entier de bougies. Sur BTC : une stratégie de l'AA « prête pour le RE »
+// POSÉE À LA MAIN (trades entrés aux bougies 1 h réelles ; 12d les REJOUE à la politique du RE — tenue 3 h, perte max 4,2 % — et ne garde ici que les
+// gagnants : sonde de CÂBLAGE, la preuve et ses témoins sont dans banc-re-strategie.js), la décision des bots fixée LONG (|C| 0,2 : sous les 0,40 des
+// « bases solides »), puis la VRAIE boucle du RE (08 resolvePairCycle → 10f → 09c → 19g demande d'achat) tourne une fois. Mesures : la demande d'achat existe,
+// au pas de la stratégie, marquée de sa clé, de son horizon et de son stop (perte max / 2) ; journal 🎯. TÉMOINS : décision des bots à 0,02 (sous la plus
+// basse conviction de la preuve) → aucune demande ; même état SANS la stratégie → aucune demande.
 // Le reste de l'en-tête vient de rejeu/mesure_ecole_pas.js (chargement du backup).
 // La VRAIE page (tous ses scripts), réseau coupé, l'état RÉEL du serveur (backup du pont) chargé en AA. Pour chaque paire de l'école, la VRAIE décision
 // commune (12b _bdDecide) est recalculée sur les VOTES que ses disciples donnaient au dernier battement du serveur (ps._voteSnap), deux fois :
@@ -32,7 +34,7 @@ const srv = http.createServer((req, res) => {
   const st = JSON.parse(fs.readFileSync(path.resolve(A.backup), 'utf8')).aura; st.tradingMode = 'real';
   const PAIR = A.pair || 'BTC/USDT';
   const browser = await chromium.launch();
-  const cas = async (avecStrategie) => {
+  const cas = async (avecStrategie, CB) => {
     const ctx = await browser.newContext({ viewport: { width: 686, height: 1073 } });
     await ctx.route('**/*', r => (r.request().url().startsWith('http://127.0.0.1:' + PORT) ? r.continue() : r.abort()));
     await ctx.addInitScript(`(() => { try { Object.defineProperty(window, '__AURA_ROLE', { value: 'serveur', writable: false, configurable: false });
@@ -45,17 +47,30 @@ const srv = http.createServer((req, res) => {
     await page.waitForTimeout(2000);
     await page.evaluate(async (etat) => { const db = await openDB(); await new Promise((ok, ko) => { const tx = db.transaction(RT.STORE_STATE, 'readwrite'); tx.objectStore(RT.STORE_STATE).put(etat, RT.SAVE_KEY); tx.oncomplete = ok; tx.onerror = () => ko(tx.error); }); await loadState(); }, st);
     await page.waitForTimeout(2500);
-    const r = await page.evaluate(({ PAIR, avecStrategie }) => {
+    const r = await page.evaluate(({ PAIR, avecStrategie, CB }) => {
       const out = { mode: S.tradingMode, actif: !!(S.realActivePairs && S.realActivePairs[PAIR]), cout: (typeof _coutRePct === 'function') ? _coutRePct(PAIR) : null, err: null };
       try {
+        // séries réelles du backup ramenées à maintenant d'un nombre ENTIER de bougies (alignées sur leur pas) (sinon périmées : le RE attend), dernier prix réel « reçu à l'instant », bougie close nouvelle
+        Object.keys(S.realCandles || {}).forEach(p => Object.keys(S.realCandles[p] || {}).forEach(tf => { const a = S.realCandles[p][tf]; if (!Array.isArray(a) || !a.length) return; const fm = ({ '5m': 300000, '15m': 900000, '1h': 3600000, '4h': 14400000, '1j': 86400000 })[tf] || 60000, d = Math.floor(Date.now() / fm) * fm - (a[a.length - 1].ts || 0); a.forEach(b => { if (b && b.ts) b.ts += d; }); }));
         if (avecStrategie) {
-          const br = []; for (let i = 0; i < 12; i++) br.push([i < 6 ? 1000 + i : Date.now() - 600000 + i, 1.5]);
+          // stratégie de l'AA « prête pour le RE » POSÉE À LA MAIN (sonde de câblage) : des trades entrés aux bougies 1 h RÉELLES du backup (ramenées à
+          // maintenant), au plus bas de leur bougie d'entrée ; 12d les REJOUE lui-même à la politique du RE (tenue 3 bougies, perte max 4,2 %) au coût Bitvavo
+          const a = S.realCandles[PAIR]['1h'], br = [], prop = Date.now() - 600000, nE = Math.min(40, a.length - 5);
+          for (let i = 0; i < nE; i++) { const b = a[a.length - 5 - i]; br.unshift([i < nE / 2 ? prop + 1 + i : 1000 + i, 1.0, b.ts + 60000, Number(b.l), 0.05]); }
           S.bdStrat = S.bdStrat || { v: 1, on: 1, m: { sim: {}, paperReal: {}, real: {} } };
-          S.bdStrat.m.sim[PAIR + '|1h|long'] = { pair: PAIR, pas: '1h', sens: 'long', n: 12, g: 12, net: 14.4, st: 'gardée', prop: Date.now() - 600000, pret: 1, ap: { n: 6 }, br, dur: 36, nd: 12, cap: 50.4, nc: 12, b: {} };
+          S.bdStrat.m.sim[PAIR + '|1h|long'] = { pair: PAIR, pas: '1h', sens: 'long', n: nE, g: nE, net: nE, st: 'gardée', prop, pret: 1, ap: { n: nE / 2 }, br, dur: 3 * nE, nd: nE, cap: 4.2 * nE, nc: nE, b: {} };
+        }
+        if (avecStrategie) {
+          // les trades GAGNANTS une fois rejoués par 12d gardés (sonde de CÂBLAGE : la preuve elle-même, avec ses témoins, est dans banc-re-strategie R1/R2) ;
+          // tous rejoués : out.rejoue. La moitié la plus récente = trades « nouveaux » (fermés après la proposition)
+          window._strat.pourRE(PAIR, 'long');
+          const _s = S.bdStrat.m.sim[PAIR + '|1h|long'], tous = _s.br.slice(), g = tous.filter(x => typeof x[5] === 'number' && x[5] > 0.45), h = Math.floor(g.length / 2);
+          out.rejoue = tous.map(x => x[5]);
+          g.forEach((x, i) => { x[0] = i >= g.length - h ? _s.prop + 1 + i : 1000 + i; });
+          const m = g.length; Object.assign(_s, { br: g, n: m, g: m, net: m, ap: { n: h }, dur: 3 * m, nd: m, cap: 4.2 * m, nc: m });
+          out.gardes = m;
         }
         out.choix = window._strat.pourRE(PAIR, 'long');
-        // séries réelles du backup ramenées à maintenant (sinon périmées : le RE attend), dernier prix réel « reçu à l'instant », bougie close nouvelle
-        Object.keys(S.realCandles || {}).forEach(p => Object.keys(S.realCandles[p] || {}).forEach(tf => { const a = S.realCandles[p][tf]; if (!Array.isArray(a) || !a.length) return; const d = Date.now() - (a[a.length - 1].ts || 0) - 60000; a.forEach(b => { if (b && b.ts) b.ts += d; }); }));
         Object.keys(S.pairStates).forEach(p => { try { if (S.pairStates[p].price > 0) _rcOutlier(p, S.pairStates[p].price); } catch (e) {} });
         if (!S.realActivePairs) S.realActivePairs = {}; S.realActivePairs[PAIR] = true;
         if (S.realPairCycle) S.realPairCycle[PAIR] = 0;
@@ -66,7 +81,7 @@ const srv = http.createServer((req, res) => {
         out.archive = !!(typeof _walletFor === 'function' && _walletFor('real') && _walletFor('real')._re && _walletFor('real')._re.archive);
         // la décision des bots fixée LONG sur cette paire (le reste de la boucle est le vrai code)
         const dc0 = window._dcConsensus;
-        const fixe = function (pair, voteOf, comp) { const R = dc0 ? dc0.apply(this, arguments) : null; if (pair !== PAIR) return R; const ps = S.pairStates[pair]; if (ps) { ps._bd = ps._bd || { bots: {} }; ps._bd.C = 0.2; ps._bd.t = Date.now(); delete ps._bd.repli; } return { C: 0.2, n: 3, den: 1, top: [], C1: 0.2, Ch: 0.2, mode: 'bots', anc: null }; };
+        const fixe = function (pair, voteOf, comp) { const R = dc0 ? dc0.apply(this, arguments) : null; if (pair !== PAIR) return R; const ps = S.pairStates[pair]; if (ps) { ps._bd = ps._bd || { bots: {} }; ps._bd.C = CB; ps._bd.t = Date.now(); delete ps._bd.repli; } return { C: CB, n: 3, den: 1, top: [], C1: CB, Ch: CB, mode: 'bots', anc: null }; };
         window._dcConsensus = fixe; try { _dcConsensus = fixe; } catch (e) {}
         const log0 = S.chainLog.length;
         resolvePairCycle(PAIR, S.pairStates[PAIR]);
@@ -78,7 +93,7 @@ const srv = http.createServer((req, res) => {
         out.action = S.pairStates[PAIR].lastAction;
       } catch (e) { out.err = String(e && e.stack || e).slice(0, 400); }
       return out;
-    }, { PAIR, avecStrategie });
+    }, { PAIR, avecStrategie, CB: CB === undefined ? 0.2 : CB });
     r.perr = perr; await ctx.close(); return r;
   };
   const res = []; const R = (nom, ok, det) => { res.push(!!ok); console.log((ok ? '  OK ' : '  !! ') + nom + (ok ? '' : '  → ' + JSON.stringify(det).slice(0, 900))); };
@@ -89,6 +104,8 @@ const srv = http.createServer((req, res) => {
     R('la vraie boucle du RE demande l\'achat, marqué de la stratégie, de son pas, de son horizon (3 bougies de 1 h) et de son stop (perte max 4,2 % / 2)', a.demande && a.demande.side === 'long' && a.demande.strat === 'sim:' + PAIR + '|1h|long' && a.demande.pas === '1h' && a.demande.thH === 3 && a.demande.thX_h > 2.9 && a.demande.thX_h <= 4.01 && Math.abs(a.demande.slPct - 2.1) < 0.05, a);
     R('journal 🎯 « RE · choisit la stratégie AA »', (a.journal || []).some(x => /🎯 RE · choisit la stratégie AA/.test(x)), a.journal);
     R('0 erreur de page', !a.err && !a.perr.length, { err: a.err, perr: a.perr });
+    const u = await cas(true, 0.02);
+    R('TÉMOIN 2 : même stratégie, décision des bots LONG à 0,02 (sous la plus basse conviction de la preuve, 0,05) → aucune demande', u.choix && !u.demande && !u.err, u);
     const t = await cas(false);
     R('TÉMOIN : même état, même décision LONG, SANS stratégie → aucune demande d\'achat (seuil appris et bases solides gardent l\'argent réel)', !t.choix && !t.demande && !t.err, t);
   } finally { await browser.close(); srv.close(); }

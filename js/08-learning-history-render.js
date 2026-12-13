@@ -3559,8 +3559,11 @@ function resolvePairCycle(pair, ps) {
   // sa fermeture. Sinon : le pas du RE, comme avant. Pendant la décision, 02 _getActiveRealTimeframe rend ce pas (window._reStratCtx), rendu à la fin.
   let _stP = null;
   try {
-    const _op = (S.openPositions || []).find(p => p && p.pair === pair && p._stratPas);
-    if (_op) _stP = _op._stratPas;
+    // relecture séparée : une position du RE (ou un achat demandé à Bitvavo, 19g) SANS stratégie garde le pas du RE jusqu'à sa fermeture — sa gestion
+    // (Timeout, signal inversé, TP / SL à l'échelle du pas) ne passe jamais au pas d'une stratégie
+    const _op = (S.openPositions || []).find(p => p && p.pair === pair);
+    const _dm = (window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null;
+    if (_op || _dm) _stP = (_op && _op._stratPas) || (!_op && _dm && _dm._stratPas) || null;
     else if (window._strat && typeof window._strat.pourRE === 'function') { const _st = window._strat.pourRE(pair, 'long'); if (_st && _st.pas) _stP = _st.pas; }
   } catch (e) { _stP = null; }
   const tf = _stP || S.realTimeframe || '15m';

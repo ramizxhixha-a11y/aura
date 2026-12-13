@@ -130,29 +130,82 @@
   // ═══ [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] LE RE CHOISIT ═══ Rams (S38) : « RE compare avec sa stratégie votée et celles de l'AA et de l'EV, décide,
   // tient le cycle choisi jusqu'au bout (sauf perte max), retient l'erreur ou la raison ».
   // pourRE(pair, sens) : parmi les stratégies de l'AA et de l'EV « prêtes pour le RE » (étape 3), celles qui restent PROUVÉES AU COÛT BITVAVO de la paire
-  // (10e6 _coutRePct : la garde de l'argent réel, CLAUDE.md 10) — sur leurs derniers trades ET sur leurs trades nouveaux, chaque brut rejugé à ce coût — et
-  // que le RE n'a pas déjà vues perdre (≥ FIT_MIN_N trades du RE sur elles, net ≤ 0 : l'erreur retenue). La meilleure (net moyen au coût Bitvavo) est rendue,
-  // avec son pas, sa durée tenue (bougies) et sa perte max. Pas de marché Bitvavo : aucune.
+  // (10e6 _coutRePct : la garde de l'argent réel, CLAUDE.md 10) — sur leurs derniers trades ET sur leurs trades nouveaux — et que le RE n'a pas déjà vues
+  // perdre (≥ FIT_MIN_N trades du RE sur elles, net ≤ 0 : l'erreur retenue). La meilleure (net moyen au coût Bitvavo) est rendue, avec son pas, sa durée
+  // tenue (bougies), sa perte max et la plus basse conviction des bots parmi les trades de la preuve. Pas de marché Bitvavo : aucune.
+  // [relecture séparée] LA PREUVE PORTE SUR CE QUE LE RE JOUE : chaque trade de la stratégie (entrée t0 au prix px) est REJOUÉ sur les vraies bougies closes de
+  // son pas (S.realCandles) avec la politique du RE — tenue H bougies (durée moyenne de la stratégie), sortie à la clôture de la bougie de sortie, sauf perte
+  // max touchée avant (−perte max) : la règle de 03 _thWalk. Bougie d'entrée : son extrême contraire compte entier (prudent : argent réel). Le rejeu est
+  // fait dès que la bougie de sortie est close (à chaque trade noté de la paire, et ici) puis gardé sur le trade (x[5]) : il survit aux bougies qui sortent
+  // de la série ; il vaut pour la durée et la perte max de la stratégie à ce moment (moyennes qui bougent peu, x[6]). Chemin troué ou bougie manquante :
+  // pas jugé (false). Les sorties de l'AA / l'EV (TP, trailing…) ne comptent plus pour le RE : seul ce qu'il jouerait.
   function coutRE(pair) { try { if (typeof _coutRePct === 'function') { var c = _coutRePct(pair); return (c === null || c === undefined) ? null : num(c); } } catch (e) {} return null; }
   function prouveeListe(L) { var n = 0, net = 0, abs = 0, net2 = 0; (L || []).forEach(function (v) { v = num(v); n++; net += v; abs += Math.abs(v); net2 += v * v; }); return prouvee(n, abs, net, net2); }
-  function netsRE(s, c, depuis) { return (Array.isArray(s.br) ? s.br : []).filter(function (x) { return Array.isArray(x) && (!depuis || num(x[0]) >= depuis); }).map(function (x) { return num(x[1]) - c; }); }
+  function politique(s) {
+    var d = num(s.nd) ? num(s.dur) / num(s.nd) : 0, cap = num(s.nc) ? num(s.cap) / num(s.nc) : 0;
+    return (d > 0 && cap > 0 && TF_MS[s.pas]) ? { H: Math.max(1, Math.round(d)), duree: r3(d), cap: r3(cap) } : null;
+  }
+  function rejoue(s, x, pol, now) {
+    var t0 = num(x[2]), px = num(x[3]), f = TF_MS[s.pas];
+    if (!(t0 > 0 && px > 0 && f > 0)) return false;                                       // trade d'avant cette relecture (sans entrée) : jamais rejoué
+    var arr = (S.realCandles && S.realCandles[s.pair] && S.realCandles[s.pair][s.pas]) || [];
+    var s0 = Math.floor(t0 / f) * f, xe = Math.floor((t0 + pol.H * f) / f) * f, d = s.sens === 'short' ? -1 : 1, i, prev = null;
+    var vieux = now > xe + 4 * f;                                                         // sortie passée depuis 4 bougies : ce qui manque ne viendra plus
+    for (i = 0; i < arr.length - 1; i++) { if (arr[i] && num(arr[i].ts) >= s0) break; }
+    if (i >= arr.length - 1 || num(arr[i].ts) !== s0) return (vieux || (arr.length > 1 && num(arr[0].ts) > s0)) ? false : null;   // bougie d'entrée sortie de la série / pas encore close
+    for (var j = i; j < arr.length - 1; j++) {                                            // la dernière bougie est en cours : jamais lue
+      var b = arr[j];
+      if (!b || b._gap || (prev !== null && num(b.ts) !== prev + f)) return vieux ? false : null;   // troué / bougie manquante : chemin inconnu
+      var lo = num(b.l), hi = num(b.h), adv = d > 0 ? (px - lo) / px * 100 : (hi - px) / px * 100;
+      if (lo > 0 && adv >= pol.cap) return r3(-pol.cap);                                 // perte max touchée avant (ou pendant) la bougie de sortie
+      if (num(b.ts) === xe) return num(b.c) > 0 ? r3(d * (num(b.c) - px) / px * 100) : false;
+      prev = num(b.ts);
+    }
+    return vieux ? false : null;                                                          // bougie de sortie pas encore close
+  }
+  function juge(pair, now) {   // rejoue les trades en attente de toutes les stratégies AA / EV de la paire
+    var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null; if (!R || !R.m) return;
+    ['sim', 'paperReal'].forEach(function (mode) {
+      var M = R.m[mode] || {};
+      Object.keys(M).forEach(function (k) {
+        var s = M[k]; if (!s || s.pair !== pair || !Array.isArray(s.br)) return;
+        var pol = null;
+        s.br.forEach(function (x) {
+          if (!Array.isArray(x) || x[5] !== undefined && x[5] !== null) return;
+          if (!pol) pol = politique(s); if (!pol) return;
+          var v = rejoue(s, x, pol, now); if (v === null) return;
+          x[5] = v; x[6] = pol.H + '|' + pol.cap;
+        });
+      });
+    });
+  }
+  function netsRE(s, c, depuis) {
+    var out = [];
+    (Array.isArray(s.br) ? s.br : []).forEach(function (x) {
+      if (!Array.isArray(x) || (depuis && !(num(x[0]) > depuis))) return;               // trades NOUVEAUX : fermés APRÈS la proposition (celui qui a proposé n'en est pas)
+      if (typeof x[5] !== 'number') return;                                              // pas (encore) rejoué
+      out.push({ v: x[5] - c, C: num(x[4]) });
+    });
+    return out;
+  }
   function pourRE(pair, sens) {
-    var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null, best = null, c = coutRE(pair);
+    var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null, best = null, c = coutRE(pair), now = Date.now();
     if (!R || !R.m || c === null || !actif()) return null;
+    try { juge(pair, now); } catch (e) {}
     ['sim', 'paperReal'].forEach(function (mode) {
       var M = R.m[mode] || {};
       Object.keys(M).forEach(function (k) {
         var s = M[k]; if (!s || s.pair !== pair || !s.pret || !s.prop || (sens && s.sens !== sens)) return;
         if (s.re && num(s.re.n) >= minN() && !(num(s.re.net) > 0)) return;                 // le RE l'a jouée et a perdu : l'erreur est retenue
-        var L = netsRE(s, c), Ln = netsRE(s, c, s.prop);
-        if (!prouveeListe(L) || !prouveeListe(Ln)) return;                                  // pas prouvée au coût Bitvavo (ou sur ses trades nouveaux)
-        var nm = L.reduce(function (a, v) { return a + v; }, 0) / L.length;
+        var pol = politique(s); if (!pol) return;                                           // durée ou perte max inconnue : le RE ne joue pas à l'aveugle
+        var L = netsRE(s, c), Ln = netsRE(s, c, s.prop), v = function (A) { return A.map(function (y) { return y.v; }); };
+        if (!prouveeListe(v(L)) || !prouveeListe(v(Ln))) return;                            // pas prouvée au coût Bitvavo, sur ce que le RE jouerait (ou sur ses trades nouveaux)
+        var nm = L.reduce(function (a, y) { return a + y.v; }, 0) / L.length;
+        var cs = L.map(function (y) { return y.C; }).filter(function (q) { return q > 0; }), cMin = cs.length ? r3(Math.min.apply(null, cs)) : 0;
         if (!best || nm > best.netRE) best = { src: mode + ':' + k, mode: mode, cle: k, pair: s.pair, pas: s.pas, sens: s.sens, netRE: r3(nm), n: L.length, nouveaux: Ln.length,
-          duree: num(s.nd) ? r3(num(s.dur) / num(s.nd)) : null, perteMax: num(s.nc) ? r3(num(s.cap) / num(s.nc)) : null, cout: c };
+          duree: pol.H, perteMax: pol.cap, cMin: cMin, cout: c, dureeMs: pol.H * TF_MS[s.pas] };
       });
     });
-    if (best && !(best.duree > 0 && best.perteMax > 0 && TF_MS[best.pas])) return null;     // durée ou perte max inconnue : le RE ne joue pas à l'aveugle
-    if (best) best.dureeMs = Math.max(1, Math.round(best.duree)) * TF_MS[best.pas];
     return best;
   }
   // Le RE retient : chaque résultat d'un trade du RE pris sur une stratégie choisie est rangé sur CETTE stratégie (s.re : n, net au réel) et dit.
@@ -193,7 +246,7 @@
       s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;
       // sommes BRUTES (relecture séparée : arrondies à chaque ajout, Σ net² des petits nets faussait l'effectif de Kish → « prouvée » à tort) ; arrondi à la lecture
       s.net = num(s.net) + net; s.net2 = num(s.net2) + net * net; s.abs = num(s.abs) + Math.abs(net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
-      if (mode !== 'real' && isFinite(Number(brut))) { if (!Array.isArray(s.br)) s.br = []; s.br.push([now, r3(brut)]); var fw = fenetre(); if (s.br.length > fw) s.br.splice(0, s.br.length - fw); }   // [ÉTAPE 4] le brut de chaque trade : le RE le rejuge au coût Bitvavo
+      if (mode !== 'real' && isFinite(Number(brut))) { if (!Array.isArray(s.br)) s.br = []; s.br.push([now, r3(brut), num(pos.openedAt), num(pos.entryPrice), r3(Math.abs(num(P.C)))]); var fw = fenetre(); if (s.br.length > fw) s.br.splice(0, s.br.length - fw); }   // [ÉTAPE 4] le brut de chaque trade : le RE le rejuge au coût Bitvavo
       if (mode === 'real' && pos._strat) retient(pos, net);   // [ÉTAPE 4] le RE retient l'erreur ou la raison sur la stratégie qu'il a choisie
       if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = num(s.ap.net) + net; s.ap.net2 = num(s.ap.net2) + net * net; s.ap.abs = num(s.ap.abs) + Math.abs(net); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)
       var t0 = num(pos.openedAt), ms = TF_MS[pas];
@@ -213,6 +266,7 @@
           + rs.n + ' trade(s), net moyen ' + sg(rs.netMoyen, 2) + ' % après frais' + (rs.duree !== null ? ', tenue ' + rs.duree.toFixed(1) + ' bougie(s)' : '')
           + (rs.perteMax !== null ? ', perte max ' + rs.perteMax.toFixed(1) + ' %' : ''), mode);
       }
+      if (mode !== 'real') { try { juge(pos.pair, now); } catch (e) {} }   // [ÉTAPE 4] rejoue, à la politique du RE, les trades de la paire dont la sortie est close
       portes(s, k, mode, now);
       return s;
     } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
@@ -246,7 +300,7 @@
   branche();
 
   if (typeof window !== 'undefined') {
-    window._strat = { V: '20261213n', amorce: amorce, prouvee: prouvee, portes: portes, meilleureEV: meilleureEV, pourRE: pourRE, retient: retient,
+    window._strat = { V: '20261213n', amorce: amorce, prouvee: prouvee, portes: portes, meilleureEV: meilleureEV, pourRE: pourRE, retient: retient, rejoue: rejoue, juge: juge, politique: politique,
       pretes: function () { return ['sim', 'paperReal'].reduce(function (L, m) { return L.concat(liste(m).filter(function (x) { return x.pretePourRE; })); }, []); }, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
   }
   // Le registre existe dès le chargement sur le SERVEUR (vide tant qu'aucun résultat n'est jugé) : `aura_lire S bdStrat` montre que 12d tourne ; jamais sur un écran
