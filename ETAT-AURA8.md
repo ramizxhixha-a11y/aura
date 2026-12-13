@@ -1,17 +1,18 @@
-# ÉTAT-AURA8 — 13/12/2026 (go AA réelle ; go cartes AA ; sigma carte) — token `20261213i` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 13/12/2026 (go organisation ; go AA réelle ; go cartes AA) — token `20261213j` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 13/12 16:05 UTC : serveur et deux écrans en 20261213i, AUTO, AA / EV / RE en play, ARMÉ, 222,06 €, RE 0 trade, AA sur vraies bougies)
-- **go AA réelle** (13/12, 20261213i, S37) : l'AA tourne sur les VRAIES bougies Binance au pas du RE (02 `_aaReelle`, 08 projection ; plus de bougie ni de prix fabriqués) et NOTE de nouveau, dans SON registre (12b `S.bdRegleAA`, sauvé) : ni T$, ni sièges, ni bilans EV / RE (règle du 10/12 : le cerveau à un pas) ; 03 n'apprend toujours pas de l'AA. Pause après perte = la leçon dite (12b `_bdLecon`, 09c). Débrancher : `S.aaReelle = 0`. `banc-aa-reelle.js`, `rejeu/sonde_aa_reelle.js`.
-- **go cartes AA** (13/12, 20261213h, S36) : le plafond du jour (10e4, 40 en CALM, sans mesure) ne frappe plus la décision des bots (12b `_bdTient`, entrée `bot:'commun'`) ; barre « Bots » (07 `_acBotsBar`) ; courbe au prix en direct (09f3 `_ac2Spark`).
+- **go organisation, étape 1** (13/12, 20261213j, S38) : chaque mode son terrain — l'AA choisit le pas de CHAQUE paire par sa volatilité (02 `_pasVolatil` / `_aaPas` : le plus court dont l'étendue d'une bougie paie l'aller-retour + 0,15 %), jamais celui de l'EV ni du RE ; journal 📐. Plan des étapes 2–5 : `REPRISE-ORGANISATION.md` (branche `travail/organisation`) et § 4.
+- **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`, 08) ; elle note dans SON registre (12b `S.bdRegleAA`) — ni T$, ni sièges, ni EV / RE ; pause = leçon dite (12b `_bdLecon`). `S.aaReelle = 0` débranche.
+- **go cartes AA** (20261213h, S36) : plus de plafond du jour sur la décision des bots (10e4) ; barre « Bots » ; courbe en direct.
 - **go écrans miroir** (13/12, 20261213b–c, S8b) : carte Analyse repeinte par 19c `RENDUS` (données du serveur).
 - **Cartes paires** (20261213d–g, S34–35) : pastille « bots » = `ps._bd.C` ; σ mesurée — 07 `_acVoteBots`, `_acSigma`.
 - **go bilan jour** (13/12, 20261213a, S32) : l'EV au jour jugée sur ses clôtures de 15 min (0 trade du jour en 6,5 j) — un pas se juge sur SES clôtures (10e6) ; RE jamais filtré. `rejeu/bilan_jour.py`.
-- **go réveil** (12/12, 20261212b, S26) : le lanceur réveille Claude (`serveur/reveil.js`) à chaque OUVERTURE / FERMETURE en EV et RE (`js/19h`) et à chaque alerte, position ouverte ; 1 / 5 min, 60 / 24 h ; jeton chiffré, ordre signé « reveil » ; barre dans Outils Avancés › 🖥 Serveur. `banc-reveil.js`.
-- **go MAN réel** (12/12, 20261212a, S12) : fiche MAN en RE = ordre SIGNÉ « reel / acheter » (`reel.js` `acheterMain`) ; position `auto:false` + `_re.main`. `banc-man-reel.js`.
+- **go réveil** (12/12, 20261212b, S26) : le lanceur réveille Claude (`serveur/reveil.js`) à chaque trade EV / RE et alerte ; barre dans Outils Avancés › 🖥 Serveur.
+- **go MAN réel** (20261212a, S12) : fiche MAN en RE = ordre signé « reel / acheter » (`reel.js`).
 - **Bot Fibonacci** (11/12, 20261211h, S23) : 10e bot (`js/12c`), 10 lectures ; sans avantage prouvé (21/11).
-- **go disciples** (11/12, 20261211g) : `js/12b` (`REGLE-BOTS-DISCIPLES.md`) — seuls les bots votent, paient (≤ 50 / −25) et remplacent leurs disciples ; `S.bdRegle`, `ps._bd` ; débrancher `S.bdRegle.on = 0`.
+- **go disciples** (20261211g) : `js/12b` — seuls les bots votent, paient et remplacent ; `S.bdRegle.on = 0` débranche.
 - **go RE bots** (11/12, 20261211e) : décisions des bots en RE = VRAIS ordres Bitvavo (`js/19g` ↔ `serveur/reel.js`) ; LONG au comptant ; mise ≥ 8 et ≤ la part d'une paire.
 - **go preuve** (07/12, *test*) : décision des bots au jour (20 voix, 2023–26, coût Bitvavo) : **AUCUN gain prouvé** ; go voix jour 0 / 40 ; la tendance 28 j LONG ou rien **PASSE** (z 2,73).
 - **06–07/12** : lien direct (`serveur/lien.js` ↔ `js/19c`) ; Guardian RÉPARE ; EV au jour (`js/18d`) ; connecteur 1.4.2 (`aura8-connecteur` = copie de `connecteur/` : retouche aux DEUX).
@@ -73,10 +74,11 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 27 points corrigés, 6 périmés, 7 énoncés faux rectifiés — `rejeu/audit-20261013/registre.md` §2–4.
 
 ## 4. Missions proposées, dans l'ordre (aucune sans « go » de Rams ; seulement ce qui sert le SUJET)
-0. **suite disciples / Fibonacci** (S20, S23) : sur le serveur, `ps._bd` (C, `anc`, vote de `fib_bot_v1`), 1res paies ⚖️.
-1. **go MAN téléphone** (argent réel, n° 139) : la tablette qui a lié la clé autorise, par un ordre signé, le téléphone à acheter à la main.
-2. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (il peint déjà les chiffres Bitvavo du serveur : rien ne change à l'écran, n° 131).
-3. **bilan jour, suite** (recherche) : relancer `python3 -I rejeu/bilan_jour.py` sur un backup du serveur après ≥ 20 bougies du jour ; si l'EV n'ouvre toujours pas, le plancher 0,30 (10f, réglé à 15 min le 05/07) est le suivant à mesurer au pas du jour.
+0. **go organisation, étapes 2–5** (S38) : stratégie = objet voté (paire, pas, entrée, durée, perte max) ; portes AA → EV → RE après frais ; le RE choisit pas et stratégie ; Bot Sessions (chevauchements Asie / Europe / US, pics > 2 %), mesuré sur des années d'abord.
+1. **suite disciples / Fibonacci** (S20, S23) : sur le serveur, `ps._bd` (C, `anc`, vote de `fib_bot_v1`), 1res paies ⚖️.
+2. **go MAN téléphone** (argent réel, n° 139) : la tablette qui a lié la clé autorise, par un ordre signé, le téléphone à acheter à la main.
+3. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (il peint déjà les chiffres Bitvavo du serveur : rien ne change à l'écran, n° 131).
+4. **bilan jour, suite** (recherche) : relancer `python3 -I rejeu/bilan_jour.py` sur un backup du serveur après ≥ 20 bougies du jour ; si l'EV n'ouvre toujours pas, le plancher 0,30 (10f, réglé à 15 min le 05/07) est le suivant à mesurer au pas du jour.
 À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (toutes, dont `travail/man-reel`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
 
 ## 5. Outils (détail : PASSATION, points numérotés)

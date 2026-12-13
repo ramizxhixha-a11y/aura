@@ -2842,15 +2842,19 @@ window._aaReelle = _aaReelle;
 // le plus long pas frais. Relu toutes les 60 s par paire. Renvoie { tf, lu: { pas: étendue % | 'périmé' } } ou null (aucune série fraîche).
 var PAS_VOLATIL = ['5m', '15m', '1h', '4h', '1j'];
 var _pasVolCache = {};
-function _pasVolatil(pair, coutPct) {
+// [GO ORGANISATION · 13/12/2026] Rams (18:13) : « les modes AA et EV n'étudient pas les mêmes bougies (pour éviter les doublons) » ; (17:26) l'AA au
+// pas du RE « ne me plaît pas » — exclus : les pas qu'on lui retire (celui de l'EV et celui du RE) ; ils ne sont ni lus ni choisis.
+function _pasVolatil(pair, coutPct, exclus) {
   try {
     if (!pair || !(coutPct >= 0)) return null;
-    var k = pair + '|' + coutPct, c = _pasVolCache[k], now = Date.now();
+    exclus = Array.isArray(exclus) ? exclus : [];
+    var k = pair + '|' + coutPct + '|' + exclus.join(','), c = _pasVolCache[k], now = Date.now();
     if (c && now - c.t < 60000) return c.r;
     var min = (typeof COST_MIN_NET_PCT === 'number') ? COST_MIN_NET_PCT : null;
     var lu = {}, choix = null, dernier = null;
     for (var i = 0; i < PAS_VOLATIL.length; i++) {
       var tf = PAS_VOLATIL[i];
+      if (exclus.indexOf(tf) >= 0) { lu[tf] = 'autre mode'; continue; }
       if (typeof _realCandlesStale !== 'function' || _realCandlesStale(pair, tf)) { lu[tf] = 'périmé'; continue; }
       var arr = S.realCandles[pair][tf].slice(-21, -1), sum = 0, n = 0;   // les 20 dernières bougies CLOSES (la dernière est en cours)
       arr.forEach(function (b) { var h = Number(b && b.h), l = Number(b && b.l), cl = Number(b && b.c); if (cl > 0 && h >= l && !(b && b._gap)) { sum += (h - l) / cl * 100; n++; } });
@@ -2868,7 +2872,20 @@ window._pasVolatil = _pasVolatil;
 // Le pas de l'AA pour une paire (AA réelle seulement) ; null = pas de choix (on garde le pas du RE)
 function _aaPas(pair) {
   if (!(typeof _aaReelle === 'function' && _aaReelle())) return null;
-  var r = _pasVolatil(pair, (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) : NaN);
+  var ex = [S.paperRealTimeframe || '15m', S.realTimeframe || '15m'];   // [GO ORGANISATION · 13/12/2026] ni le pas de l'EV ni celui du RE
+  var r = _pasVolatil(pair, (typeof _ownStakeCostPct === 'function') ? Number(_ownStakeCostPct()) : NaN, ex);
+  try {   // le choix d'une paire qui change est dit au journal (📐), une fois
+    if (r && r.tf) {
+      if (!S._aaPasDit || typeof S._aaPasDit !== 'object') S._aaPasDit = {};
+      if (S._aaPasDit[pair] !== r.tf && Array.isArray(S.chainLog)) {
+        var lab = function (t) { return ({ '5m': '5 min', '15m': '15 min', '1h': '1 h', '4h': '4 h', '1j': '24 h' })[t] || t; };
+        var det = Object.keys(r.lu).map(function (t) { var v = r.lu[t]; return lab(t) + ' ' + (typeof v === 'number' ? v.toFixed(2) + ' %' : v); }).join(' · ');
+        S.chainLog.push({ icon: '📐', desc: 'École (AA) · ' + pair + ' décide sur des bougies de ' + lab(r.tf) + ' (le pas le plus court dont le mouvement d\'une bougie paie l\'aller-retour ' + Number(r.cout).toFixed(2) + ' % + ' + ((typeof COST_MIN_NET_PCT === 'number') ? COST_MIN_NET_PCT : 0.15).toFixed(2) + ' % net) · ' + det, hash: Math.random().toString(16).slice(2, 12), time: (typeof nowStr === 'function') ? nowStr() : '', m: 'sim' });
+        if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+        S._aaPasDit[pair] = r.tf;
+      }
+    }
+  } catch (e) {}
   return r ? r.tf : null;
 }
 window._aaPas = _aaPas;

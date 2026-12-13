@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213i`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213j`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
-- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … AA … donne leurs meilleur strategies … Ev … compare … RE … compare … et décide … Tu en penses que c'est la bône organisation » → **NON FAIT** · avis donné : oui, en entonnoir AA → EV → RE avec une porte de preuve après frais ; attend son go.
+- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … AA … EV … RE … » ; 18:13 « AA et EV n'étudient pas les mêmes bougies … ouvertures des marchés qui se chevauchent … Fibonacci … organisation complète, coordonnée et évolutive » → **EN COURS** · étape 1/5 en 20261213j : l'AA choisit le pas de chaque paire (volatilité vs frais), ni celui de l'EV ni du RE (*test* 9/9, 20/20). Plan : `REPRISE-ORGANISATION.md`.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel et que les bot peuvent apprendre en permanences avec les bougies. Une pauses de 15 min doit etres une leçons por les bots … La bzrres des bots montre un défaut 0 vert … Je préfère jaune quant c’est neutre. … je préfère bougie correspondent de 5 min à 24h ou … que les bots décide pour ouvrir un traide » → **EN COURS** · 20261213i : AA sur vraies bougies au pas du RE, elle note dans son registre (ni T$ ni EV / RE) ; pause = leçon dite ; neutre jaune ; « de 5 min ». *app* 16:05 UTC : AA sur bougies de 5 min, deux écrans en i. RESTE : 1re leçon 🎓.
 - **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
 - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire, 20261213f–g (archive).
