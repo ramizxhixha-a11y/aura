@@ -40,4 +40,4 @@ html body #gdnFab .gdnDot { min-width: 17px; height: 17px; font-size: 11px; top:
 .action-card-pair .ac-change24 { position: static; top: auto; right: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; line-height: 1.2; }
 .action-card-pair .ac-change24::after { content: ' 24h'; font-size: .8em; font-weight: 600; opacity: .7; }
 .action-card-pair [id^="ac2_sig_"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }
-.action-card-pair [id^="ac2_sig_"]::before { content: 'agents '; font-size: .8em; font-weight: 600; opacity: .7; }
+.action-card-pair [id^="ac2_sig_"]::before { content: 'bots '; font-size: .8em; font-weight: 600; opacity: .7; }   /* [GO VOTE CARTE · 13/12/2026] la pastille montre la décision commune des bots de la paire (07 _acVoteBots) */

@@ -3987,6 +3987,25 @@ function resetPairPnl() {
 
 
 // v7.12 · restauré — version originale qui remplit les cartes classiques
+// [GO VOTE CARTE · 13/12/2026] Rams (13/12 13:32) « Go » sur le remède de go carte pastilles : la pastille jaune d'une carte paire montrait la moyenne
+// de TOUS les agents (même chiffre sur les 11 cartes, registre n° 146) ; elle montre désormais LA DÉCISION COMMUNE DES BOTS sur CETTE paire, dans
+// le mode affiché : ps._bd.C (12b decide, de −1 à +1 ; c'est le C que 10f prend comme signal), calculée par le serveur et portée aux écrans par la
+// vue (walletStore → pairStates) — l'écran ne calcule rien. Couleur = le sens du vote (> 0 vert, < 0 rouge, 0 ou sans vote jaune) : aucun seuil
+// posé à la main. « — » : règle bots / disciples débranchée (S.bdRegle.on = 0), pas encore de décision, ou repli (aucun bot n'a de poids : la
+// décision d'avant reste en service, 12b).
+function _acVoteBots(pair, ps) {
+  const lab = ({ sim: 'AA', paperReal: 'EV', real: 'RE' })[S.tradingMode] || '';
+  const d = ps && ps._bd, off = !!(S.bdRegle && S.bdRegle.on === 0);
+  if (off || !d || d.C === null || d.C === undefined || !isFinite(Number(d.C))) {
+    const why = off ? 'règle bots / disciples débranchée' : (d && d.repli) ? 'aucun bot n\'a encore de poids : la décision d\'avant reste en service' : 'pas encore de décision des bots sur cette paire';
+    return { txt: '—', cls: 'pill pill-gold', title: 'Décision commune des bots (' + lab + ') : ' + why };
+  }
+  const C = Number(d.C), nb = d.bots ? Object.keys(d.bots).length : 0;
+  let h = ''; try { h = new Date(Number(d.t)).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }); } catch (e) {}
+  return { txt: (C >= 0 ? '+' : '') + C.toFixed(2), cls: 'pill ' + (C > 0 ? 'pill-up' : C < 0 ? 'pill-down' : 'pill-gold'),
+    title: 'Décision commune des bots sur cette paire (' + lab + ') : ' + (C >= 0 ? '+' : '') + C.toFixed(2) + ' (de −1 vente à +1 achat) · ' + (d.n || 0) + ' bot(s) sur ' + nb + ' donnent un sens' + (h ? ' · décidée à ' + h : '') };
+}
+
 function renderActionsGrid() {
   const grid = document.getElementById('actionsGrid');
   if(!grid) return;
@@ -4037,7 +4056,7 @@ function renderActionsGrid() {
         <div class="action-glow"></div>
         <!-- (la pastille 24 h n'est plus posée ici en absolu : elle est dans la ligne du nom, ci-dessous — go carte pastilles) -->
 
-        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : score des agents (jaune) et variation du prix sur 24 h.
+        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : vote des bots sur la paire (go vote carte) et variation du prix sur 24 h.
              [GO CARTE PASTILLES · 13/12/2026] Rams : « les chiffres superposés rouge et jaune … à voir aussi à mieux les disposer ».
              Avant : la pastille 24 h était posée en absolu en haut à droite (05/19/21b) et le score des agents, poussé au bout
              de cette ligne, tombait dessous (les deux superposés, 24 h coupée « −1.5… »). Maintenant les deux sont dans la ligne,
@@ -4045,7 +4064,7 @@ function renderActionsGrid() {
         <div class="action-card-pair">
           <span class="ac-pair-name" style="color:${cfg.color};">${pair}</span>
           <span class="ac-pair-badges">
-            <span id="ac2_sig_${pairKey}" class="ac-pair-lmsr" title="Score moyen des agents (tous les agents, même chiffre sur chaque carte)">${(()=>{const _n=(S.agents||[]).length, _s=_n?S.agents.reduce((t,a)=>t+(a.score||0),0)/_n:0; return (_s>=0?'+':'')+_s.toFixed(2);})()}</span>
+            <span id="ac2_sig_${pairKey}" class="${_acVoteBots(pair, ps).cls}" title="${_acVoteBots(pair, ps).title}">${_acVoteBots(pair, ps).txt}</span>
             <span class="ac-change24"
                   id="ac2_pnl24_${pairKey}"
                   title="Variation du prix sur 24 h"
@@ -4650,10 +4669,11 @@ function renderActionsGrid() {
         if(gpRow)   gpRow.style.display   = 'none';
       }
 
-      if(sigEl) {
-        const avgScore = S.agents.reduce((s,a)=>s+a.score,0)/S.agents.length;
-        sigEl.textContent = (avgScore>=0?'+':'')+avgScore.toFixed(2);
-        sigEl.className = 'pill '+(avgScore>.05?'pill-up':avgScore<-.05?'pill-down':'pill-gold');
+      if(sigEl) {   // [GO VOTE CARTE · 13/12/2026] la décision commune des bots sur CETTE paire (avant : moyenne de tous les agents, même chiffre partout)
+        const _vb = _acVoteBots(pair, ps);
+        if (sigEl.textContent !== _vb.txt) sigEl.textContent = _vb.txt;
+        if (sigEl.className !== _vb.cls) sigEl.className = _vb.cls;
+        if (sigEl.title !== _vb.title) sigEl.title = _vb.title;
       }
     }
 

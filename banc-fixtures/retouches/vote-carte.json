@@ -1,0 +1,26 @@
+{
+"js/07-v90-mode-bunker-sos.js": [
+[
+"// v7.12 · restauré — version originale qui remplit les cartes classiques\n// [GO VOTE CARTE · 13/12/2026] Rams (13/12 13:32) « Go » sur le remède de go carte pastilles : la pastille jaune d'une carte paire montrait la moyenne\n// de TOUS les agents (même chiffre sur les 11 cartes, registre n° 146) ; elle montre désormais LA DÉCISION COMMUNE DES BOTS sur CETTE paire, dans\n// le mode affiché : ps._bd.C (12b decide, de −1 à +1 ; c'est le C que 10f prend comme signal), calculée par le serveur et portée aux écrans par la\n// vue (walletStore → pairStates) — l'écran ne calcule rien. Couleur = le sens du vote (> 0 vert, < 0 rouge, 0 ou sans vote jaune) : aucun seuil\n// posé à la main. « — » : règle bots / disciples débranchée (S.bdRegle.on = 0), pas encore de décision, ou repli (aucun bot n'a de poids : la\n// décision d'avant reste en service, 12b).\nfunction _acVoteBots(pair, ps) {\n  const lab = ({ sim: 'AA', paperReal: 'EV', real: 'RE' })[S.tradingMode] || '';\n  const d = ps && ps._bd, off = !!(S.bdRegle && S.bdRegle.on === 0);\n  if (off || !d || d.C === null || d.C === undefined || !isFinite(Number(d.C))) {\n    const why = off ? 'règle bots / disciples débranchée' : (d && d.repli) ? 'aucun bot n\\'a encore de poids : la décision d\\'avant reste en service' : 'pas encore de décision des bots sur cette paire';\n    return { txt: '—', cls: 'pill pill-gold', title: 'Décision commune des bots (' + lab + ') : ' + why };\n  }\n  const C = Number(d.C), nb = d.bots ? Object.keys(d.bots).length : 0;\n  let h = ''; try { h = new Date(Number(d.t)).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }); } catch (e) {}\n  return { txt: (C >= 0 ? '+' : '') + C.toFixed(2), cls: 'pill ' + (C > 0 ? 'pill-up' : C < 0 ? 'pill-down' : 'pill-gold'),\n    title: 'Décision commune des bots sur cette paire (' + lab + ') : ' + (C >= 0 ? '+' : '') + C.toFixed(2) + ' (de −1 vente à +1 achat) · ' + (d.n || 0) + ' bot(s) sur ' + nb + ' donnent un sens' + (h ? ' · décidée à ' + h : '') };\n}\n\nfunction renderActionsGrid() {",
+"// v7.12 · restauré — version originale qui remplit les cartes classiques\nfunction renderActionsGrid() {"
+],
+[
+"\n        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : vote des bots sur la paire (go vote carte) et variation du prix sur 24 h.\n             [GO CARTE PASTILLES · 13/12/2026] Rams : « les chiffres superposés rouge et jaune … à voir aussi à mieux les disposer ».",
+"\n        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : score des agents (jaune) et variation du prix sur 24 h.\n             [GO CARTE PASTILLES · 13/12/2026] Rams : « les chiffres superposés rouge et jaune … à voir aussi à mieux les disposer »."
+],
+[
+"          <span class=\"ac-pair-badges\">\n            <span id=\"ac2_sig_${pairKey}\" class=\"${_acVoteBots(pair, ps).cls}\" title=\"${_acVoteBots(pair, ps).title}\">${_acVoteBots(pair, ps).txt}</span>\n            <span class=\"ac-change24\"",
+"          <span class=\"ac-pair-badges\">\n            <span id=\"ac2_sig_${pairKey}\" class=\"ac-pair-lmsr\" title=\"Score moyen des agents (tous les agents, même chiffre sur chaque carte)\">${(()=>{const _n=(S.agents||[]).length, _s=_n?S.agents.reduce((t,a)=>t+(a.score||0),0)/_n:0; return (_s>=0?'+':'')+_s.toFixed(2);})()}</span>\n            <span class=\"ac-change24\""
+],
+[
+"\n      if(sigEl) {   // [GO VOTE CARTE · 13/12/2026] la décision commune des bots sur CETTE paire (avant : moyenne de tous les agents, même chiffre partout)\n        const _vb = _acVoteBots(pair, ps);\n        if (sigEl.textContent !== _vb.txt) sigEl.textContent = _vb.txt;\n        if (sigEl.className !== _vb.cls) sigEl.className = _vb.cls;\n        if (sigEl.title !== _vb.title) sigEl.title = _vb.title;\n      }",
+"\n      if(sigEl) {\n        const avgScore = S.agents.reduce((s,a)=>s+a.score,0)/S.agents.length;\n        sigEl.textContent = (avgScore>=0?'+':'')+avgScore.toFixed(2);\n        sigEl.className = 'pill '+(avgScore>.05?'pill-up':avgScore<-.05?'pill-down':'pill-gold');\n      }"
+]
+],
+"css/34-finitions.css": [
+[
+".action-card-pair [id^=\"ac2_sig_\"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }\n.action-card-pair [id^=\"ac2_sig_\"]::before { content: 'bots '; font-size: .8em; font-weight: 600; opacity: .7; }   /* [GO VOTE CARTE · 13/12/2026] la pastille montre la décision commune des bots de la paire (07 _acVoteBots) */\n",
+".action-card-pair [id^=\"ac2_sig_\"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }\n.action-card-pair [id^=\"ac2_sig_\"]::before { content: 'agents '; font-size: .8em; font-weight: 600; opacity: .7; }\n"
+]
+]
+}
