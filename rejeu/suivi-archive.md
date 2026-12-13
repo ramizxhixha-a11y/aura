@@ -20,3 +20,7 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
   - **S10** · 11/12 03:34 · « Je veux un suivi strict et point par point de ta part à vie » → **FAIT** · ce fichier ; `banc-all.js` BLOQUE sans lui ; lu au démarrage (`CLAUDE.md`) ; servi par le connecteur (`aura_regles`).
 - 13/12 01:40 (go bilan jour, suite) — ligne S11 d'origine, en entier :
   - **S11** · 11/12 03:34 · « tu ne peux pas passer ton temps à recommencer et me demander sans cesse » → **FAIT** · règle permanente : ce fichier se lit avant toute réponse, un ordre déjà donné n'est pas redemandé.
+- 13/12 01:30 (go bilan jour, fin) — ligne S6 d'origine, en entier :
+  - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0, relu à chaque session.
+- 13/12 01:45 (go bilan jour, fin) — ligne S23 d'origine, en entier :
+  - **S23** · 11/12 22:46 · « Je suis convaincu que le bot Fibonacci peut faire la différence s'il comptait aussi dans les décisions des bots, on peut le ranger avec les autres bots et évolutif en continu » → **EN COURS** · livré en 20261211h (`js/12c-bot-fibonacci.js`) : 10e bot de la règle, il VOTE par ses 10 lectures, poids d'un bot moyen au départ puis son bilan. DIT : la mesure du 21/11 ne lui prouvait aucun avantage ; le RE reste gardé par le seuil appris. *test* `banc-disciples.js` section F ; *app* 11/12 22:15 UTC : ses 10 lectures lisent en RE. RESTE pour FAIT : un vote qui compte, sa 1re paie.
