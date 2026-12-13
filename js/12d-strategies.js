@@ -136,55 +136,58 @@
   // [relecture séparée] LA PREUVE PORTE SUR CE QUE LE RE JOUE : chaque trade de la stratégie (entrée t0 au prix px) est REJOUÉ sur les vraies bougies closes de
   // son pas (S.realCandles) avec la politique du RE — tenue H bougies (durée moyenne de la stratégie), sortie à la clôture de la bougie de sortie, sauf perte
   // max touchée avant (−perte max) : la règle de 03 _thWalk. Bougie d'entrée : son extrême contraire compte entier (prudent : argent réel). Le rejeu est
-  // fait dès que la bougie de sortie est close (à chaque trade noté de la paire, et ici) puis gardé sur le trade (x[5]) : il survit aux bougies qui sortent
-  // de la série ; il vaut pour la durée et la perte max de la stratégie à ce moment (moyennes qui bougent peu, x[6]). Chemin troué ou bougie manquante :
-  // pas jugé (false). Les sorties de l'AA / l'EV (TP, trailing…) ne comptent plus pour le RE : seul ce qu'il jouerait.
+  // fait dès que la bougie de sortie est close (à chaque trade noté de la paire, et ici) puis gardé sur le trade : x[5] = rendement à la sortie, x[6] = pire
+  // excursion contraire jusqu'à la sortie incluse, x[7] = H → résultat = (pire ≥ perte max ? −perte max : rendement), juste pour TOUTE perte max ; il
+  // survit aux bougies qui sortent de la série. H change (la durée moyenne passe un ,5) : rejoué si les bougies sont là, sinon le trade ne compte plus
+  // (relecture séparée : jamais une preuve faite à une autre durée). Chemin troué ou bougie manquante : pas jugé (false).
   function coutRE(pair) { try { if (typeof _coutRePct === 'function') { var c = _coutRePct(pair); return (c === null || c === undefined) ? null : num(c); } } catch (e) {} return null; }
   function prouveeListe(L) { var n = 0, net = 0, abs = 0, net2 = 0; (L || []).forEach(function (v) { v = num(v); n++; net += v; abs += Math.abs(v); net2 += v * v; }); return prouvee(n, abs, net, net2); }
   function politique(s) {
     var d = num(s.nd) ? num(s.dur) / num(s.nd) : 0, cap = num(s.nc) ? num(s.cap) / num(s.nc) : 0;
     return (d > 0 && cap > 0 && TF_MS[s.pas]) ? { H: Math.max(1, Math.round(d)), duree: r3(d), cap: r3(cap) } : null;
   }
-  function rejoue(s, x, pol, now) {
+  // → { r: rendement à la clôture de la bougie de sortie (%), w: pire excursion contraire de l'entrée à la sortie incluse (%) } ; null = pas encore ; false = jamais
+  function rejoue(s, x, H, now) {
     var t0 = num(x[2]), px = num(x[3]), f = TF_MS[s.pas];
-    if (!(t0 > 0 && px > 0 && f > 0)) return false;                                       // trade d'avant cette relecture (sans entrée) : jamais rejoué
+    if (!(t0 > 0 && px > 0 && f > 0 && H >= 1)) return false;                             // trade sans entrée connue : jamais rejoué
     var arr = (S.realCandles && S.realCandles[s.pair] && S.realCandles[s.pair][s.pas]) || [];
-    var s0 = Math.floor(t0 / f) * f, xe = Math.floor((t0 + pol.H * f) / f) * f, d = s.sens === 'short' ? -1 : 1, i, prev = null;
+    var s0 = Math.floor(t0 / f) * f, xe = Math.floor((t0 + H * f) / f) * f, d = s.sens === 'short' ? -1 : 1, i, prev = null, w = 0;
     var vieux = now > xe + 4 * f;                                                         // sortie passée depuis 4 bougies : ce qui manque ne viendra plus
     for (i = 0; i < arr.length - 1; i++) { if (arr[i] && num(arr[i].ts) >= s0) break; }
     if (i >= arr.length - 1 || num(arr[i].ts) !== s0) return (vieux || (arr.length > 1 && num(arr[0].ts) > s0)) ? false : null;   // bougie d'entrée sortie de la série / pas encore close
     for (var j = i; j < arr.length - 1; j++) {                                            // la dernière bougie est en cours : jamais lue
       var b = arr[j];
-      if (!b || b._gap || (prev !== null && num(b.ts) !== prev + f)) return vieux ? false : null;   // troué / bougie manquante : chemin inconnu
-      var lo = num(b.l), hi = num(b.h), adv = d > 0 ? (px - lo) / px * 100 : (hi - px) / px * 100;
-      if (lo > 0 && adv >= pol.cap) return r3(-pol.cap);                                 // perte max touchée avant (ou pendant) la bougie de sortie
-      if (num(b.ts) === xe) return num(b.c) > 0 ? r3(d * (num(b.c) - px) / px * 100) : false;
+      if (!b || b._gap || (prev !== null && num(b.ts) !== prev + f) || !(num(b.l) > 0)) return vieux ? false : null;   // troué / bougie manquante : chemin inconnu
+      var adv = d > 0 ? (px - num(b.l)) / px * 100 : (num(b.h) - px) / px * 100;
+      if (adv > w) w = adv;                                                               // bougie d'entrée comprise, entière (prudent)
+      if (num(b.ts) === xe) return num(b.c) > 0 ? { r: r3(d * (num(b.c) - px) / px * 100), w: r3(w) } : false;
       prev = num(b.ts);
     }
     return vieux ? false : null;                                                          // bougie de sortie pas encore close
   }
-  function juge(pair, now) {   // rejoue les trades en attente de toutes les stratégies AA / EV de la paire
+  function juge(pair, now) {   // rejoue, à la durée courante, les trades de toutes les stratégies AA / EV de la paire qui ne le sont pas encore
+    if (ecran()) return;
     var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null; if (!R || !R.m) return;
     ['sim', 'paperReal'].forEach(function (mode) {
       var M = R.m[mode] || {};
       Object.keys(M).forEach(function (k) {
         var s = M[k]; if (!s || s.pair !== pair || !Array.isArray(s.br)) return;
-        var pol = null;
+        var pol = politique(s); if (!pol) return;
         s.br.forEach(function (x) {
-          if (!Array.isArray(x) || x[5] !== undefined && x[5] !== null) return;
-          if (!pol) pol = politique(s); if (!pol) return;
-          var v = rejoue(s, x, pol, now); if (v === null) return;
-          x[5] = v; x[6] = pol.H + '|' + pol.cap;
+          if (!Array.isArray(x) || (x[7] === pol.H && (typeof x[5] === 'number' || x[5] === false))) return;   // déjà jugé à cette durée
+          var v = rejoue(s, x, pol.H, now); if (v === null) return;
+          if (v === false) { x[5] = false; x[6] = null; } else { x[5] = v.r; x[6] = v.w; }
+          x[7] = pol.H;
         });
       });
     });
   }
-  function netsRE(s, c, depuis) {
+  function netsRE(s, c, depuis, pol) {
     var out = [];
     (Array.isArray(s.br) ? s.br : []).forEach(function (x) {
       if (!Array.isArray(x) || (depuis && !(num(x[0]) > depuis))) return;               // trades NOUVEAUX : fermés APRÈS la proposition (celui qui a proposé n'en est pas)
-      if (typeof x[5] !== 'number') return;                                              // pas (encore) rejoué
-      out.push({ v: x[5] - c, C: num(x[4]) });
+      if (x[7] !== pol.H || typeof x[5] !== 'number') return;                            // pas (encore) rejoué À CETTE DURÉE
+      out.push({ v: (num(x[6]) >= pol.cap ? -pol.cap : x[5]) - c, C: num(x[4]) });      // perte max touchée avant la sortie : −perte max
     });
     return out;
   }
@@ -198,7 +201,7 @@
         var s = M[k]; if (!s || s.pair !== pair || !s.pret || !s.prop || (sens && s.sens !== sens)) return;
         if (s.re && num(s.re.n) >= minN() && !(num(s.re.net) > 0)) return;                 // le RE l'a jouée et a perdu : l'erreur est retenue
         var pol = politique(s); if (!pol) return;                                           // durée ou perte max inconnue : le RE ne joue pas à l'aveugle
-        var L = netsRE(s, c), Ln = netsRE(s, c, s.prop), v = function (A) { return A.map(function (y) { return y.v; }); };
+        var L = netsRE(s, c, 0, pol), Ln = netsRE(s, c, s.prop, pol), v = function (A) { return A.map(function (y) { return y.v; }); };
         if (!prouveeListe(v(L)) || !prouveeListe(v(Ln))) return;                            // pas prouvée au coût Bitvavo, sur ce que le RE jouerait (ou sur ses trades nouveaux)
         var nm = L.reduce(function (a, y) { return a + y.v; }, 0) / L.length;
         var cs = L.map(function (y) { return y.C; }).filter(function (q) { return q > 0; }), cMin = cs.length ? r3(Math.min.apply(null, cs)) : 0;

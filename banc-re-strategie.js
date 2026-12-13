@@ -51,7 +51,7 @@ T('R1 · BTC 1 h LONG de l\'AA : 12 trades rejoués (tenue 3 h) +1 %, coût Bitv
   const r = c._strat.pourRE('BTC/USDT', 'long');
   assert.ok(r, 'choisie'); assert.strictEqual(r.src, 'sim:BTC/USDT|1h|long'); assert.strictEqual(r.netRE, 0.5); assert.strictEqual(r.n, 12); assert.strictEqual(r.nouveaux, 6);
   assert.strictEqual(r.duree, 3); assert.strictEqual(r.dureeMs, 3 * F); assert.strictEqual(r.perteMax, 4.2); assert.strictEqual(r.pas, '1h'); assert.strictEqual(r.cMin, 0.05);
-  assert.ok(c.S.bdStrat.m.sim['BTC/USDT|1h|long'].br.every(x => x[5] === 1 && x[6] === '3|4.2'), 'rejeu gardé sur chaque trade');
+  assert.ok(c.S.bdStrat.m.sim['BTC/USDT|1h|long'].br.every(x => x[5] === 1 && x[6] === 0 && x[7] === 3), 'rejeu gardé sur chaque trade : rendement, pire excursion, durée');
   // la meilleure : une stratégie EV sur les mêmes bougies, sorties +1,5 % (entrées décalées de 4 bougies)
   const d = monde({ 'BTC/USDT': 0.5 });
   const a = prete(d, 'sim', 'BTC/USDT|1h|long', {});
@@ -62,7 +62,7 @@ T('R1 · BTC 1 h LONG de l\'AA : 12 trades rejoués (tenue 3 h) +1 %, coût Bitv
 T('R2 · TÉMOINS : bruts AA +1 % mais le chemin touche la perte max → aucune ; rejouée +0,4 % : coût 0,5 % → aucune, 0,2 % → choisie ; nouveaux perdants → aucune ; le trade qui a proposé n\'est pas nouveau', () => {
   const c = monde({ 'BTC/USDT': 0.5 }); prete(c, 'sim', 'BTC/USDT|1h|long', { chute: 5 });
   assert.strictEqual(c._strat.pourRE('BTC/USDT', 'long'), null, 'sorties de l\'AA gagnantes, politique du RE perdante');
-  assert.ok(c.S.bdStrat.m.sim['BTC/USDT|1h|long'].br.every(x => x[5] === -4.2), 'perte max touchée : −4,2 %');
+  assert.ok(c.S.bdStrat.m.sim['BTC/USDT|1h|long'].br.every(x => x[5] === 1 && x[6] === 5), 'sortie +1 % mais pire excursion 5 % ≥ perte max 4,2 % → compté −4,2 %');
   const d = monde({ 'BTC/USDT': 0.5 }); prete(d, 'sim', 'BTC/USDT|1h|long', { sortie: 0.4 }); assert.strictEqual(d._strat.pourRE('BTC/USDT', 'long'), null);
   const e = monde({ 'BTC/USDT': 0.2 }); prete(e, 'sim', 'BTC/USDT|1h|long', { sortie: 0.4 }); assert.ok(e._strat.pourRE('BTC/USDT', 'long'), 'au coût 0,2 % : prouvée');
   const f = monde({ 'BTC/USDT': 0.2 }); prete(f, 'sim', 'BTC/USDT|1h|long', { sortie: [1, 1, 1, 1, 1, 1, -2, -2, -2, 1, 1, 1] });
@@ -105,7 +105,7 @@ T('R5 · la chaîne vraie : 12b juge → 12d note → s.br [t, brut, t0, px, |C|
   const s = c.S.bdStrat.m.sim['BTC/USDT|1h|long'];
   assert.ok(s && s.br.length === 1, 'un trade noté');
   const x = s.br[0]; assert.ok(x[1] === 0.8 && x[2] === pos.openedAt && x[3] === 100 && x[4] === 0.12, JSON.stringify(x));
-  assert.ok(x[5] === 1 && x[6] === '2|2', 'rejoué à la politique du RE (tenue 2 bougies, perte max 2 %) : sortie +1 % — ' + JSON.stringify(x));
+  assert.ok(x[5] === 1 && x[6] === 0 && x[7] === 2, 'rejoué à la politique du RE (tenue 2 bougies) : sortie +1 %, pire excursion 0 — ' + JSON.stringify(x));
   const r = monde({ 'BTC/USDT': 0.15 }, 'real');
   r._bdJuge = function (pos, usd, pct) { return { net: pct }; };
   vm.runInContext(rd('js/12d-strategies.js'), r);
@@ -115,6 +115,20 @@ T('R5 · la chaîne vraie : 12b juge → 12d note → s.br [t, brut, t0, px, |C|
   assert.ok(sr.re && sr.re.n === 1 && sr.re.net === -0.4 && sr.br.length === 1, JSON.stringify(sr.re));
   assert.strictEqual(r.S.chainLog.filter(l => l.icon === '📕').length, 1, 'retient une fois');
   assert.ok(!(r.S.bdStrat.m.real['BTC/USDT|1h|long'] || {}).br, 'aucun brut du RE dans la preuve');
+});
+T('R7 · TÉMOIN durée : prouvée tenue 2 h (+1,5 %) ; la durée moyenne passe à 3 h (−1,5 % à la sortie) → rejouée à 3 h : aucune ; bougies parties : ses trades ne comptent plus (jamais une preuve faite à une autre durée)', () => {
+  const mk = () => { const c = monde({ 'BTC/USDT': 0.5 }); prete(c, 'sim', 'BTC/USDT|1h|long', { sortie: -1.5 });
+    const s = c.S.bdStrat.m.sim['BTC/USDT|1h|long'], arr = c.S.realCandles['BTC/USDT']['1h'];
+    for (let i = 0; i < 12; i++) { const b = arr[2 + 8 * i + 2]; b.c = 101.5; b.h = 101.5; }
+    s.dur = 2 * s.nd; return c; };
+  const a = mk(), ra = a._strat.pourRE('BTC/USDT', 'long');
+  assert.ok(ra && ra.duree === 2 && ra.netRE === 1, 'tenue 2 h : prouvée — ' + JSON.stringify(ra));
+  const s = a.S.bdStrat.m.sim['BTC/USDT|1h|long']; s.dur = 3 * s.nd;
+  assert.strictEqual(a._strat.pourRE('BTC/USDT', 'long'), null, 'rejouée à 3 h : −1,5 % − 0,5 %');
+  assert.ok(s.br.every(x => x[7] === 3 && x[5] === -1.5), JSON.stringify(s.br[0]));
+  const b = mk(); b._strat.pourRE('BTC/USDT', 'long'); const t = b.S.bdStrat.m.sim['BTC/USDT|1h|long']; t.dur = 3 * t.nd;
+  b.S.realCandles['BTC/USDT']['1h'] = [];
+  assert.strictEqual(b._strat.pourRE('BTC/USDT', 'long'), null, 'bougies parties : le rejeu à 2 h ne prouve pas 3 h');
 });
 T('R6 · au texte : 02, 08, 10f — sens des bots, conviction mini, pas de trade virtuel hors pas du RE, horizon, perte max exacte ; sans stratégie : rien ne change', () => {
   assert.ok(rd('js/02-state-init.js').includes("if (S.tradingMode === 'real') return (typeof window !== 'undefined' && window._reStratCtx) || S.realTimeframe || '15m';"));
