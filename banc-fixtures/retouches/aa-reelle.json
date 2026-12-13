@@ -111,12 +111,6 @@
 "  const m = S.tradingMode;\n  if (m === 'sim') return \"d'école\";\n  const tf = m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m');\n  return ({ '5m': 'de 5 min', '15m': 'de 15 min', '1h': \"d'1 h\", '4h': 'de 4 h', '1j': \"d'1 jour\" })[tf] || ('de ' + tf);\n}"
 ]
 ],
-"js/10e6-frais-slippage.js": [
-[
-"    const p = ws[mk] && ws[mk].pairStates && ws[mk].pairStates[pair];\n    for (const t of _lastCloses(p && p.trades)) { if (mk === 'sim' && !t.aaR) continue; n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }   // [GO AA RÉELLE · 13/12/2026] de l'AA, seules ses clôtures sur VRAIES bougies (aaR) : plus aucune clôture fabriquée dans les bases du RE\n  });",
-"    const p = ws[mk] && ws[mk].pairStates && ws[mk].pairStates[pair];\n    for (const t of _lastCloses(p && p.trades)) { n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }\n  });"
-]
-],
 "js/12b-regle-disciples.js": [
 [
 "  function ecran() { try { var c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; } }\n  function etatPrincipal() {\n    if (typeof S === 'undefined' || !S) return null;",

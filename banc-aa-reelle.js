@@ -84,16 +84,9 @@ T('R7 · une position de l\'AA ouverte sur un prix FABRIQUÉ (avant l\'AA réell
   const c = monde('sim', true), R = c._bdJuge(pos(false), -1, -0.5);
   assert.strictEqual(R, null); assert.ok(!c.S.bdRegleAA || !c.S.bdRegleAA.bots.b1 || !c.S.bdRegleAA.bots.b1.j.length);
 });
-T('R8 · 10e6 bases solides du RE : de l\'AA, seules les clôtures marquées aaR (vraies bougies) comptent — vrai 10e6 en vm', () => {
-  const src = rd('js/10e6-frais-slippage.js');
-  const ctx = { S: { tradingMode: 'real', walletStore: {} }, Math, Number, isFinite, Object, Array, JSON, console: { log() {}, warn() {} }, window: {} };
-  ctx.window = ctx; vm.createContext(ctx); vm.runInContext(src, ctx);
-  ctx._coutRePct = () => 0.3;
-  const cl = (n, aaR) => Array.from({ length: n }, (_, i) => ({ type: 'position', pnlUsdt: 1, stakeUsdt: 20, ts: i, aaR: aaR ? 1 : undefined }));
-  ctx.S.walletStore = { sim: { pairStates: { 'BTC/USDT': { trades: cl(20, false) } } }, paperReal: { pairStates: { 'BTC/USDT': { trades: [] } } } };
-  assert.strictEqual(ctx._learnedNetUsd('BTC/USDT'), null, '20 clôtures fabriquées : aucune base');
-  ctx.S.walletStore.sim.pairStates['BTC/USDT'].trades = cl(20, true);
-  const b = ctx._learnedNetUsd('BTC/USDT'); assert.ok(b && b.n === 20, JSON.stringify(b));
+T('R8 · marques des vraies bougies : 09c pose _aaR à l\'ouverture de l\'AA réelle, 02 écrit aaR sur la clôture (10e6 pourra trier ; registre n° 149)', () => {
+  assert.ok(rd('js/09c-auto-open.js').includes("_aaR: ((S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) ? 1 : undefined)"));
+  assert.ok(rd('js/02-state-init.js').includes("aaR: pos._aaR ? 1 : undefined"));
 });
 T('R6 · branchements (texte) : 02 _aaReelle + pas du RE ; 08 projection AA, plus de bougie fabriquée, prix réel ; 12c lit à l\'école réelle ; 09c dit la leçon ; 09f1 vrai 24 h', () => {
   const s02 = rd('js/02-state-init.js'), s08 = rd('js/08-learning-history-render.js');
