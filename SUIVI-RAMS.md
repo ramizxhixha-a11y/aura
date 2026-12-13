@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d ; Rams 21:09 : « l'affichage de l'appli c'est bon » (archive).
 
 ## Ordres ouverts (à reprendre en premier)
-- **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold pk le AA ne pas le laisser le dysheme evoluer et entraîner pk 40 traides par jours max ? Pk pas plus.? Top 3 agents pk pas laisser plus et que les bâtiments sont figer et infiquer à 0.00 tout a droite ? Sur la courde plus bas indiqué pas assez fluides lew muses a jours et le côté droit indiqué 20P cela correspond a quoi. Vérifie et corrigés et synchroniser fluides » → **EN COURS** · cause (*app*) : plafond du jour (10e4, 40 en CALM) sur la décision des bots → HOLD. 20261213h : retiré pour elle ; barre « Bots » de la paire ; courbe au prix en direct, « 20P » remplacé (*test* banc-cartes-aa 7/7, sonde 28/28). RESTE : tes deux écrans, l'AA rouvre.
+- **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold pk le AA ne pas le laisser le dysheme evoluer et entraîner pk 40 traides par jours max ? Pk pas plus.? Top 3 agents pk pas laisser plus et que les bâtiments sont figer et infiquer à 0.00 tout a droite ? Sur la courde plus bas indiqué pas assez fluides lew muses a jours et le côté droit indiqué 20P cela correspond a quoi. Vérifie et corrigés et synchroniser fluides » → **EN COURS** · cause (*app*) : plafond du jour (10e4, 40 en CALM) sur la décision des bots → HOLD. 20261213h : retiré pour elle ; barre « Bots » ; courbe au prix en direct, « 20P » remplacé. *app* 14:54 UTC : l'AA rouvre (PEPE, entrée « commun ») ; téléphone en h, vu. RESTE : la tablette (se recharge à l'ouverture).
 - **S35** · 13/12 13:57 · « ~0.00 % σ … pourquoi c'est dans toutes les cartes figé pareil ? Vérifie et corrige » → **FAIT** · σ mesurée par paire (20261213f–g) ; *app* 13:24 UTC, deux écrans (archive).
 - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune … mieux les disposer ? » → **FAIT** · 20261213d–e, *app* 12:50 UTC (archive).
 - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c (archive).
@@ -40,8 +40,8 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
 - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f (archive).
 - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · *app* : photos de Rams 03:28–03:30 (détail : archive).
-- **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » (pas d'ajout à côté) → **FAIT** · carte à part retirée (*app*).
-- **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 en ligne (détail : archive).
+- **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée (archive).
+- **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 (archive).
 - **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié et cela doit suivre » → **FAIT** · `aura8-livraison`, `aura8-mission`.
 - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0, relu à chaque session.
 - **S7** · 11/12 02:46 · « pourquoi tu poses des questions que tu sais déjà » → **FAIT** · règle permanente (`CLAUDE.md` § 0) : décider, dire en une ligne.

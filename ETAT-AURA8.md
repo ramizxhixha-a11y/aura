@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 12/12 23:45 UTC : serveur 20261212e, 0 trou en 24 h, AUTO, AA / EV / RE en play, ARMÉ, 222,05 €, EV 2 306,82 $ sans position, RE 0 trade)
+## 1. L'app (*app* 13/12 14:55 UTC : serveur 20261213h, AUTO, AA / EV / RE en play, ARMÉ, 222,03 €, EV 2 306,82 $ sans position, RE 0 trade, AA rouvre)
 - **go cartes AA** (13/12, 20261213h, S36) : *app* 14:10 UTC, l'AA ne tradait plus de la journée — le plafond du jour (10e4, 40 en CALM, chiffre sans mesure du 06/09) frappait la décision des BOTS ; une ouverture que les bots tiennent (12b `_bdTient`) n'a plus de plafond du jour (refroidissement 15 min après perte gardé ; entrée « open » marquée `bot:'commun'`, 09c). Carte : barre « Bots » = les 10 bots de la paire (07 `_acBotsBar`) ; courbe = 20 bougies + prix en direct, repeinte chaque seconde (09f3 `_ac2Spark`, 19c), « 20P » remplacé. L'AA ne note pas les bots (17/09). `rejeu/sonde_cartes_aa.js`.
 - **go écrans miroir** (13/12, 20261213b–c, S8b) : carte « Paramètres & Analyse » repeinte par 19c `RENDUS` sur les données du serveur ; volume sans donnée = « — » ; ⏸ / ▶ propre à chaque appareil.
 - **Cartes paires** (13/12, 20261213d–g, S34–35) : pastille « bots » = `ps._bd.C` de la paire, 24 h à côté ; σ mesurée (08 calcStdDev) — 07 `_acVoteBots`, `_acSigma`.

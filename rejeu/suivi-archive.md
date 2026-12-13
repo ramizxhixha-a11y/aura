@@ -49,3 +49,6 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
 - 13/12 15:42 (go cartes AA) — lignes S16 et S19 d'avant, en entier :
   - **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e ; *app* 12/12 12:37 UTC (détail : archive).
   - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · « Désarmer » obéit à tout appareil épinglé (20261211f) ; *app* 11/12 05:50 UTC (détail : archive).
+- 13/12 15:58 (go cartes AA) — lignes S2 et S4 d'avant, en entier :
+  - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » (pas d'ajout à côté) → **FAIT** · carte à part retirée (*app*).
+  - **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 en ligne (détail : archive).
