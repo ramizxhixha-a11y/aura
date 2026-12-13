@@ -66,3 +66,6 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
   - **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold … pk 40 traides par jours max ? … Top 3 agents … 0.00 … 20P cela correspond a quoi … synchroniser fluides » → **FAIT** · 20261213h ; *app* 14:54 UTC : l'AA rouvre ; 15:18 UTC : tablette et téléphone en h, barre « Bots » et courbe vues (archive).
   - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f (archive).
   - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation désormais je ne veux plus que tu ajoute en désordre tout ce que tu veux tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : rien sur l'accueil sans son accord ; un outil va dans Outils Avancés. 20261212c : la barre « Réveil de Claude » est passée de l'accueil à Outils Avancés › Serveur. Passe FAIT quand Rams ne le redit plus.
+- 13/12 18:50 — lignes d'avant, en entier :
+  - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée (archive).
+  - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
