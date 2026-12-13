@@ -149,8 +149,9 @@
       var Rg = registre(), M = Rg.m[mode], k = cle(pos.pair, pas, pos.side);
       var s = M[k] || (M[k] = { pair: pos.pair, pas: pas, sens: pos.side, n: 0, g: 0, net: 0, net2: 0, dur: 0, nd: 0, cap: 0, nc: 0, c: 0, t0: now, b: {}, V: 0, nv: 0, st: 'étude' });
       s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;
-      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.abs = r3(num(s.abs) + Math.abs(net)); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
-      if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = r3(num(s.ap.net) + net); s.ap.net2 = r3(num(s.ap.net2) + net * net); s.ap.abs = r3(num(s.ap.abs) + Math.abs(net)); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)
+      // sommes BRUTES (relecture séparée : arrondies à chaque ajout, Σ net² des petits nets faussait l'effectif de Kish → « prouvée » à tort) ; arrondi à la lecture
+      s.net = num(s.net) + net; s.net2 = num(s.net2) + net * net; s.abs = num(s.abs) + Math.abs(net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
+      if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = num(s.ap.net) + net; s.ap.net2 = num(s.ap.net2) + net * net; s.ap.abs = num(s.ap.abs) + Math.abs(net); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)
       var t0 = num(pos.openedAt), ms = TF_MS[pas];
       if (t0 > 0 && ms > 0 && now >= t0) { s.dur = r3(num(s.dur) + (now - t0) / ms); s.nd = num(s.nd) + 1; }
       var cap = perteMax(pos); if (cap !== null) { s.cap = r3(num(s.cap) + cap); s.nc = num(s.nc) + 1; }

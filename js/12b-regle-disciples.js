@@ -204,7 +204,8 @@
       fraiche(pair);
       var E = etat(), rp = (den > 0) ? 0 : 1;
       if (!E.repli || typeof E.repli !== 'object') E.repli = {};
-      if (E.repli[S.tradingMode] !== rp && !ecran()) { E.repli[S.tradingMode] = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }
+      var kr = parPas() ? 'sim|' + (pasEcole(pair) || '-') : S.tradingMode;   // [ÉTAPE 3] à l'école, le repli se dit PAR TERRAIN (relecture séparée : sinon 1 h / 15 min alternent et chaque décision écrit ⚖️)
+      if (E.repli[kr] !== rp && !ecran()) { E.repli[kr] = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }
       if (!(den > 0)) { if (ps) ps._bd = { t: Date.now(), C: null, anc: anc ? num(anc.C) : null, n: 0, den: 0, repli: 1, bots: B }; return null; }
       if (ps) ps._bd = { t: Date.now(), C: C, anc: anc ? num(anc.C) : null, n: n, den: den, bots: B };
       return { C: C, n: n, den: den, top: top.slice(0, 3), C1: anc ? anc.C1 : C, Ch: anc ? anc.Ch : C, mode: 'bots', anc: anc ? anc.C : null };

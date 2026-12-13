@@ -5,15 +5,15 @@
 "  const _boostHand = (S._convBoost || 0);\n  const _boost = _thOn ? 0 : _boostHand;\n  const _gates = _thOn ? {conv:_thL, dir:_thL} : _gatesHand;\n  // [S3+ · 03/09/2026, NET 06/09/2026] PORTE D'EXPECTANCY PAR PAIRE — le système possédait l'historique"
 ],
 [
-"  // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.\n  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école, l'histoire nette de la paire se lit sur SON terrain : les seules clôtures prises depuis que la paire\n  // décide sur son pas actuel (ps._pasDepuis, posé au 1er passage puis à chaque changement de pas ; sauvé avec la paire). Mesuré (backup 13/12 21:11 UTC) :\n  // les 11 paires portaient une expectancy négative (−0,01 à −0,60 % net) faite sur 5 min et bougies fabriquées → +0,10 et +0,12 de conviction exigés\n  // sur 1 h. Moins de 10 clôtures sur le terrain : neutre, comme partout (10e6).\n  if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };\n  const _netExp     = _ecoleBots ? _netExpectancyPct((ps.trades || []).filter(function (t) { return t && (Number(t.ts) || 0) >= ps._pasDepuis.t; }), _ownStakeCostPct())\n                                 : _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire\n  const _expPenalty = (_netExp && _netExp.netPct < 0) ? 0.10 : 0;",
-"  // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.\n  const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire\n  const _expPenalty = (_netExp && _netExp.netPct < 0) ? 0.10 : 0;"
+"  // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.\n  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école, l'histoire nette de la paire se lit sur SON terrain : les seules clôtures prises depuis que la paire\n  // décide sur son pas actuel (ps._pasDepuis, posé ici au 1er passage puis à chaque changement de pas, sauvé avec la paire ; filtre : 10e6). Mesuré (backup 13/12 21:11 UTC) :\n  // les 11 paires portaient une expectancy négative (−0,01 à −0,60 % net) faite sur 5 min et bougies fabriquées → +0,10 et +0,12 de conviction exigés\n  // sur 1 h. Moins de 10 clôtures sur le terrain : neutre, comme partout (10e6).\n  if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };   // lu par 10e6 _pairNetExpectancy (école)\n  const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire",
+"  // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.\n  const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire"
 ],
 [
 "\n  if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette\n    // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)",
 "\n  if(action==='hold' || effectiveConviction < 0.15) {\n    // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)"
 ],
 [
-"  window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);\n  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : _thOn ? _thL : 0.30) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;\n  // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)",
+"  window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);\n  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;\n  // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)",
 "  window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);\n  const _convFloor = ((_thOn ? _thL : 0.30) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;\n  // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)"
 ]
 ],
@@ -51,6 +51,10 @@
 "      // il compte dès le départ, sans chiffre posé à la main ; dès FIT_MIN_N résultats, son propre bilan (0 s'il se trompe autant qu'il a raison)\n      Object.keys(B).forEach(function (b) { var r1 = B[b]; if (r1.sansEquipe && bilan(ligneBot(b).j) === null) r1.W = nw > 0 ? sw / nw : 0; });\n      bots().forEach(function (botId) {"
 ],
 [
+"      if (!E.repli || typeof E.repli !== 'object') E.repli = {};\n      var kr = parPas() ? 'sim|' + (pasEcole(pair) || '-') : S.tradingMode;   // [ÉTAPE 3] à l'école, le repli se dit PAR TERRAIN (relecture séparée : sinon 1 h / 15 min alternent et chaque décision écrit ⚖️)\n      if (E.repli[kr] !== rp && !ecran()) { E.repli[kr] = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }\n      if (!(den > 0)) { if (ps) ps._bd = { t: Date.now(), C: null, anc: anc ? num(anc.C) : null, n: 0, den: 0, repli: 1, bots: B }; return null; }",
+"      if (!E.repli || typeof E.repli !== 'object') E.repli = {};\n      if (E.repli[S.tradingMode] !== rp && !ecran()) { E.repli[S.tradingMode] = rp; journal('⚖️', rp ? 'Bots / disciples · aucun bot n\\'a de poids (aucun disciple assis avec un bilan positif) : la décision d\\'avant reste en service ; les avis sont jugés quand même' : 'Bots / disciples · les bots décident (' + n + ' sur cette paire)'); }\n      if (!(den > 0)) { if (ps) ps._bd = { t: Date.now(), C: null, anc: anc ? num(anc.C) : null, n: 0, den: 0, repli: 1, bots: B }; return null; }"
+],
+[
 "  function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }\n  function note(js, s, w, p) { var n = { s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }; if (p) n.p = p; js.push(n); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }   // [ÉTAPE 3] p : le pas du trade jugé (école)\n  // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé",
 "  function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }\n  function note(js, s, w) { js.push({ s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }\n  // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé"
 ],
@@ -81,7 +85,7 @@
 "      duree: num(s.nd) ? r3(num(s.dur) / num(s.nd)) : null, perteMax: num(s.nc) ? r3(num(s.cap) / num(s.nc)) : null, conviction: n ? r3(num(s.c) / n) : null,\n      vote: num(s.V), bots: num(s.nv), statut: s.st || 'étude', depuis: s.t0, dernier: s.t };\n  }"
 ],
 [
-"      s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;\n      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.abs = r3(num(s.abs) + Math.abs(net)); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;\n      if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = r3(num(s.ap.net) + net); s.ap.net2 = r3(num(s.ap.net2) + net * net); s.ap.abs = r3(num(s.ap.abs) + Math.abs(net)); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)\n      var t0 = num(pos.openedAt), ms = TF_MS[pas];",
+"      s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;\n      // sommes BRUTES (relecture séparée : arrondies à chaque ajout, Σ net² des petits nets faussait l'effectif de Kish → « prouvée » à tort) ; arrondi à la lecture\n      s.net = num(s.net) + net; s.net2 = num(s.net2) + net * net; s.abs = num(s.abs) + Math.abs(net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;\n      if (s.prop && s.ap) { s.ap.n = num(s.ap.n) + 1; s.ap.net = num(s.ap.net) + net; s.ap.net2 = num(s.ap.net2) + net * net; s.ap.abs = num(s.ap.abs) + Math.abs(net); }   // [ÉTAPE 3] un trade NOUVEAU (après la proposition)\n      var t0 = num(pos.openedAt), ms = TF_MS[pas];",
 "      s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;\n      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;\n      var t0 = num(pos.openedAt), ms = TF_MS[pas];"
 ],
 [
@@ -91,6 +95,12 @@
 [
 "  if (typeof window !== 'undefined') {\n    window._strat = { V: '20261213m', amorce: amorce, prouvee: prouvee, portes: portes, meilleureEV: meilleureEV,\n      pretes: function () { return ['sim', 'paperReal'].reduce(function (L, m) { return L.concat(liste(m).filter(function (x) { return x.pretePourRE; })); }, []); }, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };\n  }",
 "  if (typeof window !== 'undefined') {\n    window._strat = { V: '20261213k', amorce: amorce, note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };\n  }"
+]
+],
+"js/10e6-frais-slippage.js": [
+[
+"  }\n  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école réelle, l'histoire nette d'une paire se lit sur SON terrain : les clôtures prises depuis qu'elle\n  // décide sur son pas actuel (ps._pasDepuis, posé par 10f quand les bots décident ; débrancher : S.bdRegleAA.ouvre = 0). EV / RE : inchangés.\n  if ('sim' === S.tradingMode && ps && ps._pasDepuis && typeof _aaReelle === 'function' && _aaReelle() === true && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0)) {\n    var t0 = Number(ps._pasDepuis.t) || 0;\n    return _netExpectancyPct((ps.trades || []).filter(function (t) { return t && (Number(t.ts) || 0) >= t0; }), _ownStakeCostPct());\n  }\n  return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct());",
+"  }\n  return _netExpectancyPct(ps && ps.trades, _ownStakeCostPct());"
 ]
 ]
 }

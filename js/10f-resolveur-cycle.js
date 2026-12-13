@@ -275,12 +275,11 @@ function _resolvePairCycleCore(pair, ps) {
   // → la paire doit prouver +0,10 de conviction en plus. Même déclencheur que la demi-mise 09c.
   // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.
   // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école, l'histoire nette de la paire se lit sur SON terrain : les seules clôtures prises depuis que la paire
-  // décide sur son pas actuel (ps._pasDepuis, posé au 1er passage puis à chaque changement de pas ; sauvé avec la paire). Mesuré (backup 13/12 21:11 UTC) :
+  // décide sur son pas actuel (ps._pasDepuis, posé ici au 1er passage puis à chaque changement de pas, sauvé avec la paire ; filtre : 10e6). Mesuré (backup 13/12 21:11 UTC) :
   // les 11 paires portaient une expectancy négative (−0,01 à −0,60 % net) faite sur 5 min et bougies fabriquées → +0,10 et +0,12 de conviction exigés
   // sur 1 h. Moins de 10 clôtures sur le terrain : neutre, comme partout (10e6).
-  if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };
-  const _netExp     = _ecoleBots ? _netExpectancyPct((ps.trades || []).filter(function (t) { return t && (Number(t.ts) || 0) >= ps._pasDepuis.t; }), _ownStakeCostPct())
-                                 : _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire
+  if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };   // lu par 10e6 _pairNetExpectancy (école)
+  const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire
   const _expPenalty = (_netExp && _netExp.netPct < 0) ? 0.10 : 0;
   // [P1 · 05/09/2026] BRIQUE 1 DU PONT — BONUS DE DIVERSIFICATION : si le pari candidat
   // (sens du signal) est anti-corrélé (< −0.80, corrélation effective = Pearson des
@@ -497,7 +496,7 @@ function _resolvePairCycleCore(pair, ps) {
     _pairGood  = _pairExp > 0.03;
   }
   window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);
-  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : _thOn ? _thL : 0.30) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
+  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
   // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)
   const _corrDecisive = _corrBonus > 0 && (
     effectiveConviction < (_gates.conv + _expPenalty + _ecoMalus + _heatDelta + _newsDelta - _boost) ||

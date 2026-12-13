@@ -7,6 +7,8 @@
 //   E2 · vrai 12b : un jugement à l'école note le pas du trade (photo 12d, sinon la position)
 //   E3 · 10f : école + bots → portes 0,03 (12b VETO) au lieu de 0,35 / 0,30 / 0,15 ; histoire nette sur le terrain de la paire (ps._pasDepuis) ;
 //        EV / RE : les portes d'avant, mot pour mot ; débrancher : S.bdRegleAA.ouvre = 0
+//   E5 · le repli de l'école se dit par terrain (pas de ⚖️ à chaque décision)
+//   E4 · vrai 10e6 : l'histoire nette de la paire à l'école = ses clôtures sur son terrain ; EV et débranché : toutes
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const rd = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
@@ -51,11 +53,32 @@ T('E3 · 10f : école + bots → portes 0,03 ; terrain de la paire pour son hist
   assert.ok(f.includes("const _VOIX_ECOLE = 0.03;   // 12b VETO") && /var VETO = 0\.03;/.test(rd('js/12b-regle-disciples.js')), 'la valeur vient de 12b VETO');
   assert.ok(f.includes("const _gates = _ecoleBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;"));
   assert.ok(f.includes("if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {"));
-  assert.ok(f.includes("const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : _thOn ? _thL : 0.30) - Math.min(0.04, _boost * 0.5))"));
+  assert.ok(f.includes("const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5))"));
   assert.ok(f.includes("if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };"));
-  assert.ok(f.includes(": _pairNetExpectancy(ps, pair);"), 'EV / RE : histoire nette comme avant');
+  assert.ok(f.includes("  const _netExp     = _pairNetExpectancy(ps, pair);"), 'une seule lecture de l\'histoire nette (10e6)');
   assert.ok(/const _gatesHand = \(_mktReg==='calm'\) \? \{conv:0\.35, dir:0\.20\}/.test(f) && f.includes("const _revConv = effectiveConviction >= (_gatesHand.conv"), 'portes à la main et sortie « signal inversé » inchangées');
   assert.ok(f.indexOf('const _dcR =') < f.indexOf('const _ecoleBots ='), '_dcR existe avant');
+});
+T('E4 · vrai 10e6 : à l\'école réelle, l\'histoire nette de la paire = ses clôtures depuis ps._pasDepuis (10 anciennes perdantes ignorées → neutre) ; EV : toutes ; débranché (ouvre = 0) : toutes', () => {
+  const ctx = { console, Math, Number, Object, Array, JSON, isFinite, String, Date };
+  ctx.window = ctx; vm.createContext(ctx);
+  vm.runInContext(rd('js/10e6-frais-slippage.js'), ctx);
+  ctx._aaReelle = () => true; ctx._ownStakeCostPct = () => 0.2;
+  const vieux = Array.from({ length: 10 }, (_, i) => ({ type: 'position', ts: 1000 + i, pnlUsdt: -1, stakeUsdt: 50 }));
+  const ps = { trades: vieux, _pasDepuis: { tf: '1h', t: 5000 } };
+  ctx.S = { tradingMode: 'sim', bdRegleAA: { v: 1 } };
+  assert.strictEqual(ctx._pairNetExpectancy(ps, 'BTC/USDT'), null, 'école : aucune clôture sur 1 h → neutre');
+  ctx.S.bdRegleAA.ouvre = 0; const t1 = ctx._pairNetExpectancy(ps, 'BTC/USDT'); assert.ok(t1 && t1.n === 10 && t1.netPct < 0, 'débranché : ' + JSON.stringify(t1));
+  ctx.S = { tradingMode: 'paperReal' }; const t2 = ctx._pairNetExpectancy(ps, 'BTC/USDT'); assert.ok(t2 && t2.n === 10, 'EV : ' + JSON.stringify(t2));
+});
+T('E5 · journal : deux paires de l\'école sur deux terrains, l\'une en repli, l\'autre décidée par les bots, 10 battements → ⚖️ dit au plus une fois par terrain (relecture séparée : 20 lignes sinon)', () => {
+  const c = monde('sim', '1h');
+  c.S.pairStates['DOT/USDT'] = { trades: [], _pas: '15m' };
+  c.S.bdRegleAA.dis['b1|d1'].j = faux(5, '15m');   // sur 15 min : 5 leçons fausses → crédibilité 0 → repli ; sur 1 h : aucune → poids mesuré → les bots décident
+  c._getActiveRealTimeframe = () => null;
+  for (let i = 0; i < 10; i++) { c._bdDecide('BTC/USDT', a => (a.id === 'd1' ? 0.6 : 0), null); c._bdDecide('DOT/USDT', a => (a.id === 'd1' ? 0.6 : 0), null); }
+  assert.ok(c.S.pairStates['DOT/USDT']._bd.repli && !c.S.pairStates['BTC/USDT']._bd.repli, 'un terrain en repli, l\'autre non');
+  const n = c.S.chainLog.filter(l => l.icon === '⚖️').length; assert.ok(n <= 2, n + ' lignes ⚖️');
 });
 console.log((fail ? '  ❌ ' : '  ✅ ') + pass + '/' + (pass + fail) + ' tests passés');
 process.exit(fail ? 1 : 0);
