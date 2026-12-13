@@ -82,7 +82,7 @@ T('R5 · les sièges restent ceux du registre principal : 7 leçons fausses à l
 T('R6 · branchements (texte) : 02 _aaReelle + pas du RE ; 08 projection AA, plus de bougie fabriquée, prix réel ; 12c lit à l\'école réelle ; 09c dit la leçon ; 09f1 vrai 24 h', () => {
   const s02 = rd('js/02-state-init.js'), s08 = rd('js/08-learning-history-render.js');
   assert.ok(/function _aaReelle\(\) \{ try \{ return !\(typeof S !== 'undefined' && S && S\.aaReelle === 0\); \}/.test(s02));
-  assert.ok(s02.includes("if (S.tradingMode === 'sim' && _aaReelle()) return S.realTimeframe || '15m';"));
+  assert.ok(s02.includes("if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';"));
   assert.ok(s08.includes("(S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()))) return 0;"));
   assert.ok(s08.includes("function _simCandleStep() {\n  if (typeof _aaReelle === 'function' && _aaReelle()) return;"));
   assert.ok(rd('js/12c-bot-fibonacci.js').includes("(S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle()))"));

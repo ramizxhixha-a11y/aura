@@ -15,6 +15,8 @@
 // à un mode en play derrière l'écran sa surveillance (08 _bgModeWatch : M5) ; closePosition signale chaque fermeture à l'anti-revenge de SON mode (état par
 // mode, 06) et réserve les effets d'écran au mode affiché, l'AA ou l'EV (R2 réécrit). Les aides réelles de 02 (_livePairs…, _modeBehind, _screenMode) sont
 // installées dans le monde comme dans l'app. A4 : l'amplitude de l'école (cfg.vol) n'est plus éteinte par une variation 24 h nulle ni rendue NaN par une illisible.
+// [GO AA RÉELLE · 13/12/2026] ce banc tient l'école sur bougies INVENTÉES, qui reste le repli quand l'AA réelle est débranchée (S.aaReelle = 0 ; ici
+// 02 _aaReelle est absent du monde : repli) ; l'AA sur vraies bougies (le défaut) : banc-aa-reelle.js et rejeu/sonde_aa_reelle.js.
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -403,7 +405,7 @@ await T('S1 · textes : le générateur n\'est appelé qu\'à DEUX endroits (éc
   assert.strictEqual(c02.split('_schoolBgAnchor(pair, realPrice)').length - 1, 3, 'définition + 2 arrivées de prix');
   assert.ok(codeStrict(fnSrc(s02, '_schoolBgPs')).includes("S.tradingMode === 'sim') return null;") && codeStrict(fnSrc(s02, '_schoolBgPs')).includes("!_isModeRunning('sim')) return null;") && codeStrict(fnSrc(s02, '_schoolBgPs')).includes("_walletFor('sim')"));
   assert.ok(s03.includes("  if (S.tradingMode === 'sim') { try { S._simLearnSkipped = (S._simLearnSkipped || 0) + 1; } catch(e) {} return; }"), 'l\'école note de nouveau les agents ?');
-  assert.ok(s08.includes("    if (_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {"), 'règle du 27/09 pour les modes réels');
+  assert.ok(s08.includes("    if (((_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real')) || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {"), 'règle du 27/09 pour les modes réels (+ l\'AA réelle, go AA réelle du 13/12)');
   assert.ok(rd('js/01-chrono-network.js').includes("      try { simTick(); } catch(e) { console.warn('[AURA simTick]', e); try { if (window._decErr) window._decErr(e); } catch(_e) {} }"), '01 : une exception du battement est dite au journal');
   assert.ok(/\n  Object\.entries\(S\.pairStates\)\.forEach\(\(\[pair, ps\]\) => \{\n    try \{[^\n]*\n    const cfg  = PAIRS\[pair\];/.test(GEN) && GEN.includes("    } catch (e) { try{window._decErr&&window._decErr(e)}catch(_e){} }\n  });\n}"), 'garde par paire dans le générateur');
   assert.strictEqual(c08.split("_fundCache[pair].mode === S.tradingMode").length - 1, 1); assert.ok(c08.includes("_fundCache[pair] = { tick: Math.floor(S.cycle / 5), mode: S.tradingMode, val: result };"), 'cache fondamental par mode');

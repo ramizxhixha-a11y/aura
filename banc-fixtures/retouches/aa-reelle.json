@@ -1,7 +1,7 @@
 {
 "js/02-state-init.js": [
 [
-"  // v7.12 LIVRAISON 4 · en mode real OU Réel, le prix vient du WS Binance\n  if (_isRealLike() || (S.tradingMode === 'sim' && _aaReelle())) {   // [GO AA RÉELLE · 13/12/2026] l'AA ne fabrique plus de prix (marche GBM) : elle lit le vrai\n    _lastPriceFetch = Date.now();",
+"  // v7.12 LIVRAISON 4 · en mode real OU Réel, le prix vient du WS Binance\n  if (_isRealLike() || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) {   // [GO AA RÉELLE · 13/12/2026] l'AA ne fabrique plus de prix (marche GBM) : elle lit le vrai\n    _lastPriceFetch = Date.now();",
 "  // v7.12 LIVRAISON 4 · en mode real OU Réel, le prix vient du WS Binance\n  if (_isRealLike()) {\n    _lastPriceFetch = Date.now();"
 ],
 [
@@ -9,15 +9,15 @@
 "// Renvoie le timeframe actif selon le mode\nfunction _getActiveRealTimeframe() {"
 ],
 [
-"  if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';\n  if (S.tradingMode === 'sim' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE\n  return '15m';",
+"  if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';\n  if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE\n  return '15m';",
 "  if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';\n  return '15m';"
 ],
 [
-"      // v6.9: first fetch = prix immédiat, suivants = blend doux\n      if((S.tradingMode === 'sim' && !_aaReelle()) || !_bnOk) {   // [GO AA RÉELLE · 13/12/2026] l'AA réelle comme l'EV / RE\n        if(!ps._targetPrice && Math.abs(realPrice - ps.price) / ps.price > 0.005) {",
+"      // v6.9: first fetch = prix immédiat, suivants = blend doux\n      if((S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle())) || !_bnOk) {   // [GO AA RÉELLE · 13/12/2026] l'AA réelle comme l'EV / RE\n        if(!ps._targetPrice && Math.abs(realPrice - ps.price) / ps.price > 0.005) {",
 "      // v6.9: first fetch = prix immédiat, suivants = blend doux\n      if(S.tradingMode === 'sim' || !_bnOk) {\n        if(!ps._targetPrice && Math.abs(realPrice - ps.price) / ps.price > 0.005) {"
 ],
 [
-"  try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)\n    if (_aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage\n    const sp = _schoolBgPs(pair);",
+"  try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)\n    if (typeof _aaReelle === 'function' && _aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage\n    const sp = _schoolBgPs(pair);",
 "  try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)\n    const sp = _schoolBgPs(pair);"
 ]
 ],
@@ -59,6 +59,22 @@
 [
 "    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (((_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real')) || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {   // [GO AA RÉELLE · 13/12/2026] + l'AA réelle, à l'écran ou derrière : le dernier prix réel\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]",
 "    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]"
+]
+],
+"js/09b1-build-snapshot.js": [
+[
+"      bdRegle:        S.bdRegle        || null, // [GO DISCIPLES · 11/12/2026] la règle bots / disciples : bilans, séries, période (12b)\n      bdRegleAA:      S.bdRegleAA      || null, // [GO AA RÉELLE · 13/12/2026] le registre de l'école sur vraies bougies (12b) : ses leçons se gardent\n      discipleTasks:  S.discipleTasks  || {},   // [15/08] tâche élue de chaque disciple",
+"      bdRegle:        S.bdRegle        || null, // [GO DISCIPLES · 11/12/2026] la règle bots / disciples : bilans, séries, période (12b)\n      discipleTasks:  S.discipleTasks  || {},   // [15/08] tâche élue de chaque disciple"
+]
+],
+"js/09b2-save-load.js": [
+[
+"    if (snap.bdRegle && typeof snap.bdRegle === 'object' && snap.bdRegle.v === 1) S.bdRegle = snap.bdRegle;   // [GO DISCIPLES · 11/12/2026] la règle bots / disciples (12b)\n    if (snap.bdRegleAA && typeof snap.bdRegleAA === 'object' && snap.bdRegleAA.v === 1) S.bdRegleAA = snap.bdRegleAA;   // [GO AA RÉELLE · 13/12/2026] le registre de l'école (12b)\n    if (snap.discipleTasks)     S.discipleTasks     = snap.discipleTasks;",
+"    if (snap.bdRegle && typeof snap.bdRegle === 'object' && snap.bdRegle.v === 1) S.bdRegle = snap.bdRegle;   // [GO DISCIPLES · 11/12/2026] la règle bots / disciples (12b)\n    if (snap.discipleTasks)     S.discipleTasks     = snap.discipleTasks;"
+],
+[
+"window._WALLET_MIRRORS = ['portfolio','totalTrades','winTrades','leverageReserve','leverageTotalFees','fiscalReserveLog','cashLog','ownFundsInjected','_ownFundsLegacyEUR','ownFundsLog','_autoLevBase','dreamJournal'];\nwindow._APPLYSNAP_MANIFEST = ['genome','genomeHistory','pairGenome','pairGenomeHistory','_pairGenomeDay','attribution','horizonRules','capRules','_manConsignes','tendance','fiscalCfg','twinByMode','antiRevengeCfg','bunkerCfg','vacancesCfg','soundCfg','notifConfig','toastVerbose','priceAlerts','pnlAlerts','_gbpToBnbDone','_realJudgments','_lossStreaks','gainRules','stopRules','fitWindowRule','botMerit','dcVoices','dcThreshold','_botPredictions','_botMeritMigrated','evoTrials','evoMerit','_metaMeritMigrated','_lastEvolutionAt','_lastDreamAt','_abstMigrated','_degelMigrated','eventLog','eventStats','feeConfig','vMinor','pairBestWorst','profitSplitCaissePct','vMajor','fiatConvFeePct','agentMemories','globalMemoryPool','dreams','dynamicPairKeys','pairCandidates','proposals','decisionCascade','resonanceHistory','mutedAgents','agentLessons','realTimeframe','realActivePairs','agentLessonsReal','realKillSwitch','realModeStartedAt','preRealSnapshot','agentLessonsPaperReal','paperRealTimeframe','paperRealStartedAt','paperRealKillSwitch','paperRealLastClose','paperRealConsecLosses','paperRealGlobalPauseUntil','_genCount','key','cycle','cycleMax','chainLog','learningHistory','evoLog','agents','pairStates','walletStore','openPositions','pendingActions','botFleet','paperRealConfig','adaptiveState','abTesting','taxConfig','realCandles','preRealSnapshotPaperReal','heatmap','shadow','archives','paperRealStats','realStatsByPair','paperRealActivePairs','fees','tradeContextMemory','agentPairSkill','customPairs','removedPairs','botDisciples','bdRegle','bdRegleAA','discipleTasks','discipleAngles','discipleTaskSkill','savedAt','version','tradingMode','botAutoMode','fullPowerMode','leverage','_autoLevBorrowed','leverageBorrowed','cashAccount','tradingAccount','fiscalReserveAccount','antiNegReserve','_startPortfolio','_fleetTruthReset0908','_totalCompounded','brainLog','_errStats','_riskVetoes','_botSurplusCarry','evoRule','mktLog','mktStats','_fpByBot','perfLog'];\n",
+"window._WALLET_MIRRORS = ['portfolio','totalTrades','winTrades','leverageReserve','leverageTotalFees','fiscalReserveLog','cashLog','ownFundsInjected','_ownFundsLegacyEUR','ownFundsLog','_autoLevBase','dreamJournal'];\nwindow._APPLYSNAP_MANIFEST = ['genome','genomeHistory','pairGenome','pairGenomeHistory','_pairGenomeDay','attribution','horizonRules','capRules','_manConsignes','tendance','fiscalCfg','twinByMode','antiRevengeCfg','bunkerCfg','vacancesCfg','soundCfg','notifConfig','toastVerbose','priceAlerts','pnlAlerts','_gbpToBnbDone','_realJudgments','_lossStreaks','gainRules','stopRules','fitWindowRule','botMerit','dcVoices','dcThreshold','_botPredictions','_botMeritMigrated','evoTrials','evoMerit','_metaMeritMigrated','_lastEvolutionAt','_lastDreamAt','_abstMigrated','_degelMigrated','eventLog','eventStats','feeConfig','vMinor','pairBestWorst','profitSplitCaissePct','vMajor','fiatConvFeePct','agentMemories','globalMemoryPool','dreams','dynamicPairKeys','pairCandidates','proposals','decisionCascade','resonanceHistory','mutedAgents','agentLessons','realTimeframe','realActivePairs','agentLessonsReal','realKillSwitch','realModeStartedAt','preRealSnapshot','agentLessonsPaperReal','paperRealTimeframe','paperRealStartedAt','paperRealKillSwitch','paperRealLastClose','paperRealConsecLosses','paperRealGlobalPauseUntil','_genCount','key','cycle','cycleMax','chainLog','learningHistory','evoLog','agents','pairStates','walletStore','openPositions','pendingActions','botFleet','paperRealConfig','adaptiveState','abTesting','taxConfig','realCandles','preRealSnapshotPaperReal','heatmap','shadow','archives','paperRealStats','realStatsByPair','paperRealActivePairs','fees','tradeContextMemory','agentPairSkill','customPairs','removedPairs','botDisciples','bdRegle','discipleTasks','discipleAngles','discipleTaskSkill','savedAt','version','tradingMode','botAutoMode','fullPowerMode','leverage','_autoLevBorrowed','leverageBorrowed','cashAccount','tradingAccount','fiscalReserveAccount','antiNegReserve','_startPortfolio','_fleetTruthReset0908','_totalCompounded','brainLog','_errStats','_riskVetoes','_botSurplusCarry','evoRule','mktLog','mktStats','_fpByBot','perfLog'];\n"
 ]
 ],
 "js/09c-auto-open.js": [

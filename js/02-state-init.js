@@ -1068,7 +1068,7 @@ async function fetchBinancePrices() {
 
 function _simulationTickAll() {
   // v7.12 LIVRAISON 4 · en mode real OU Réel, le prix vient du WS Binance
-  if (_isRealLike() || (S.tradingMode === 'sim' && _aaReelle())) {   // [GO AA RÉELLE · 13/12/2026] l'AA ne fabrique plus de prix (marche GBM) : elle lit le vrai
+  if (_isRealLike() || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) {   // [GO AA RÉELLE · 13/12/2026] l'AA ne fabrique plus de prix (marche GBM) : elle lit le vrai
     _lastPriceFetch = Date.now();
     _priceSource = 1;  // marqué comme prix "live" (vient du WS)
     return;
@@ -2836,7 +2836,7 @@ window._aaReelle = _aaReelle;
 function _getActiveRealTimeframe() {
   if (S.tradingMode === 'real') return S.realTimeframe || '15m';
   if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';
-  if (S.tradingMode === 'sim' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE
+  if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE
   return '15m';
 }
 window._getActiveRealTimeframe = _getActiveRealTimeframe;
@@ -3909,7 +3909,7 @@ async function fetchLivePrices(force = false) {
 
       // Smooth transition: blend real price over 3 ticks to avoid jarring jumps
       // v6.9: first fetch = prix immédiat, suivants = blend doux
-      if((S.tradingMode === 'sim' && !_aaReelle()) || !_bnOk) {   // [GO AA RÉELLE · 13/12/2026] l'AA réelle comme l'EV / RE
+      if((S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle())) || !_bnOk) {   // [GO AA RÉELLE · 13/12/2026] l'AA réelle comme l'EV / RE
         if(!ps._targetPrice && Math.abs(realPrice - ps.price) / ps.price > 0.005) {
           ps.price = realPrice;  // premier sync: immédiat
           if(ps.candles.length > 0) ps.candles[ps.candles.length-1].c = realPrice;
@@ -4032,7 +4032,7 @@ function _schoolBgPs(pair) {
 }
 function _schoolBgAnchor(pair, realPrice) {
   try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)
-    if (_aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage
+    if (typeof _aaReelle === 'function' && _aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage
     const sp = _schoolBgPs(pair);
     if (!sp || !(realPrice > 0)) return false;
     if(!sp._targetPrice && Math.abs(realPrice - sp.price) / sp.price > 0.005) {
