@@ -1,4 +1,4 @@
-// banc-ecrans-miroir.js — [GO ÉCRANS MIROIR · 13/12/2026] VERSION 20261213b · la tablette et le téléphone montrent les chiffres du SERVEUR (S8b).
+// banc-ecrans-miroir.js — [GO ÉCRANS MIROIR · 13/12/2026] VERSION 20261213c · la tablette et le téléphone montrent les chiffres du SERVEUR (S8b).
 // Rams (13/12 02:37 « Go ecrans miroir ») ; relevé du 11/12 (*app*) : BTC RSI 61 sur la tablette, 48 sur le téléphone ; volume 589 M / 564 M ; ⏸ bleu / jaune.
 // Cause (*code*) : sur un écran le moteur est arrêté (08 simTick muet) → la carte « Paramètres & Analyse » (09f3 ac2UpdateXInd) n'était peinte qu'à sa
 // création (07 renderActionsGrid) et 19c RENDUS ne la repeignait jamais ; le volume tirait un nombre au HASARD quand les bougies n'en portaient pas ;
@@ -112,13 +112,10 @@ T('M4 · volume sans donnée : « — » sur tous les appareils, jamais un nombr
   assert.deepStrictEqual(n.lire(), o.lire(), 'avec volume : chiffres identiques au code d\'avant');
 });
 
-T('M5 · ⏸ / ▶ de l\'en-tête : glyphe de TEXTE de la couleur du bouton (#3b82f6), plus l\'emoji de la police de chaque appareil ; même caractère écrit par 01 et 19b ; TÉMOIN : la règle n\'existait pas', () => {
-  const css = rd('css/24-header-l1.css'), cssAv = avant('css/24-header-l1.css');
-  assert.ok(/#simToggleBtn\s*\{\s*font-variant-emoji:\s*text;\s*\}/.test(css));
-  assert.ok(cssAv && !/font-variant-emoji/.test(cssAv), 'témoin');
-  assert.ok(/\.btn-play-pause\.running \{[^}]*color: #3b82f6;/.test(css) && /\.btn-play-pause\.idle \{[^}]*color: #3b82f6;/.test(css), 'couleur du bouton');
-  const html = rd('AURA8_v118.html'), m = /href="css\/24-header-l1\.css\?v=([0-9a-z]+)"/.exec(html);
-  assert.ok(m, 'la feuille est chargée par la page');
+T('M5 · ⏸ / ▶ de l\'en-tête : l\'emoji de CHAQUE appareil est gardé (couleur différente sur la tablette et le téléphone) — décision de Rams du 13/12 12:03 : il dit d\'où vient une capture ; TÉMOIN : 20261213b l\'unifiait', () => {
+  const css = rd('css/24-header-l1.css'), cssB = (() => { try { return cp.execFileSync('git', ['show', 'c729b5f:css/24-header-l1.css'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) { return null; } })();
+  assert.ok(!/font-variant-emoji/.test(css), 'aucune règle qui unifie l\'emoji');
+  assert.ok(cssB && /#simToggleBtn\s*\{\s*font-variant-emoji:\s*text;\s*\}/.test(cssB), 'témoin : 20261213b l\'avait');
   assert.ok(/btn\.textContent = running \? '⏸' : '▶';/.test(rd('js/01-chrono-network.js')) && /b\.textContent !== \(p \? '⏸' : '▶'\)/.test(rd('js/19b-ordres.js')), 'caractères inchangés (01, 19b)');
 });
 

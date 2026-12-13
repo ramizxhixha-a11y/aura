@@ -168,9 +168,8 @@
   box-shadow: 0 0 5px currentColor;
 }
 
-/* [GO ÉCRANS MIROIR · 13/12/2026] ⏸ / ▶ en GLYPHE de texte, de la couleur du bouton (#3b82f6 ci-dessous) — avant : emoji dessiné par la police
-   de chaque appareil (bleu sur l'un, jaune sur l'autre, relevé du 11/12). Même caractère (01 _updateBtn, 19b bouton) ; seul le rendu change. */
-#simToggleBtn { font-variant-emoji: text; }
+/* [GO ÉCRANS MIROIR · 13/12/2026] ⏸ / ▶ restent l'emoji de CHAQUE appareil (bleu sur l'un, jaune sur l'autre) : décision de Rams (13/12 12:03,
+   « cela permettra de savoir d'où les screenshots ont été prises ») — la règle de 20261213b qui forçait le glyphe de texte est retirée. */
 /* ═══ Play/Pause logique INVERSÉE ═══ */
 .btn-play-pause.idle {
   border-color: rgba(59,130,246,.55);
