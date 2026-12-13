@@ -44,6 +44,8 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
   const m = await page.evaluate(() => {
     const out = { mode: S.tradingMode };
     try { const b = document.getElementById('paramBar'); if (b && !b.classList.contains('open') && typeof toggleBar === 'function') toggleBar('param'); } catch (e) {}
+    // données mortes (aucune série réelle, aucun prix réel) : l'AA réelle ne décide pas (relecture séparée du 13/12) — TÉMOIN : l'avant décide quand même
+    try { const pe = S.pairStates['ETH/USDT']; delete pe._aaGel; const k0 = pe.cycleTimer; resolvePairCycle('ETH/USDT', pe); out.gelMort = !!pe._aaGel; } catch (e) { out.gelErr = String(e && e.message || e); }
     // de VRAIES bougies de 5 min posées comme le flux Binance les tient (S.realCandles), BTC 48 000 → 48 600, fraîches ; le RE au pas de 5 min (*app* 13/12)
     try {
       S.realTimeframe = '5m';
@@ -59,6 +61,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     out.tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : null;
     out.proj = (typeof _projectRealCandles === 'function') ? _projectRealCandles() : null;
     out.reelles = !!(ps.candles && ps.candles._real); out.derniere = ps.candles && ps.candles.length ? ps.candles[ps.candles.length - 1].c : null;
+    try { delete ps._aaGel; resolvePairCycle('BTC/USDT', ps); out.gelVivant = !!ps._aaGel; } catch (e) { out.gelErr2 = String(e && e.message || e); }
     const n0 = ps.candles.length, c0 = JSON.stringify(ps.candles[ps.candles.length - 1]);
     try { _simCandleStep(); } catch (e) {}
     out.fabriquee = ps.candles.length !== n0 || JSON.stringify(ps.candles[ps.candles.length - 1]) !== c0;
@@ -96,6 +99,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     R(`${ecran.nom} · TÉMOIN : AVANT, l'AA garde ses bougies FABRIQUÉES (projection ${a.proj}, une bougie inventée de plus à chaque pas)`, a.reelles === false && a.fabriquee === true, a);
     R(`${ecran.nom} · APRÈS : l'AA lit les VRAIES bougies de 5 min (pas « ${b.tf} », dernière clôture ${b.derniere}), plus aucune bougie fabriquée`, b.tf === '5m' && b.reelles === true && b.fabriquee === false && Math.abs(b.derniere - 48000 * (1 + 59 * 0.0002)) < 1e-6, b);
     R(`${ecran.nom} · APRÈS : 6 s de battements en AA (en play : ${ap.apres && ap.apres.joue}) — toujours les vraies bougies ; en play, prix = dernier prix réel (${ap.apres && ap.apres.prix} / ${ap.apres && ap.apres.reel})`, ap.apres && ap.apres.reelles === true && (!ap.apres.joue || Math.abs(ap.apres.prix - ap.apres.reel) < 1e-6), ap.apres);
+    R(`${ecran.nom} · APRÈS : données mortes → l'AA ne décide pas (gel noté) ; vraies bougies fraîches → elle décide — TÉMOIN : l'avant ne gèle jamais`, b.gelMort === true && b.gelVivant === false && a.gelMort === false && !b.gelErr && !b.gelErr2, [b.gelMort, b.gelVivant, a.gelMort, b.gelErr, b.gelErr2]);
     R(`${ecran.nom} · TÉMOIN libellé : AVANT « ${a.label} »`, /école/.test(a.label || ''), a.label);
     R(`${ecran.nom} · APRÈS : « ${b.label} » (le pas sur lequel les bots décident)`, b.label === 'Prix · 20 bougies de 5 min', b.label);
     R(`${ecran.nom} · TÉMOIN couleurs : AVANT, « ${a.score} » d'une seule couleur, pastille « ${a.pastille} »`, (a.couleursScore || []).length === 0 && /pill-up/.test(a.pastille || ''), [a.score, a.pastille]);

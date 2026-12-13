@@ -19,6 +19,10 @@
 [
 "  try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)\n    if (typeof _aaReelle === 'function' && _aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage\n    const sp = _schoolBgPs(pair);",
 "  try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)\n    const sp = _schoolBgPs(pair);"
+],
+[
+"      paliers:   Array.isArray(pos._paliers) && pos._paliers.length ? pos._paliers : undefined,   // [GO NETTOYAGE · 19/10/2026] (n° 55) parts déjà fermées par paliers (05)\n      tf:        (pos._tf && pos._tf !== '15m') ? pos._tf : undefined, aaR: pos._aaR ? 1 : undefined   // [GO AA RÉELLE · 13/12/2026] aaR : clôture de l'AA sur VRAIES bougies (10e6 ne compte qu'elles) ; [GO BILAN JOUR · 13/12/2026] le pas de la position (10f / 10i, hors 15 min) : 10e6 juge un pas sur SES clôtures\n    });",
+"      paliers:   Array.isArray(pos._paliers) && pos._paliers.length ? pos._paliers : undefined,   // [GO NETTOYAGE · 19/10/2026] (n° 55) parts déjà fermées par paliers (05)\n      tf:        (pos._tf && pos._tf !== '15m') ? pos._tf : undefined   // [GO BILAN JOUR · 13/12/2026] le pas de la position (10f / 10i, hors 15 min) : 10e6 juge un pas sur SES clôtures\n    });"
 ]
 ],
 "js/07-v90-mode-bunker-sos.js": [
@@ -57,8 +61,12 @@
 "function _simCandleStep() {\n  Object.entries(S.pairStates).forEach(([pair, ps]) => {"
 ],
 [
-"    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (((_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real')) || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {   // [GO AA RÉELLE · 13/12/2026] + l'AA réelle, à l'écran ou derrière : le dernier prix réel\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]",
-"    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]"
+"    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (((_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real')) || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {   // [GO AA RÉELLE · 13/12/2026] + l'AA réelle, à l'écran ou derrière : le dernier prix réel\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) { q.price = lp; if (S.tradingMode === 'sim') q._targetPrice = null; } } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026] ; [GO AA RÉELLE · 13/12/2026] l'AA : plus de cible d'ancrage (sauvée d'avant) qui ramènerait le prix (relecture séparée)\n    }",
+"    // lisaient un prix qui datait (relecture indépendante du 27/09)\n    if (_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {\n      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]\n    }"
+],
+[
+"  if (!_isRealLike()) {\n    // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies ne décide pas sur des données mortes (relecture séparée du 13/12) : série du pas du RE\n    // courte, périmée ou trouée (02 _realCandlesStale, le critère des portes EV / RE), ou dernier prix réel de plus de 2 min → pas de décision ce\n    // cycle (sinon : trades au prix figé, net = −frais, bots notés faux à tort)\n    if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) {\n      const _tfA = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';\n      if ((typeof _realCandlesStale === 'function' && _realCandlesStale(pair, _tfA)) || !(ps && ps.candles && ps.candles._real) || (typeof _rcPriceAge === 'function' && _rcPriceAge(pair) > 120000)) { if (ps) ps._aaGel = Date.now(); return; }\n    }\n    return _resolvePairCycleCore(pair, ps);",
+"  if (!_isRealLike()) {\n    return _resolvePairCycleCore(pair, ps);"
 ]
 ],
 "js/09b1-build-snapshot.js": [
@@ -81,6 +89,10 @@
 [
 "    if (_bg.veto) {\n      const _why = _bg.reason + ((_bg.coolLeftMin > 0 && typeof window._bdLecon === 'function') ? window._bdLecon(pair) : '');   // [GO AA RÉELLE · 13/12/2026] la pause dit la leçon de la perte (12b)\n      if (!S.brainLog) S.brainLog = [];",
 "    if (_bg.veto) {\n      const _why = _bg.reason;\n      if (!S.brainLog) S.brainLog = [];"
+],
+[
+"    _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)\n    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null), _aaR: ((S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) ? 1 : undefined),   // [GO AA RÉELLE · 13/12/2026] _aaR : ouverte par l'AA sur VRAIES bougies ; [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)\n    _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »",
+"    _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)\n    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null),   // [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)\n    _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »"
 ]
 ],
 "js/09f1-bricks-action.js": [
@@ -99,6 +111,12 @@
 "  const m = S.tradingMode;\n  if (m === 'sim') return \"d'école\";\n  const tf = m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m');\n  return ({ '5m': 'de 5 min', '15m': 'de 15 min', '1h': \"d'1 h\", '4h': 'de 4 h', '1j': \"d'1 jour\" })[tf] || ('de ' + tf);\n}"
 ]
 ],
+"js/10e6-frais-slippage.js": [
+[
+"    const p = ws[mk] && ws[mk].pairStates && ws[mk].pairStates[pair];\n    for (const t of _lastCloses(p && p.trades)) { if (mk === 'sim' && !t.aaR) continue; n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }   // [GO AA RÉELLE · 13/12/2026] de l'AA, seules ses clôtures sur VRAIES bougies (aaR) : plus aucune clôture fabriquée dans les bases du RE\n  });",
+"    const p = ws[mk] && ws[mk].pairStates && ws[mk].pairStates[pair];\n    for (const t of _lastCloses(p && p.trades)) { n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }\n  });"
+]
+],
 "js/12b-regle-disciples.js": [
 [
 "  function ecran() { try { var c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; } }\n  function etatPrincipal() {\n    if (typeof S === 'undefined' || !S) return null;",
@@ -107,6 +125,14 @@
 [
 "    if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegle = { v: 1, on: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };\n    if (!E.bots || typeof E.bots !== 'object') E.bots = {};\n    if (!E.dis || typeof E.dis !== 'object') E.dis = {};\n    if (!E.per || typeof E.per !== 'object') E.per = { n: 0, k: 0 };\n    return E;\n  }\n  // [GO AA RÉELLE · 13/12/2026] Rams (13/12 16:17) : « que les bots puissent apprendre en permanence avec les [vraies] bougies » et « la pause doit être\n  // une leçon ». L'AA tourne désormais sur les VRAIES bougies, au pas du RE (02 _aaReelle) : l'école NOTE de nouveau — mais dans SON registre\n  // (S.bdRegleAA : mêmes bots, mêmes disciples, même règle), pour que ses nombreux trades de 5 min ne réécrivent ni les bilans de l'EV / RE (règle de Rams\n  // du 10/12 : le cerveau apprend à UN pas de temps, celui de l'EV) ni les T$ ni les sièges : à l'école, un résultat est une NOTE (crédibilité, poids du\n  // bot dans les décisions de l'AA), pas une paie ; personne n'y est remplacé. L'AA décide avec SES bilans. Registre d'école sur bougies inventées : aucun.\n  function ecole() { try { return typeof S !== 'undefined' && !!S && S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true; } catch (e) { return false; } }\n  function etat() {\n    if (!ecole()) return etatPrincipal();\n    var E = S.bdRegleAA;\n    if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegleAA = { v: 1, ecole: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };\n    if (!E.bots || typeof E.bots !== 'object') E.bots = {};",
 "    if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegle = { v: 1, on: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };\n    if (!E.bots || typeof E.bots !== 'object') E.bots = {};"
+],
+[
+"  function ligneBot(botId) { var E = etat(); return E.bots[botId] || (E.bots[botId] = { j: [], gagne: 0, repris: 0 }); }\n  function ligneDis(botId, id, E0) { var E = E0 || etat(), k = cle(botId, id);   // [GO AA RÉELLE · 13/12/2026] E0 : un registre imposé (sièges, période : le principal)\n  return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }\n  // Bilan d'une liste de jugements {s: ±1, w: taille} sur la fenêtre : (justes − faux) pesés ; null = moins de FIT_MIN_N (pas encore de bilan)",
+"  function ligneBot(botId) { var E = etat(); return E.bots[botId] || (E.bots[botId] = { j: [], gagne: 0, repris: 0 }); }\n  function ligneDis(botId, id) { var E = etat(), k = cle(botId, id); return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }\n  // Bilan d'une liste de jugements {s: ±1, w: taille} sur la fenêtre : (justes − faux) pesés ; null = moins de FIT_MIN_N (pas encore de bilan)"
+],
+[
+"  function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }\n  function note(js, s, w) { js.push({ s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }\n  // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé",
+"  function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }\n  function note(js, s, w) { js.push({ s: s, w: w, t: Date.now() }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }\n  // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé"
 ],
 [
 "  function pepiniere() { try { return (typeof _pepiniere === 'function') ? _pepiniere().slice().sort(function (x, y) { return num(y.fitness) - num(x.fitness); }) : []; } catch (e) { return []; } }\n  function prepares() { var E = etatPrincipal(), o = {}; Object.keys(E.dis).forEach(function (k) { if (E.dis[k] && E.dis[k].prep) o[E.dis[k].prep] = 1; }); return o; }\n  function candidat(row, botId) {",
@@ -121,15 +147,19 @@
 "  function remplacer(botId, id, pourquoi) {\n    var E = etat(), seats = S.botDisciples && S.botDisciples[botId], idx = seats ? seats.indexOf(id) : -1;\n    if (idx < 0) return false;"
 ],
 [
-"  function classement(botId) {\n    var E = etatPrincipal();\n    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })",
-"  function classement(botId) {\n    var E = etat();\n    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })"
+"  function classement(botId) {\n    var E = etatPrincipal();\n    return sieges(botId).map(function (id) { var r = ligneDis(botId, id, E); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })\n      .sort(function (x, y) { return (y.gain - x.gain) || (y.bil - x.bil) || (x.veto - y.veto) || (y.avis - x.avis); });",
+"  function classement(botId) {\n    var E = etat();\n    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })\n      .sort(function (x, y) { return (y.gain - x.gain) || (y.bil - x.bil) || (x.veto - y.veto) || (y.avis - x.avis); });"
 ],
 [
 "  function finPeriode() {\n    var E = etatPrincipal();\n    bots().forEach(function (botId) {",
 "  function finPeriode() {\n    var E = etat();\n    bots().forEach(function (botId) {"
 ],
 [
-"    try {\n      if (!actif() || typeof S === 'undefined' || !S || (S.tradingMode === 'sim' && !ecole()) || ecran()) return null;   // l'école sur bougies inventées ne note pas ; un écran ne juge pas (le serveur le fait)\n      var EC = ecole();   // [GO AA RÉELLE · 13/12/2026] l'école réelle : des NOTES dans son registre, ni T$ ni remplacement\n      var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;",
+"      if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }\n      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id, E); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });\n    });",
+"      if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }\n      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });\n    });"
+],
+[
+"    try {\n      if (!actif() || typeof S === 'undefined' || !S || (S.tradingMode === 'sim' && !ecole()) || ecran()) return null;   // l'école sur bougies inventées ne note pas ; un écran ne juge pas (le serveur le fait)\n      var EC = ecole();   // [GO AA RÉELLE · 13/12/2026] l'école réelle : des NOTES dans son registre, ni T$ ni remplacement\n      if (EC && !pos._aaR) return null;   // position ouverte sur un prix FABRIQUÉ (avant l'AA réelle) : pas une leçon (relecture séparée du 13/12)\n      var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;",
 "    try {\n      if (!actif() || typeof S === 'undefined' || !S || S.tradingMode === 'sim' || ecran()) return null;   // l'école ne note pas ; un écran ne juge pas (le serveur le fait)\n      var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;"
 ],
 [
@@ -149,11 +179,11 @@
 "          r.serie = num(r.serie) + 1;\n          if (r.serie > 2 * SERIE_ECHELON) { if (remplacer(botId, id, (r.serie) + ' erreurs de suite')) R.faits.push('remplacé ' + nom(id)); return; }"
 ],
 [
-"      var sg = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };\n      if (EC) {   // [GO AA RÉELLE · 13/12/2026] la leçon de l'école, dite au journal\n        journal('🎓', 'École (AA, vraies bougies) · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' juste(s), ' + R.bots.repris + ' faux · disciples : ' + R.dis.payes + ' juste(s), ' + R.dis.repris + ' faux, ' + R.dis.veto + ' veto');\n        E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis, ecole: 1 };\n        if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[pos.pair] = E.dernier;\n        return R;\n      }\n      journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');",
+"      var sg = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };\n      if (EC) {   // [GO AA RÉELLE · 13/12/2026] la leçon de l'école, dite au journal\n        journal('🎓', 'École (AA, vraies bougies) · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' juste(s), ' + R.bots.repris + ' faux · disciples : ' + R.dis.payes + ' juste(s), ' + R.dis.repris + ' faux, ' + R.dis.veto + ' veto');\n        E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis, ecole: 1 };\n        if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons['sim|' + pos.pair] = E.dernier;\n        return R;\n      }\n      journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');",
 "      var sg = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };\n      journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');"
 ],
 [
-"      E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };\n      if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[pos.pair] = E.dernier;   // [GO AA RÉELLE · 13/12/2026] la dernière leçon de la paire (lue par _bdLecon)\n      return R;",
+"      E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };\n      if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[String(S.tradingMode) + '|' + pos.pair] = E.dernier;   // [GO AA RÉELLE · 13/12/2026] la dernière leçon de la paire DANS ce mode (lue par _bdLecon)\n      return R;",
 "      E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };\n      return R;"
 ],
 [
@@ -161,7 +191,7 @@
 "      if (!actif() || ecran() || typeof S === 'undefined' || !S || !Array.isArray(S.agents) || !S.botDisciples) return;\n      var E = etat();\n      bots().forEach(function (b) {"
 ],
 [
-"    } catch (e) {}\n  }\n  // [GO AA RÉELLE · 13/12/2026] Rams : « une pause de 15 min doit être une leçon pour les bots et non juste une pause ». La perte qui ouvre la pause a\n  // été JUGÉE à sa fermeture (juge, ci-dessus) : les bots et les disciples qui avaient voté pour elle sont notés faux (EV / RE : leur T$ et leur poids\n  // baissent ; AA : leur note d'école). Le refus pendant la pause (09c) dit cette leçon — texte vide si la paire n'a pas de leçon de moins de 30 min.\n  function lecon(pair) {\n    try {\n      if (!actif()) return '';\n      var E = etat(), L = E && E.lecons && E.lecons[pair];\n      if (!L || !(Date.now() - num(L.t) < 30 * 60000) || !(num(L.net) < 0)) return '';\n      var t = ' · 🎓 leçon : ' + num(L.bots && L.bots.repris) + ' bot(s) et ' + num(L.dis && L.dis.repris) + ' disciple(s) notés faux';\n      if (!L.ecole && L.bots && num(L.bots.ts) < 0) t += ' (' + Math.round(num(L.bots.ts)) + ' T$ aux bots)';\n      return t + ', leur poids baisse';\n    } catch (e) { return ''; }\n  }",
+"    } catch (e) {}\n  }\n  // [GO AA RÉELLE · 13/12/2026] Rams : « une pause de 15 min doit être une leçon pour les bots et non juste une pause ». La perte qui ouvre la pause a\n  // été JUGÉE à sa fermeture (juge, ci-dessus) : les bots et les disciples qui avaient voté pour elle sont notés faux (EV / RE : leur T$ et leur poids\n  // baissent ; AA : leur note d'école). Le refus pendant la pause (09c) dit cette leçon — texte vide si la paire n'a pas de leçon de moins de 30 min.\n  function lecon(pair) {\n    try {\n      if (!actif()) return '';\n      var E = etat(), L = E && E.lecons && E.lecons[String(S.tradingMode) + '|' + pair];\n      if (!L || !(Date.now() - num(L.t) < 30 * 60000) || !(num(L.net) < 0)) return '';\n      var t = ' · 🎓 leçon : ' + num(L.bots && L.bots.repris) + ' bot(s) et ' + num(L.dis && L.dis.repris) + ' disciple(s) notés faux';\n      if (!L.ecole && L.bots && num(L.bots.ts) < 0) t += ' (' + Math.round(num(L.bots.ts)) + ' T$ aux bots)';\n      return t + ', leur poids baisse';\n    } catch (e) { return ''; }\n  }",
 "    } catch (e) {}\n  }"
 ],
 [

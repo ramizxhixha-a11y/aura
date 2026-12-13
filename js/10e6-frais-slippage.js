@@ -142,7 +142,7 @@ function _learnedNetUsd(pair) {
   let n = 0, grossUsd = 0, netUsd = 0;
   ['sim', 'paperReal'].forEach(mk => {
     const p = ws[mk] && ws[mk].pairStates && ws[mk].pairStates[pair];
-    for (const t of _lastCloses(p && p.trades)) { n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }
+    for (const t of _lastCloses(p && p.trades)) { if (mk === 'sim' && !t.aaR) continue; n++; grossUsd += t.pnlUsdt; netUsd += t.pnlUsdt - t.stakeUsdt * costPct / 100; }   // [GO AA RÉELLE · 13/12/2026] de l'AA, seules ses clôtures sur VRAIES bougies (aaR) : plus aucune clôture fabriquée dans les bases du RE
   });
   if (n < COST_EXP_MIN_TRADES) return null;
   return { n: n, grossUsd: Math.round(grossUsd * 1000) / 1000, netUsd: Math.round(netUsd * 1000) / 1000 };

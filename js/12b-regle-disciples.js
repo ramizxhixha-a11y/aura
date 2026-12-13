@@ -103,7 +103,8 @@
   function minN() { return (typeof FIT_MIN_N !== 'undefined') ? FIT_MIN_N : 5; }
   function cle(botId, id) { return botId + '|' + id; }
   function ligneBot(botId) { var E = etat(); return E.bots[botId] || (E.bots[botId] = { j: [], gagne: 0, repris: 0 }); }
-  function ligneDis(botId, id) { var E = etat(), k = cle(botId, id); return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }
+  function ligneDis(botId, id, E0) { var E = E0 || etat(), k = cle(botId, id);   // [GO AA RÉELLE · 13/12/2026] E0 : un registre imposé (sièges, période : le principal)
+  return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }
   // Bilan d'une liste de jugements {s: ±1, w: taille} sur la fenêtre : (justes − faux) pesés ; null = moins de FIT_MIN_N (pas encore de bilan)
   function bilan(js) {
     js = Array.isArray(js) ? js.slice(-fenetre()) : [];
@@ -235,7 +236,7 @@
     } catch (e) {}
   }
   function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }
-  function note(js, s, w) { js.push({ s: s, w: w, t: Date.now() }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
+  function note(js, s, w) { js.push({ s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
   // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé
   function tsBouge(a, delta, plafond) {
     if (!a) return 0;
@@ -278,7 +279,7 @@
   // Classement des disciples d'un bot sur la période : T$ gagnés auprès de lui, puis le moins de veto (remède 3)
   function classement(botId) {
     var E = etatPrincipal();
-    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })
+    return sieges(botId).map(function (id) { var r = ligneDis(botId, id, E); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })
       .sort(function (x, y) { return (y.gain - x.gain) || (y.bil - x.bil) || (x.veto - y.veto) || (y.avis - x.avis); });
   }
   function classementBots() {
@@ -292,7 +293,7 @@
       // le dernier sort s'il a été assis TOUTE la période, n'y a rien gagné et n'a pas eu raison plus souvent que tort (remède 4 : « juste sans être suivi » compte)
       var el = cl.filter(function (x) { return x.entier; });
       if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
-      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
+      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id, E); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
     });
     E.per.n = 0; E.per.k = num(E.per.k) + 1;
     Object.keys(E.dis).forEach(function (k) { if (E.dis[k]) { E.dis[k].n0 = 0; E.dis[k].k0 = E.per.k; } });
@@ -302,6 +303,7 @@
     try {
       if (!actif() || typeof S === 'undefined' || !S || (S.tradingMode === 'sim' && !ecole()) || ecran()) return null;   // l'école sur bougies inventées ne note pas ; un écran ne juge pas (le serveur le fait)
       var EC = ecole();   // [GO AA RÉELLE · 13/12/2026] l'école réelle : des NOTES dans son registre, ni T$ ni remplacement
+      if (EC && !pos._aaR) return null;   // position ouverte sur un prix FABRIQUÉ (avant l'AA réelle) : pas une leçon (relecture séparée du 13/12)
       var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;
       if (pos.side !== 'long' && pos.side !== 'short') return null;
       var sd = pos.side === 'long' ? 1 : -1, brut = num(pnlPct), reel = !!pos._re, cout = 0;
@@ -365,13 +367,13 @@
       if (EC) {   // [GO AA RÉELLE · 13/12/2026] la leçon de l'école, dite au journal
         journal('🎓', 'École (AA, vraies bougies) · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' juste(s), ' + R.bots.repris + ' faux · disciples : ' + R.dis.payes + ' juste(s), ' + R.dis.repris + ' faux, ' + R.dis.veto + ' veto');
         E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis, ecole: 1 };
-        if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[pos.pair] = E.dernier;
+        if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons['sim|' + pos.pair] = E.dernier;
         return R;
       }
       journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');
       if (E.per.n >= fenetre()) finPeriode();
       E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };
-      if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[pos.pair] = E.dernier;   // [GO AA RÉELLE · 13/12/2026] la dernière leçon de la paire (lue par _bdLecon)
+      if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[String(S.tradingMode) + '|' + pos.pair] = E.dernier;   // [GO AA RÉELLE · 13/12/2026] la dernière leçon de la paire DANS ce mode (lue par _bdLecon)
       return R;
     } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
   }
@@ -404,7 +406,7 @@
   function lecon(pair) {
     try {
       if (!actif()) return '';
-      var E = etat(), L = E && E.lecons && E.lecons[pair];
+      var E = etat(), L = E && E.lecons && E.lecons[String(S.tradingMode) + '|' + pair];
       if (!L || !(Date.now() - num(L.t) < 30 * 60000) || !(num(L.net) < 0)) return '';
       var t = ' · 🎓 leçon : ' + num(L.bots && L.bots.repris) + ' bot(s) et ' + num(L.dis && L.dis.repris) + ' disciple(s) notés faux';
       if (!L.ecole && L.bots && num(L.bots.ts) < 0) t += ' (' + Math.round(num(L.bots.ts)) + ' T$ aux bots)';
