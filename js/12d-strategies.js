@@ -1,0 +1,166 @@
+// ═══ [GO ORGANISATION · ÉTAPE 2 · 13/12/2026] VERSION 20261213k · LA STRATÉGIE = UN OBJET, ENREGISTRÉ PAR MODE, GARDÉ PAR LE VOTE DES BOTS ═══
+// Rams (13/12 17:54 et 18:13, SUIVI S38) : « AA donne ses meilleures stratégies votées, EV les compare et garde les plus pertinentes, RE compare avec
+// sa stratégie votée et celles de l'AA et de l'EV, décide, tient le cycle choisi jusqu'au bout (sauf perte max), retient l'erreur ou la raison » ;
+// « une organisation complète, coordonnée et évolutive ». Étape 2 du plan (REPRISE-ORGANISATION.md) : la stratégie devient un OBJET.
+//
+// UNE STRATÉGIE = mode · paire · pas · sens.
+//   · pas = la bougie sur laquelle les bots ont décidé (AA : le pas de SA paire, 02 _aaPas ; EV, RE : le pas du mode) — lu À LA DÉCISION ;
+//   · sens = l'ENTRÉE, la décision commune des bots (12b decide : C > 0 LONG, C < 0 SHORT). Un trade pris hors de leur décision (repli sur la
+//     décision d'avant, sens retourné ailleurs, ouverture à la main) n'entre dans aucune stratégie.
+// Elle porte ce que ses trades ont vécu :
+//   · n, g (gagnants), net = somme des nets APRÈS FRAIS (ceux que 12b juge calcule : 10e6 _coutPairePct ; RE : le net réel des ventes Bitvavo), net2 ;
+//   · dur = durée tenue, en bougies de SON pas ((fermeture − ouverture) ÷ durée d'une bougie : arithmétique) ;
+//   · cap = perte max, celle du garde-fou 10f _lossCapSweep à l'ouverture : min(3k, max(1,5k, 2 × stop prévu)), k = échelle du pas (18d) — même formule ;
+//   · c = conviction d'entrée |C| des bots ;
+//   · b = pour chaque bot, les trades de la stratégie qu'il a SOUTENUS (son vote dans le sens du trade) : [nombre, net après frais, son poids W dans
+//     la décision commune au dernier d'entre eux (12b voteBot)].
+// LES BOTS VOTENT POUR LA GARDER : chaque bot qui en a soutenu au moins FIT_MIN_N trades (03 : 5, le seuil de tout bilan du système) vote GARDER si
+// leur net après frais est positif, ÉCARTER s'il est négatif ; pesé par son poids dans la décision commune (seuls les bots qui pèsent votent, comme
+// dans 12b decide). Vote > 0 : « gardée » ; < 0 : « écartée » ; aucun bot n'a assez soutenu : « à l'étude ». Un changement de statut est dit (🧭).
+// RIEN NE DÉCIDE ENCORE AVEC CE REGISTRE : cette étape enregistre et fait voter ; les portes AA → EV → RE (étape 3) et le choix du RE (étape 4) le
+// liront. Aucun chiffre neuf : FIT_MIN_N (03), la formule de la perte max (10f), la durée des bougies.
+// Registre : S.bdStrat = { v: 1, on: 1, depuis, m: { sim: {clé: stratégie}, paperReal: {…}, real: {…} } } (sauvé : 09b1 / 09b2). Un écran n'écrit
+// rien (12b ne juge que sur le serveur). Débrancher (réversible) : S.bdStrat.on = 0 — plus rien n'est noté, le registre est gardé.
+// Branchement : 12b _bdPhoto (le pas et le poids de chaque bot sont ajoutés à la photo de la décision) et 12b _bdJuge (le résultat jugé est
+// rangé dans sa stratégie) sont ENVELOPPÉS ici — 12b n'est pas retouché ; 10f pose np._slPct0 (le stop prévu à l'ouverture, en %).
+(function () {
+  'use strict';
+  var MODES = ['sim', 'paperReal', 'real'];
+  var NOM_MODE = { sim: 'AA', paperReal: 'EV', real: 'RE' };
+  var TF_MS = { '1m': 60000, '3m': 180000, '5m': 300000, '15m': 900000, '30m': 1800000, '1h': 3600000, '2h': 7200000, '4h': 14400000, '1j': 86400000, '1d': 86400000 };
+  var LAB = { '1m': '1 min', '5m': '5 min', '15m': '15 min', '30m': '30 min', '1h': '1 h', '4h': '4 h', '1j': '24 h', '1d': '24 h' };
+  var STATUTS = { 'gardée': 1, 'étude': 0, 'écartée': -1 };
+
+  function num(x) { x = Number(x); return isFinite(x) ? x : 0; }
+  function r3(x) { return Math.round(num(x) * 1000) / 1000; }
+  function minN() { return (typeof FIT_MIN_N !== 'undefined') ? FIT_MIN_N : 5; }
+  function ecran() { try { var c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; } }
+  function registre() {
+    if (typeof S === 'undefined' || !S) return null;
+    var R = S.bdStrat;
+    if (!R || typeof R !== 'object' || R.v !== 1) R = S.bdStrat = { v: 1, on: 1, depuis: Date.now(), m: {} };
+    if (!R.m || typeof R.m !== 'object') R.m = {};
+    MODES.forEach(function (m) { if (!R.m[m] || typeof R.m[m] !== 'object') R.m[m] = {}; });
+    return R;
+  }
+  function actif() { var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null; return !(R && R.on === 0); }
+  function pasDecision() { try { if (typeof _getActiveRealTimeframe === 'function') return _getActiveRealTimeframe() || null; } catch (e) {} return null; }
+  function pasMode(mode) { if (mode === 'paperReal') return S.paperRealTimeframe || '15m'; if (mode === 'real') return S.realTimeframe || '15m'; return null; }
+  function cle(pair, pas, sens) { return pair + '|' + pas + '|' + sens; }
+  function lab(pas) { return LAB[pas] || String(pas); }
+  function journal(icon, desc, mode) {
+    try {
+      if (!S.chainLog) return;
+      S.chainLog.push({ icon: icon, desc: desc, hash: (typeof rndHash === 'function') ? rndHash() : Math.random().toString(36).slice(2, 8), time: (typeof nowStr === 'function') ? nowStr() : new Date().toLocaleTimeString(), m: mode });
+      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+    } catch (e) {}
+  }
+
+  // Photo de la décision (09c, à l'ouverture) : + le pas sur lequel les bots ont décidé et le poids de chaque bot à ce battement
+  function enrichit(P, pair) {
+    try {
+      if (!P || typeof P !== 'object' || !actif()) return P;
+      var pas = pasDecision(); if (pas) P.pas = pas;
+      var ps = S.pairStates && S.pairStates[pair], d = ps && ps._bd;
+      if (d && d.bots && P.b) Object.keys(P.b).forEach(function (b) { var r = d.bots[b]; if (r && P.b[b]) P.b[b].W = r3(Math.max(0, num(r.W))); });
+    } catch (e) {}
+    return P;
+  }
+
+  // Perte max de la position à l'ouverture : la formule du garde-fou 10f _lossCapSweep, sur le stop prévu à l'ouverture (np._slPct0, 10f)
+  function perteMax(pos) {
+    var sl = num(pos && pos._slPct0);
+    if (!(sl > 0)) { var e = num(pos && pos.entryPrice), lv = num(pos && pos.sl); if (pos && !pos._beAt && e > 0 && lv > 0) sl = Math.abs(e - lv) / e * 100; }   // position d'avant cette étape : son stop, s'il n'a pas été remonté au breakeven
+    if (!(sl > 0)) return null;
+    var k = 1; try { if (typeof _posTfScale === 'function') k = num(_posTfScale(pos)) || 1; } catch (e) {}
+    return r3(Math.min(3 * k, Math.max(1.5 * k, 2 * sl)));
+  }
+
+  // LE VOTE DES BOTS pour garder la stratégie
+  function vote(s) {
+    var nu = 0, den = 0, nv = 0, mn = minN();
+    Object.keys(s.b || {}).forEach(function (b) {
+      var x = s.b[b];
+      if (!Array.isArray(x) || num(x[0]) < mn || !(num(x[2]) > 0) || !num(x[1])) return;   // pas assez soutenue par lui, ou il ne pèse pas : il ne vote pas
+      den += num(x[2]); nu += num(x[2]) * (num(x[1]) > 0 ? 1 : -1); nv++;
+    });
+    s.V = den > 0 ? r3(nu / den) : 0; s.nv = nv;
+    s.st = (nv === 0 || s.V === 0) ? 'étude' : (s.V > 0 ? 'gardée' : 'écartée');
+    return s.st;
+  }
+
+  function resume(s, k, mode) {
+    var n = num(s.n);
+    return { cle: k, mode: mode, pair: s.pair, pas: s.pas, sens: s.sens, n: n, gagnants: num(s.g), net: r3(s.net), netMoyen: n ? r3(num(s.net) / n) : null,
+      duree: num(s.nd) ? r3(num(s.dur) / num(s.nd)) : null, perteMax: num(s.nc) ? r3(num(s.cap) / num(s.nc)) : null, conviction: n ? r3(num(s.c) / n) : null,
+      vote: num(s.V), bots: num(s.nv), statut: s.st || 'étude', depuis: s.t0, dernier: s.t };
+  }
+
+  // LE RÉSULTAT JUGÉ (12b juge, au net après frais) rangé dans sa stratégie
+  function note(pos, R) {
+    try {
+      if (!actif() || !R || !pos || ecran() || typeof S === 'undefined' || !S) return null;
+      var P = pos._bd; if (!P || !P.b || !P.d) return null;                // pas de photo, ou repli (la décision d'avant était en service) : pas une entrée des bots
+      var mode = S.tradingMode; if (MODES.indexOf(mode) < 0) return null;
+      var sd = pos.side === 'long' ? 1 : pos.side === 'short' ? -1 : 0;
+      if (!sd || P.d !== sd) return null;                                  // pris contre leur décision : pas leur stratégie
+      var pas = P.pas || (mode === 'sim' ? (pos._tf || null) : pasMode(mode));
+      if (!pas) return null;
+      var net = num(R.net), now = Date.now();
+      var Rg = registre(), M = Rg.m[mode], k = cle(pos.pair, pas, pos.side);
+      var s = M[k] || (M[k] = { pair: pos.pair, pas: pas, sens: pos.side, n: 0, g: 0, net: 0, net2: 0, dur: 0, nd: 0, cap: 0, nc: 0, c: 0, t0: now, b: {}, V: 0, nv: 0, st: 'étude' });
+      s.n = num(s.n) + 1; if (net > 0) s.g = num(s.g) + 1;
+      s.net = r3(num(s.net) + net); s.net2 = r3(num(s.net2) + net * net); s.c = r3(num(s.c) + Math.abs(num(P.C))); s.t = now;
+      var t0 = num(pos.openedAt), ms = TF_MS[pas];
+      if (t0 > 0 && ms > 0 && now >= t0) { s.dur = r3(num(s.dur) + (now - t0) / ms); s.nd = num(s.nd) + 1; }
+      var cap = perteMax(pos); if (cap !== null) { s.cap = r3(num(s.cap) + cap); s.nc = num(s.nc) + 1; }
+      if (!s.b || typeof s.b !== 'object') s.b = {};
+      Object.keys(P.b).forEach(function (b) {
+        var pb = P.b[b]; if (!pb || pb.o !== sd) return;                   // il a soutenu CE trade (vote dans son sens)
+        var x = Array.isArray(s.b[b]) ? s.b[b] : (s.b[b] = [0, 0, 0]);
+        x[0] = num(x[0]) + 1; x[1] = r3(num(x[1]) + net); if (pb.W !== undefined) x[2] = r3(Math.max(0, num(pb.W)));
+      });
+      var avant = s.st || 'étude'; vote(s);
+      if (s.st !== avant) {
+        var rs = resume(s, k, mode), sg = function (x, d) { return (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(d); };
+        journal('🧭', 'Stratégie ' + NOM_MODE[mode] + ' · ' + s.pair + ' ' + lab(pas) + ' ' + String(s.sens).toUpperCase() + ' · '
+          + (s.st === 'gardée' ? 'GARDÉE' : s.st === 'écartée' ? 'ÉCARTÉE' : 'remise à l\'étude') + ' par le vote des bots (' + s.nv + ' bot(s), ' + sg(s.V, 2) + ') · '
+          + rs.n + ' trade(s), net moyen ' + sg(rs.netMoyen, 2) + ' % après frais' + (rs.duree !== null ? ', tenue ' + rs.duree.toFixed(1) + ' bougie(s)' : '')
+          + (rs.perteMax !== null ? ', perte max ' + rs.perteMax.toFixed(1) + ' %' : ''), mode);
+      }
+      return s;
+    } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
+  }
+
+  // Lecture (étapes 3 et 4, bancs, connecteur) : les stratégies d'un mode, gardées d'abord, puis par net moyen après frais
+  function liste(mode) {
+    var R = (typeof S !== 'undefined' && S) ? S.bdStrat : null, M = R && R.m && R.m[mode];
+    if (!M || typeof M !== 'object') return [];
+    return Object.keys(M).map(function (k) { return resume(M[k], k, mode); })
+      .sort(function (x, y) { return (STATUTS[y.statut] - STATUTS[x.statut]) || (num(y.netMoyen) - num(x.netMoyen)) || (y.n - x.n); });
+  }
+
+  // ENVELOPPES de 12b (une fois chacune ; l'originale reste sous ._avant)
+  function branche() {
+    var n = 0;
+    try {
+      var j0 = window._bdJuge;
+      if (typeof j0 === 'function' && !j0._st) {
+        var j1 = function (pos, pnlUsd, pnlPct) { var R = j0.apply(this, arguments); try { if (R) note(pos, R); } catch (e) {} return R; };
+        j1._st = true; j1._avant = j0; window._bdJuge = j1; n++;
+      }
+      var p0 = window._bdPhoto;
+      if (typeof p0 === 'function' && !p0._st) {
+        var p1 = function (pair, side) { return enrichit(p0.apply(this, arguments), pair); };
+        p1._st = true; p1._avant = p0; window._bdPhoto = p1; n++;
+      }
+    } catch (e) {}
+    return n;
+  }
+  branche();
+
+  if (typeof window !== 'undefined') {
+    window._strat = { V: '20261213k', note: note, vote: vote, liste: liste, perteMax: perteMax, enrichit: enrichit, branche: branche, actif: actif, cle: cle };
+  }
+  if (typeof setInterval === 'function') setInterval(function () { branche(); }, 20000);   // 12b chargé après coup (ordre des scripts changé) : branché dès qu'il est là
+})();
