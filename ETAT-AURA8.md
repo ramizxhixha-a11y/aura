@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 13/12 14:55 UTC : serveur 20261213h, AUTO, AA / EV / RE en play, ARMÉ, 222,03 €, EV 2 306,82 $ sans position, RE 0 trade, AA rouvre)
+## 1. L'app (*app* 13/12 16:05 UTC : serveur et deux écrans en 20261213i, AUTO, AA / EV / RE en play, ARMÉ, 222,06 €, RE 0 trade, AA sur vraies bougies)
 - **go AA réelle** (13/12, 20261213i, S37) : l'AA tourne sur les VRAIES bougies Binance au pas du RE (02 `_aaReelle`, 08 projection ; plus de bougie ni de prix fabriqués) et NOTE de nouveau, dans SON registre (12b `S.bdRegleAA`, sauvé) : ni T$, ni sièges, ni bilans EV / RE (règle du 10/12 : le cerveau à un pas) ; 03 n'apprend toujours pas de l'AA. Pause après perte = la leçon dite (12b `_bdLecon`, 09c). Débrancher : `S.aaReelle = 0`. `banc-aa-reelle.js`, `rejeu/sonde_aa_reelle.js`.
 - **go cartes AA** (13/12, 20261213h, S36) : le plafond du jour (10e4, 40 en CALM, sans mesure) ne frappe plus la décision des bots (12b `_bdTient`, entrée `bot:'commun'`) ; barre « Bots » (07 `_acBotsBar`) ; courbe au prix en direct (09f3 `_ac2Spark`).
 - **go écrans miroir** (13/12, 20261213b–c, S8b) : carte Analyse repeinte par 19c `RENDUS` (données du serveur).
