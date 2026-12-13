@@ -4017,7 +4017,8 @@ function _acSigma(ps) {
     const cv = sd ? Number(sd.cv) : NaN;
     if (!isFinite(cv) || cv < 0) return { txt: '— σ', title: 'Volatilité : pas assez de bougies pour la mesurer' };
     const n = Math.min(20, ps.candles.length);
-    return { txt: '~' + (cv * 100).toFixed(2) + '% σ', title: 'Volatilité de la paire : écart-type des ' + n + ' dernières clôtures ÷ prix moyen (σ / μ), sur les bougies du mode affiché · régime ' + (sd.regime || '—') };
+    const pc = cv * 100;   // [20261213g] sous 0,1 % (bougies courtes de l'AA, paires calmes) : 3 décimales — sinon « 0.00 » cachait une vraie mesure
+    return { txt: '~' + (pc >= 0.1 ? pc.toFixed(2) : pc.toFixed(3)) + '% σ', title: 'Volatilité de la paire : écart-type des ' + n + ' dernières clôtures ÷ prix moyen (σ / μ), sur les bougies du mode affiché · régime ' + (sd.regime || '—') };
   } catch (e) { return { txt: '— σ', title: 'Volatilité : non mesurée' }; }
 }
 

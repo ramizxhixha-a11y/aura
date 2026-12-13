@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213f`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213g`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d : vrai manifeste + icônes (*test* `banc-icone-gsm.js`) ; Rams 21:09 : « l'affichage de l'appli c'est bon » ; *app* 12/12 21:48 : téléphone (app installée) en 20261212d, mêmes chiffres que le serveur (détail : `rejeu/suivi-archive.md`).
 
 ## Ordres ouverts (à reprendre en premier)
-- **S35** · 13/12 13:57 · « Toute a droite du nombre des traides est afficher approximativement 0.00 ơ cela corresponde a quoi est pk c'est dans yout Led cartes figer pareil? Vérifie e corriges dans toutes les carte . » → **EN COURS** · cause (*code*) : `ps.atr`, jamais écrit → 0,00 % partout. 20261213f : σ ÷ prix des 20 dernières clôtures (08 calcStdDev) ; *test* sonde 30/30. RESTE : tes deux écrans.
+- **S35** · 13/12 13:57 · « Toute a droite du nombre des traides est afficher approximativement 0.00 ơ cela corresponde a quoi est pk c'est dans yout Led cartes figer pareil? Vérifie e corriges dans toutes les carte . » → **EN COURS** · cause (*code*) : `ps.atr`, jamais écrit → 0,00 % partout. 20261213f–g : σ ÷ prix des 20 dernières clôtures (08 calcStdDev), 3 décimales sous 0,1 % ; *test* sonde 30/30. RESTE : tes deux écrans.
 - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune correspond a quoi sur les cartes a voir aussi a mieux les disposer ? » → **FAIT** · 20261213d–e : côte à côte ; le jaune = la décision des bots de la paire (*app* 12:50 UTC, deux écrans ; archive).
 - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c : chaque appareil garde son emoji (*test* M5).
 - **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · cause mesurée (*app*, `rejeu/bilan_jour.py`) : l'EV au jour jugée sur ses clôtures de 15 min → 0 trade du jour en 6,5 j ; retiré en 20261213a (*test* `banc-bilan-jour.js`). RESTE : tablette, téléphone ; décision du 14/12 00:00 UTC (détail : archive).

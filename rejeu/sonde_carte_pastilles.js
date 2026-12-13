@@ -61,7 +61,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
       if (!card || !p24 || !sig || !name) return { p, manque: true };
       const rc = card.getBoundingClientRect(), r24 = p24.getBoundingClientRect(), rs = sig.getBoundingClientRect(), rn = name.getBoundingClientRect();
       const vol = document.getElementById('ac2_vol_' + k), ps = S.pairStates[p];
-      let attendu = null; try { const sd = calcStdDev(ps.candles); attendu = sd ? '~' + (sd.cv * 100).toFixed(2) + '% σ' : '— σ'; } catch (e) {}
+      let attendu = null; try { const sd = calcStdDev(ps.candles); attendu = sd ? '~' + (sd.cv * 100 >= 0.1 ? (sd.cv * 100).toFixed(2) : (sd.cv * 100).toFixed(3)) + '% σ' : '— σ'; } catch (e) {}
       return { p, texte24: p24.textContent.trim(), texteSig: sig.textContent.trim(), clsSig: sig.className, titreSig: sig.title || '', texteVol: vol ? vol.textContent.trim() : null, attenduVol: attendu, visible: rc.width > 0,
         chevauche: ov(r24, rs), coupe24: p24.scrollWidth > p24.clientWidth + 1, surNom: ov(r24, rn) || ov(rs, rn),
         horsCarte: !(inn(r24, rc) && inn(rs, rc)), largeurCarte: Math.round(rc.width) };
@@ -96,7 +96,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     // [GO SIGMA CARTE · 13/12/2026] la pastille σ = la volatilité mesurée de la paire (08 calcStdDev sur ps.candles) ; témoin : l'avant = « ~0.00% σ » partout
     R(`${ecran.nom} · TÉMOIN σ : AVANT, « ~0.00% σ » sur toutes les cartes`, av.m.every(c => c.texteVol === '~0.00% σ'), av.m.map(c => c.texteVol));
     R(`${ecran.nom} · APRÈS : σ de chaque carte = σ / μ des 20 dernières clôtures de SA paire`, ap.m.every(c => c.texteVol && c.texteVol === c.attenduVol), ap.m.map(c => [c.p, c.texteVol, c.attenduVol]));
-    R(`${ecran.nom} · APRÈS : σ différent d'une paire à l'autre, jamais 0,00 % (BTC « ${sg(ap, 'BTC/USDT').texteVol} »)`, new Set(ap.m.map(c => c.texteVol)).size > 1 && ap.m.every(c => c.texteVol !== '~0.00% σ'), ap.m.map(c => c.texteVol));
+    R(`${ecran.nom} · APRÈS : σ différent d'une paire à l'autre, jamais 0,00 % (BTC « ${sg(ap, 'BTC/USDT').texteVol} »)`, new Set(ap.m.map(c => c.texteVol)).size > 1 && ap.m.every(c => c.texteVol !== '~0.00% σ' && c.texteVol !== '~0.000% σ'), ap.m.map(c => c.texteVol));
     R(`${ecran.nom} · APRÈS : 0 erreur de page`, ap.perr.length === 0, ap.perr);
   }
   await browser.close();

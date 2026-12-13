@@ -1,4 +1,4 @@
-# ÉTAT-AURA8 — 13/12/2026 (sigma carte ; go vote carte ; carte pastilles) — token `20261213f` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 13/12/2026 (sigma carte ; go vote carte ; carte pastilles) — token `20261213g` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
