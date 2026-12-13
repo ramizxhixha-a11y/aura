@@ -337,7 +337,7 @@
   }
   var RENDUS = [   // la page affichée, comme le fait 08 simTick sur le cerveau (cadences comprises) ; [page, tous les n trames, fonctions]
     [0, 1, ['renderHomePrices', 'updateMarketMood', 'updateActionBricks']], [0, 2, ['renderPositions', 'renderActionsGrid', 'renderPairPnl', 'updatePairBricks', 'updateManBricks', '_updateAutoBarCounters']],
-    [0, 4, ['renderHome', 'updateFiscalMini']], [0, 5, ['drawSparkline']], [1, 1, ['patchAgentCards']], [1, 5, ['renderAgents']], [2, 2, ['renderMarket']],
+    [0, 4, ['renderHome', 'updateFiscalMini', 'ac2UpdateXIndTous']], [0, 5, ['drawSparkline']],   // [GO ÉCRANS MIROIR · 13/12/2026] + la carte « Paramètres & Analyse » (09f3), comme 08 tous les 4 battements [1, 1, ['patchAgentCards']], [1, 5, ['renderAgents']], [2, 2, ['renderMarket']],
     [3, 2, ['patchGovCards']], [4, 5, ['renderChain']], [-1, 2, ['_updateCloseAllBadge']], [-1, 10, ['_chainBadge']]];
   function rendre() {
     if (document.hidden) return;

@@ -240,14 +240,21 @@ function ac2UpdateXInd(pair) {
   if (volVal && volFill) {
     const recentCandles = (ps.candles || []).slice(-24);
     const vSum          = recentCandles.reduce((s, c) => s + (c.v || 0), 0);
-    const v             = vSum > 0 ? vSum * (ps.price || 1) : ((ps.price || 1) * 1000 * (0.5 + Math.random()));
-    const display       = v >= 1e9 ? (v/1e9).toFixed(1) + 'B'
+    // [GO ÉCRANS MIROIR · 13/12/2026] plus de volume INVENTÉ : sans volume dans les bougies, l'ancien code tirait un nombre au hasard —
+    // différent sur chaque appareil et à chaque peinture. Désormais « — » : rien n'est affiché qui ne vienne des bougies (celles du serveur sur un écran).
+    if (!(vSum > 0)) {
+      volVal.textContent = '—';
+      volFill.style.width = '0%';
+    } else {
+      const v           = vSum * (ps.price || 1);
+      const display     = v >= 1e9 ? (v/1e9).toFixed(1) + 'B'
                         : v >= 1e6 ? (v/1e6).toFixed(1) + 'M'
                         : v >= 1e3 ? (v/1e3).toFixed(0) + 'K'
                         : v.toFixed(0);
-    volVal.textContent = '$' + display;
-    const pct = Math.min(100, Math.max(15, (v / ((ps.price || 1) * 1e5)) * 100));
-    volFill.style.width = pct + '%';
+      volVal.textContent = '$' + display;
+      const pct = Math.min(100, Math.max(15, (v / ((ps.price || 1) * 1e5)) * 100));
+      volFill.style.width = pct + '%';
+    }
   }
 
   // ── RSI 14 (calcul Wilder avec lissage exponentiel) ──
@@ -326,6 +333,14 @@ function ac2UpdateXInd(pair) {
   }
 }
 window.ac2UpdateXInd = ac2UpdateXInd;
+// [GO ÉCRANS MIROIR · 13/12/2026] toutes les paires d'un coup, pour l'écran (19c RENDUS, page d'accueil, tous les 4 trames de la vue du serveur) :
+// la MÊME peinture que le serveur fait tous les 4 battements (08 simTick), sur les MÊMES données (bougies, trades, prix du serveur, posés par le lien).
+// Avant : sur un écran, la carte « Paramètres & Analyse » n'était peinte qu'à sa création (07 renderActionsGrid) — RSI, volume, momentum, régime,
+// streak et courbe restaient ceux de l'ouverture de l'app, différents sur la tablette et le téléphone. Affichage seul : rien n'est écrit dans S.
+function ac2UpdateXIndTous() {
+  try { Object.keys(PAIRS).forEach(function (p) { try { ac2UpdateXInd(p); } catch (e) {} }); } catch (e) {}
+}
+window.ac2UpdateXIndTous = ac2UpdateXIndTous;
 
 
 // ──────────────────────────────────────────────────────────────────────
