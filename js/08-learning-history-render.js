@@ -3554,19 +3554,7 @@ function resolvePairCycle(pair, ps) {
   const ks = (S.realKillSwitch && S.realKillSwitch[pair]) || null;
   if (ks && ks.paused) return;
 
-  // [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] LE RE CHOISIT SON PAS : une paire qui a une stratégie « prête pour le RE » et prouvée au coût Bitvavo
-  // (12d _strat.pourRE, LONG : au comptant) décide sur le pas de cette stratégie ; une position du RE prise sur une stratégie garde son pas jusqu'à
-  // sa fermeture. Sinon : le pas du RE, comme avant. Pendant la décision, 02 _getActiveRealTimeframe rend ce pas (window._reStratCtx), rendu à la fin.
-  let _stP = null;
-  try {
-    // relecture séparée : une position du RE (ou un achat demandé à Bitvavo, 19g) SANS stratégie garde le pas du RE jusqu'à sa fermeture — sa gestion
-    // (Timeout, signal inversé, TP / SL à l'échelle du pas) ne passe jamais au pas d'une stratégie
-    const _op = (S.openPositions || []).find(p => p && p.pair === pair);
-    const _dm = (window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null;
-    if (_op || _dm) _stP = (_op && _op._stratPas) || (!_op && _dm && _dm._stratPas) || null;
-    else if (window._strat && typeof window._strat.pourRE === 'function') { const _st = window._strat.pourRE(pair, 'long'); if (_st && _st.pas) _stP = _st.pas; }
-  } catch (e) { _stP = null; }
-  const tf = _stP || S.realTimeframe || '15m';
+  const tf = S.realTimeframe || '15m';
   const arr = (S.realCandles && S.realCandles[pair] && S.realCandles[pair][tf]) || [];
 
   // [1b-a · 14/09/2026] FRAÎCHEUR AVANT « nouvelle bougie close » (même ordre que la porte EV, 10g) : une série
@@ -3597,7 +3585,6 @@ function resolvePairCycle(pair, ps) {
   S.realPairCycle[pair] = closedTs;
 
   // Tout va bien → exécuter le cycle bot sur ce signal de bougie fermée
-  if (_stP) { const _c0 = window._reStratCtx; window._reStratCtx = _stP; try { return _resolvePairCycleCore(pair, ps); } finally { window._reStratCtx = _c0; } }   // [ÉTAPE 4]
   return _resolvePairCycleCore(pair, ps);
 }
 if(typeof resolvePairCycle==='function') window.resolvePairCycle = resolvePairCycle;

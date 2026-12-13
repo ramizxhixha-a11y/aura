@@ -2893,7 +2893,7 @@ function _aaPas(pair) {
 }
 window._aaPas = _aaPas;
 function _getActiveRealTimeframe() {
-  if (S.tradingMode === 'real') return (typeof window !== 'undefined' && window._reStratCtx) || S.realTimeframe || '15m';   // [GO ORGANISATION · ÉTAPE 4 · 13/12/2026] le pas de la stratégie que le RE a choisie pour CETTE paire, pendant sa décision (08)
+  if (S.tradingMode === 'real') return S.realTimeframe || '15m';
   if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';
   if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return (typeof window !== 'undefined' && window._aaPasCtx) || S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE ; [GO INTERVALLE · 13/12/2026] pendant la décision d'une paire : SON pas (08 resolvePairCycle)
   return '15m';

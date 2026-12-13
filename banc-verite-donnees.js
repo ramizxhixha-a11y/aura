@@ -50,7 +50,7 @@ T('S1 · 02 : filtre outlier = _rcOutlier (référence = dernier prix accepté <
   assert.ok(c.includes("(now - ref.ts) < 300000 && Math.abs(price - ref.px) / ref.px > 0.02"));
 });
 T('S2 · 10g et 08 : le test de fraîcheur (stalenessThreshold + refetch) PRÉCÈDE « closedTs <= lastSeenTs »', () => {
-  for (const [f, s, fn] of [[F10G, s10g, 'function _resolvePaperRealCycle(pair, ps) {'], [F08, s08, 'const tf = _stP || S.realTimeframe || \'15m\';']   /* [GO ORGANISATION · ÉTAPE 4] le RE décide au pas de sa stratégie (_stP) */]) {
+  for (const [f, s, fn] of [[F10G, s10g, 'function _resolvePaperRealCycle(pair, ps) {'], [F08, s08, 'const tf = S.realTimeframe || \'15m\';']]) {
     const body = codeStrict(s.slice(s.indexOf(fn)));   // hors commentaires (les commentaires 1b-a citent l'ancien ordre)
     const iFresh = body.indexOf('dataAge > stalenessThreshold'), iClosed = body.indexOf('closedTs <= lastSeenTs'), iFetch = body.indexOf('_fetchAndBootstrapRealCandles(pair, tf)');
     assert.ok(iFresh > 0 && iClosed > 0 && iFetch > 0, f);
