@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 13/12 18:16 UTC : serveur en 20261213k (75 scripts, 0 erreur), registre `S.bdStrat` présent ; écrans pas rouverts depuis (j / i) ; AUTO, AA / EV / RE en play, ARMÉ, 222,03 €, RE 0 trade)
+## 1. L'app (*app* 13/12 18:56 UTC : serveur en 20261213l (75 scripts, 0 erreur), `S.bdStrat` présent ; GSM et tablette en k à 18:40, pas rouverts ; AUTO, AA / EV / RE en play, ARMÉ, 222,03 €, RE 0 trade)
 - **Affichage GSM** (13/12, 20261213l, S39) : un fichier local (CSS / JS) perdu au chargement → la page se recharge seule (3 essais par version ; serveur : dit, jamais rechargé) — garde en ligne `#auraGardeChargement` en tête du HTML.
 - **go organisation** (13/12, S38) : étape 1 (20261213j) l'AA choisit le pas de CHAQUE paire par sa volatilité (02 `_pasVolatil` / `_aaPas`), ni celui de l'EV ni du RE ; 📐. Étape 2 (20261213k) : la STRATÉGIE = mode · paire · pas · sens (entrée = décision des bots), net après frais, durée tenue, perte max (10f `_slPct0`) ; les bots votent pour la garder (12d `S.bdStrat`, 🧭) — rien ne décide encore avec. Étapes 3–5 : `REPRISE-ORGANISATION.md` (`travail/organisation`).
 - **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`, 08) ; elle note dans SON registre (12b `S.bdRegleAA`) — ni T$, ni sièges, ni EV / RE ; pause = leçon dite (12b `_bdLecon`). `S.aaReelle = 0` débranche.
