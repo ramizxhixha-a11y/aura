@@ -43,7 +43,7 @@
 - *test* `rejeu/sonde_carte_pastilles.js` 30/30 (rendu et mesure dans le même tour : σ de chaque carte = celui de SA paire, différent d'une paire à l'autre, jamais 0,00 % ; TÉMOIN : l'avant = « ~0.00% σ » partout). Retouche `sigma-carte`.
 - [x] *app* 13/12 13:12 UTC (20261213f, deux écrans, AA) : un σ par paire (XRP 0,03 %, ADA 0,06 %, PEPE 0,09 %…) mais AVAX, BNB « ~0.00% » : en AA les bougies durent quelques secondes, σ < 0,005 % → arrondi à 0,00.
 - [x] 20261213g : sous 0,1 %, 3 décimales (« ~0.004% σ ») — plus jamais un faux zéro ; retouche `sigma-carte-2`, sonde 30/30.
-- [ ] *app* : vu sur la tablette et le téléphone en 20261213g.
+- [x] *app* 13/12 13:24 UTC : serveur, tablette et téléphone en 20261213g ; tablette (AA) : BTC 0,001 %, ETH 0,005 %, SOL 0,010 %, DOGE 0,025 %, ADA 0,054 %, DOT 0,083 %, BNB 0,000 % (bougies AA quasi plates) ; 0 texte coupé, 0 erreur ; DOC_V 20261213g sur raw et Pages.
 
 ## GO VOTE CARTE (la pastille jaune d'une carte paire = la décision des bots de la paire) — token `20261213e` — Rams (13/12 13:32 « Go », sur le remède de CARTE PASTILLES) · SUIVI S34 · registre n° 146 fermé
 - Avant (*code* 07 ~4650 ; *app* 13/12 11:45 UTC) : moyenne de `a.score` de TOUS les agents → « +0.01 » sur les 11 cartes, ne disait rien de la paire.
