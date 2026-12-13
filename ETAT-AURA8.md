@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 13/12 22:23 UTC : serveur en m, 0 erreur ; AA 4 positions, EV / RE 0 ; ARMÉ, 216,91 € ; 0 stratégie prête (1 en étude) ; GSM m, tablette l)
+## 1. L'app (*app* 13/12 23:07 UTC : serveur en n, 0 erreur ; AA 4 positions, EV / RE 0 ; ARMÉ, 216,92 € ; 0 stratégie prête (3 en étude) ; GSM m, tablette l)
 - **Affichage GSM** (13/12, 20261213l, S39) : un fichier local (CSS / JS) perdu au chargement → la page se recharge seule (3 essais ; le serveur : signalé, jamais rechargé) — `#auraGardeChargement`.
 - **go organisation** (S38) : 1 (j) l'AA choisit le pas de chaque paire (02 `_aaPas`) ; 2 (k) stratégie = mode · paire · pas · sens au net après frais, votée (12d `S.bdStrat`) ; 3 (m) l'école ouvre sur la décision des bots (10f `_ecoleBots`, 0,03 = 12b VETO), leçons par pas (12b `surPas`), portes proposée → prête pour le RE ; 4 (n) LE RE CHOISIT : 12d `pourRE` = une prête, rejouée à sa politique, prouvée 2 fois au coût Bitvavo, LONG, non perdue en RE ; 08 décide sur son pas, 10f `_reStratOK` ouvre, tient `_thX`, stop = perte max / 2 ; 12d `retient` 📗/📕. Sans prête : rien ne change. Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`, `S.bdStrat.on = 0`.
 - **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`, 08) ; elle note dans SON registre (12b `S.bdRegleAA`) — ni T$, ni sièges, ni EV / RE ; pause = leçon dite (12b `_bdLecon`). `S.aaReelle = 0` débranche.
