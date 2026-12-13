@@ -390,7 +390,7 @@ const scen = {
 const mutants = [
   ['fibmoyen', 'le Bot Fibonacci prend au départ le poids des seuls bots qui pèsent (celui du meilleur)', 'if (!r0.sansEquipe && !r0.muet) { sw += Math.max(0, r0.W); nw++; }', 'if (!r0.sansEquipe && !r0.muet && r0.W > 0) { sw += r0.W; nw++; }'],
   ['fibmoyen', 'le Bot Fibonacci ne pèse rien au départ (il ne compte pas dans la décision)', 'r1.W = nw > 0 ? sw / nw : 0;', 'r1.W = 0;'],
-  ['fibevolue', 'les lectures du Bot Fibonacci ne sont jamais jugées (il n\'évolue pas)', 'if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w);', ''],
+  ['fibevolue', 'les lectures du Bot Fibonacci ne sont jamais jugées (il n\'évolue pas)', 'if (vl) note(ligneLect(botId, String(x[0])).j, vl.s, vl.w, PJ);', ''],   // [GO ORGANISATION · ÉTAPE 3] la note porte le pas (PJ) à l'école
   ['fit', 'le T$ d\'un disciple assis est de nouveau recalculé par la mesure', 'f1._bd = true; f1._avant = f0; G._fitCurrent = f1; n++;', 'n++;'],
   ['evo', 'l\'Évolueur recycle de nouveau un disciple assis', 'if (a && assis(a.id)) return false;', ''],
   ['seuilrepli', 'le seuil appris note la décision d\'avant (repli)', 'if (d && d.repli && FRAIS[pair]) return false;', ''],

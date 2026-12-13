@@ -256,14 +256,29 @@ function _resolvePairCycleCore(pair, ps) {
   const _thL  = (typeof _thLevel === 'function') ? _thLevel() : null;
   const _thOn = (_thL !== null);
   const _boostHand = (S._convBoost || 0);
-  const _boost = _thOn ? 0 : _boostHand;
-  const _gates = _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
+  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] L'ÉCOLE OUVRE SUR LA DÉCISION DES BOTS. À l'école réelle (AA sur vraies bougies), quand les BOTS décident
+  // (12b, pas de repli), la décision commune non muette suffit à ouvrir : |C| ≥ 0,03 (12b VETO : en dessous, une voix « ne dit rien »). Les portes posées
+  // à la main (0,35 / 0,25 / 0,18 ; plancher 0,30 ; 0,15) étaient faites pour l'ancienne échelle du consensus ; la décision des bots en reste loin.
+  // Mesuré (*app*, backup du serveur 13/12 21:11 UTC rejoué dans la vraie page, rejeu/mesure_ecole_pas.js) : |C| de 0,005 à 0,10 sur les 11 paires
+  // → l'école n'a plus ouvert un trade de 17:15 à 21:11 UTC, donc plus rien appris, plus aucune stratégie (12d) à proposer. L'école est virtuelle (Rams
+  // 21/11 : « c'est un système de simulation, bloquer […] ça ne sert à rien ») ; elle doit trader pour apprendre. Restent : le gain net après frais
+  // (_gainNet ≥ _minNetGain), les ajustements par contexte (expectancy, éco, heatmap, news, diversification), le capital, l'entonnoir 09c.
+  // EV et RE : inchangés. Débrancher (réversible) : S.bdRegleAA.ouvre = 0.
+  const _ecoleBots = (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true && !!_dcR && _dcR.mode === 'bots' && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0));
+  const _VOIX_ECOLE = 0.03;   // 12b VETO
+  const _boost = (_thOn || _ecoleBots) ? 0 : _boostHand;
+  const _gates = _ecoleBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
   // [S3+ · 03/09/2026, NET 06/09/2026] PORTE D'EXPECTANCY PAR PAIRE — le système possédait l'historique
   // de chaque paire sans le consulter à l'ouverture (PEPE : 114 trades, −17,9$, rouvert sans cesse).
   // Les 20 dernières clôtures de LA paire, dans LE mode courant, décident — NETTES de frais (source unique
   // 10e6 : brut % de la mise − coût aller-retour taker+slippage×2 + funding×3) : expectancy nette < 0
   // → la paire doit prouver +0,10 de conviction en plus. Même déclencheur que la demi-mise 09c.
   // Moins de 10 clôtures = neutre. Une paire qui perd NET doit convaincre davantage.
+  // [GO ORGANISATION · ÉTAPE 3 · 13/12/2026] à l'école, l'histoire nette de la paire se lit sur SON terrain : les seules clôtures prises depuis que la paire
+  // décide sur son pas actuel (ps._pasDepuis, posé ici au 1er passage puis à chaque changement de pas, sauvé avec la paire ; filtre : 10e6). Mesuré (backup 13/12 21:11 UTC) :
+  // les 11 paires portaient une expectancy négative (−0,01 à −0,60 % net) faite sur 5 min et bougies fabriquées → +0,10 et +0,12 de conviction exigés
+  // sur 1 h. Moins de 10 clôtures sur le terrain : neutre, comme partout (10e6).
+  if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };   // lu par 10e6 _pairNetExpectancy (école)
   const _netExp     = _pairNetExpectancy(ps, pair);   // [GO RÉEL · 07/12/2026] + la paire : en RE, coût Bitvavo de CETTE paire
   const _expPenalty = (_netExp && _netExp.netPct < 0) ? 0.10 : 0;
   // [P1 · 05/09/2026] BRIQUE 1 DU PONT — BONUS DE DIVERSIFICATION : si le pari candidat
@@ -378,7 +393,7 @@ function _resolvePairCycleCore(pair, ps) {
     return;
   }
 
-  if(action==='hold' || effectiveConviction < 0.15) {
+  if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette
     // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)
     if(_ecoMalus > 0 && finalSignalWithMem !== 0 && !convGate && dirGate &&
        effectiveConviction >= (_gates.conv + _expPenalty + _heatDelta + _newsDelta - _corrBonus - _boost)) _ecoMalusTrace(pair, _ecoG);
@@ -481,7 +496,7 @@ function _resolvePairCycleCore(pair, ps) {
     _pairGood  = _pairExp > 0.03;
   }
   window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);
-  const _convFloor = ((_thOn ? _thL : 0.30) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
+  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
   // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)
   const _corrDecisive = _corrBonus > 0 && (
     effectiveConviction < (_gates.conv + _expPenalty + _ecoMalus + _heatDelta + _newsDelta - _boost) ||
