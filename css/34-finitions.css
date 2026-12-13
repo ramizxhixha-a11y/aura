@@ -30,3 +30,14 @@ html body #gdnFab .gdnDot { min-width: 17px; height: 17px; font-size: 11px; top:
 
 /* n° 92 · le poids de chaque facteur du score */
 #fundamentalPanel .mk-w { font-size: 11px; font-weight: 400; color: var(--t3); margin-left: 4px; }
+
+/* [GO CARTE PASTILLES · 13/12/2026] carte d'une paire (07) : le score des agents (jaune) et la variation 24 h (rouge / vert) étaient
+   superposés en haut à droite (24 h posée en absolu par 05 / 19, coupée à 58–62 px : « −1.5… »). Les deux sont désormais dans la ligne
+   du nom, côte à côte à droite, étiquetées, jamais coupées ; sur une carte étroite elles passent sous le nom au lieu de se chevaucher. */
+.action-card-pair { flex-wrap: wrap; row-gap: 4px; column-gap: 8px; }
+.action-card-pair .ac-pair-name { flex: 0 1 auto; min-width: 0; }
+.action-card-pair .ac-pair-badges { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }
+.action-card-pair .ac-change24 { position: static; top: auto; right: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; line-height: 1.2; }
+.action-card-pair .ac-change24::after { content: ' 24h'; font-size: .8em; font-weight: 600; opacity: .7; }
+.action-card-pair [id^="ac2_sig_"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }
+.action-card-pair [id^="ac2_sig_"]::before { content: 'agents '; font-size: .8em; font-weight: 600; opacity: .7; }

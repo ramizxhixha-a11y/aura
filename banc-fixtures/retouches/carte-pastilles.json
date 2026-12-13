@@ -1,0 +1,22 @@
+{
+"js/07-v90-mode-bunker-sos.js": [
+[
+"        <div class=\"action-glow\"></div>\n        <!-- (la pastille 24 h n'est plus posée ici en absolu : elle est dans la ligne du nom, ci-dessous — go carte pastilles) -->\n",
+"        <div class=\"action-glow\"></div>\n        <!-- Badge 24h change — absolu top-right -->\n        <div class=\"ac-change24\"\n             id=\"ac2_pnl24_${pairKey}\"\n             style=\"background:${p24>=0?'rgba(0,232,122,.12)':'rgba(255,61,107,.12)'};color:${p24>=0?'var(--up)':'var(--down)'};\">\n          ${p24>=0?'+':''}${p24.toFixed(2)}%\n        </div>\n"
+],
+[
+"\n        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : score des agents (jaune) et variation du prix sur 24 h.\n             [GO CARTE PASTILLES · 13/12/2026] Rams : « les chiffres superposés rouge et jaune … à voir aussi à mieux les disposer ».\n             Avant : la pastille 24 h était posée en absolu en haut à droite (05/19/21b) et le score des agents, poussé au bout\n             de cette ligne, tombait dessous (les deux superposés, 24 h coupée « −1.5… »). Maintenant les deux sont dans la ligne,\n             étiquetées (css/34-finitions.css), jamais coupées ; mêmes id, mêmes setters (07 l. ~4250, ~4648, ~5171). -->\n        <div class=\"action-card-pair\">",
+"\n        <!-- Ligne 1 : Nom de la paire + signal LMSR -->\n        <div class=\"action-card-pair\">"
+],
+[
+"          <span class=\"ac-pair-name\" style=\"color:${cfg.color};\">${pair}</span>\n          <span class=\"ac-pair-badges\">\n            <span id=\"ac2_sig_${pairKey}\" class=\"ac-pair-lmsr\" title=\"Score moyen des agents (tous les agents, même chiffre sur chaque carte)\">${(()=>{const _n=(S.agents||[]).length, _s=_n?S.agents.reduce((t,a)=>t+(a.score||0),0)/_n:0; return (_s>=0?'+':'')+_s.toFixed(2);})()}</span>\n            <span class=\"ac-change24\"\n                  id=\"ac2_pnl24_${pairKey}\"\n                  title=\"Variation du prix sur 24 h\"\n                  style=\"background:${p24>=0?'rgba(0,232,122,.12)':'rgba(255,61,107,.12)'};color:${p24>=0?'var(--up)':'var(--down)'};\">${p24>=0?'+':''}${p24.toFixed(2)}%</span>\n          </span>\n        </div>",
+"          <span class=\"ac-pair-name\" style=\"color:${cfg.color};\">${pair}</span>\n          <span id=\"ac2_sig_${pairKey}\" class=\"ac-pair-lmsr\">${pct>=50?'↑':'↓'}${pct.toFixed(0)}%</span>\n        </div>"
+]
+],
+"css/34-finitions.css": [
+[
+"\n/* [GO CARTE PASTILLES · 13/12/2026] carte d'une paire (07) : le score des agents (jaune) et la variation 24 h (rouge / vert) étaient\n   superposés en haut à droite (24 h posée en absolu par 05 / 19, coupée à 58–62 px : « −1.5… »). Les deux sont désormais dans la ligne\n   du nom, côte à côte à droite, étiquetées, jamais coupées ; sur une carte étroite elles passent sous le nom au lieu de se chevaucher. */\n.action-card-pair { flex-wrap: wrap; row-gap: 4px; column-gap: 8px; }\n.action-card-pair .ac-pair-name { flex: 0 1 auto; min-width: 0; }\n.action-card-pair .ac-pair-badges { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; flex-shrink: 0; }\n.action-card-pair .ac-change24 { position: static; top: auto; right: auto; max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; line-height: 1.2; }\n.action-card-pair .ac-change24::after { content: ' 24h'; font-size: .8em; font-weight: 600; opacity: .7; }\n.action-card-pair [id^=\"ac2_sig_\"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }\n.action-card-pair [id^=\"ac2_sig_\"]::before { content: 'agents '; font-size: .8em; font-weight: 600; opacity: .7; }\n",
+""
+]
+]
+}

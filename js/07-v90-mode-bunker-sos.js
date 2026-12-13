@@ -4035,17 +4035,22 @@ function renderActionsGrid() {
       const pVolAtr = ps.atr || 0;
       el.innerHTML = `
         <div class="action-glow"></div>
-        <!-- Badge 24h change — absolu top-right -->
-        <div class="ac-change24"
-             id="ac2_pnl24_${pairKey}"
-             style="background:${p24>=0?'rgba(0,232,122,.12)':'rgba(255,61,107,.12)'};color:${p24>=0?'var(--up)':'var(--down)'};">
-          ${p24>=0?'+':''}${p24.toFixed(2)}%
-        </div>
+        <!-- (la pastille 24 h n'est plus posée ici en absolu : elle est dans la ligne du nom, ci-dessous — go carte pastilles) -->
 
-        <!-- Ligne 1 : Nom de la paire + signal LMSR -->
+        <!-- Ligne 1 : Nom de la paire · à droite, côte à côte : score des agents (jaune) et variation du prix sur 24 h.
+             [GO CARTE PASTILLES · 13/12/2026] Rams : « les chiffres superposés rouge et jaune … à voir aussi à mieux les disposer ».
+             Avant : la pastille 24 h était posée en absolu en haut à droite (05/19/21b) et le score des agents, poussé au bout
+             de cette ligne, tombait dessous (les deux superposés, 24 h coupée « −1.5… »). Maintenant les deux sont dans la ligne,
+             étiquetées (css/34-finitions.css), jamais coupées ; mêmes id, mêmes setters (07 l. ~4250, ~4648, ~5171). -->
         <div class="action-card-pair">
           <span class="ac-pair-name" style="color:${cfg.color};">${pair}</span>
-          <span id="ac2_sig_${pairKey}" class="ac-pair-lmsr">${pct>=50?'↑':'↓'}${pct.toFixed(0)}%</span>
+          <span class="ac-pair-badges">
+            <span id="ac2_sig_${pairKey}" class="ac-pair-lmsr" title="Score moyen des agents (tous les agents, même chiffre sur chaque carte)">${(()=>{const _n=(S.agents||[]).length, _s=_n?S.agents.reduce((t,a)=>t+(a.score||0),0)/_n:0; return (_s>=0?'+':'')+_s.toFixed(2);})()}</span>
+            <span class="ac-change24"
+                  id="ac2_pnl24_${pairKey}"
+                  title="Variation du prix sur 24 h"
+                  style="background:${p24>=0?'rgba(0,232,122,.12)':'rgba(255,61,107,.12)'};color:${p24>=0?'var(--up)':'var(--down)'};">${p24>=0?'+':''}${p24.toFixed(2)}%</span>
+          </span>
         </div>
 
         <!-- Ligne 2 : WR · trades · σ -->
