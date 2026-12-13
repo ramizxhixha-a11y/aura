@@ -1,12 +1,13 @@
-# REPRISE — go organisation (S38, Rams 13/12 17:54 + 18:13) — branche travail/organisation, base 343dc58
+# REPRISE — go organisation (S38, Rams 13/12 17:54 + 18:13) — branche travail/organisation, base 343dc58 ; main 20261213j fusionné
 Rams : « les modes AA et EV n'étudient pas les mêmes bougies (pour éviter les doublons) ; chaque mode trade de son côté simultanément pour accumuler
 stratégies et apprentissages divers, au final nourrir le RE pour qu'il sache comparer et décider » ; « AA donne ses meilleures stratégies votées, EV les
 compare et garde les plus pertinentes, RE compare avec sa stratégie votée et celles de l'AA et de l'EV, décide, tient le cycle choisi jusqu'au bout
 (sauf perte max), retient l'erreur ou la raison » ; « stratégies à étudier : ouvertures des marchés intercontinentaux qui se chevauchent à des heures
 précises, volatilité > 2 % sur différentes paires ; Fibonacci » ; « une organisation complète, coordonnée et évolutive ».
 Étapes (une livraison chacune, dans cet ordre) :
-- [ ] 1 · CHAQUE MODE SON TERRAIN : l'AA choisit son pas (5 min → 24 h, jamais celui de l'EV ni du RE) — le plus court dont le mouvement médian d'une
-      bougie couvre les frais aller-retour (02 _aaTf) ; libellé de la courbe et journal 📐 le disent.
+- [x] 1 · CHAQUE MODE SON TERRAIN : l'AA choisit son pas (5 min → 24 h, jamais celui de l'EV ni du RE) — le plus court dont le mouvement médian d'une
+      bougie couvre les frais aller-retour (02 _pasVolatil / _aaPas) ; libellé et journal 📐 le disent.
+      LIVRÉ 20261213j (4e5d009) ; *app* 13/12 17:41 UTC : DOT, PEPE à 15 min, les autres à 1 h.
 - [ ] 2 · LA STRATÉGIE = un objet : paire, pas, entrée (décision des bots), durée tenue, perte max ; enregistrée par mode avec son net après frais ; les
       bots votent pour la garder (12b).
 - [ ] 3 · PORTES : AA → EV (gagnante après frais, seuil appris / Wilson) ; EV compare avec ses meilleures ; EV → RE sur des trades NOUVEAUX.
