@@ -89,7 +89,7 @@ function _abFmtPx(pair, px) {
 window._abFmtPx = _abFmtPx;
 // % de la carte : le vrai 24 h en direct (EV / RE) ; AA (prix simulés) : la variation simulée d'avant
 function _abChg24(pair, ps) {
-  if (S.tradingMode !== 'sim' && typeof _ref24Pct === 'function') { const v = _ref24Pct(pair, ps.price); if (v !== null && isFinite(v)) return { v: v, real: true }; }
+  if ((S.tradingMode !== 'sim' || (typeof _aaReelle === 'function' && _aaReelle())) && typeof _ref24Pct === 'function') { const v = _ref24Pct(pair, ps.price); if (v !== null && isFinite(v)) return { v: v, real: true }; }   // [GO AA RÉELLE · 13/12/2026] l'AA réelle : le vrai 24 h aussi
   return { v: Number(ps.pnl24h) || 0, real: false };
 }
 // P&L en direct d'une position (exposition × variation ; perte bornée à la mise propre, comme closePosition)

@@ -568,7 +568,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
   try {
     _bg = _behavGateForOpen(pair);
     if (_bg.veto) {
-      const _why = _bg.reason;
+      const _why = _bg.reason + ((_bg.coolLeftMin > 0 && typeof window._bdLecon === 'function') ? window._bdLecon(pair) : '');   // [GO AA RÉELLE · 13/12/2026] la pause dit la leçon de la perte (12b)
       if (!S.brainLog) S.brainLog = [];
       S.brainLog.unshift({ ts: Date.now(), pair, event: 'BEHAV', side, reason: _why });
       if (S.brainLog.length > 30) S.brainLog.length = 30;
