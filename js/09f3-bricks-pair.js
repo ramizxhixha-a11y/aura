@@ -183,56 +183,8 @@ function ac2UpdateXInd(pair) {
   // Extraction des closes depuis les bougies (source de données NEXUS)
   const closes = (ps.candles || []).map(c => c.c).filter(v => typeof v === 'number');
 
-  // ── Sparkline ──
-  const spark = document.getElementById('ac2_spark_' + k);
-  if (spark && closes.length >= 5) {
-    const ph  = closes.slice(-20);
-    const W   = spark.clientWidth  || 300;
-    const H   = spark.clientHeight || 28;
-    const DPR = window.devicePixelRatio || 1;
-    spark.width  = W * DPR;
-    spark.height = H * DPR;
-
-    const x = spark.getContext('2d');
-    x.scale(DPR, DPR);
-    x.clearRect(0, 0, W, H);
-
-    const mn  = Math.min(...ph);
-    const mx  = Math.max(...ph);
-    const rng = mx - mn || 1;
-    const cfg = PAIRS[pair] || { color: '#38d4f5' };
-
-    const grad = x.createLinearGradient(0, 0, 0, H);
-    grad.addColorStop(0, cfg.color + '40');
-    grad.addColorStop(1, cfg.color + '00');
-
-    // Remplissage dégradé
-    x.beginPath();
-    ph.forEach((p, i) => {
-      const px = (i / (ph.length - 1)) * W;
-      const py = H - ((p - mn) / rng) * (H - 2) - 1;
-      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
-    });
-    x.lineTo(W, H);
-    x.lineTo(0, H);
-    x.closePath();
-    x.fillStyle = grad;
-    x.fill();
-
-    // Ligne supérieure avec glow
-    x.beginPath();
-    ph.forEach((p, i) => {
-      const px = (i / (ph.length - 1)) * W;
-      const py = H - ((p - mn) / rng) * (H - 2) - 1;
-      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
-    });
-    x.strokeStyle  = cfg.color;
-    x.lineWidth    = 1.5;
-    x.shadowColor  = cfg.color;
-    x.shadowBlur   = 6;
-    x.stroke();
-    x.shadowBlur   = 0;
-  }
+  // ── Sparkline ── [GO CARTES AA · 13/12/2026] dessinée par _ac2Spark (ci-dessous) : les 20 dernières bougies + le prix en direct au bout
+  _ac2Spark(pair);
 
   // ── Volume ──
   const volVal  = document.getElementById('ac2_volval_'  + k);
@@ -341,6 +293,74 @@ function ac2UpdateXIndTous() {
   try { Object.keys(PAIRS).forEach(function (p) { try { ac2UpdateXInd(p); } catch (e) {} }); } catch (e) {}
 }
 window.ac2UpdateXIndTous = ac2UpdateXIndTous;
+
+// [GO CARTES AA · 13/12/2026] Rams (13/12 15:15) : « sur la courbe plus bas, pas assez fluides les mises à jour, et le côté droit indique 20P : cela
+// correspond à quoi ». « 20P » = 20 points : les clôtures des 20 dernières bougies de la paire, dans le mode affiché. Avant (*code*) : la courbe n'était
+// repeinte que tous les 4 trames (≈ 4 s, 19c RENDUS / 08 tous les 4 battements), en segments droits, sans le prix en direct, et l'étiquette « 20P »
+// cachait son bout. Désormais : même matière (ps.candles du serveur, l'écran ne calcule rien d'autre), + le prix en direct au bout quand il a bougé
+// depuis la dernière clôture ; tracé lissé (courbes entre les milieux des points, chaque point de la courbe reste un vrai prix) ; repeinte à CHAQUE trame
+// de la vue (1 s) mais seulement si un prix a changé ; au-dessus, en clair : « Prix · 20 bougies <pas du mode> » et la variation sur la courbe.
+function _ac2SparkPas() {   // le pas des bougies du mode affiché, en clair (AA : bougies fabriquées de l'école, une toutes les 3 s à l'écran — 08 simTick)
+  const m = S.tradingMode;
+  if (m === 'sim') return "d'école";
+  const tf = m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m');
+  return ({ '5m': 'de 5 min', '15m': 'de 15 min', '1h': "d'1 h", '4h': 'de 4 h', '1j': "d'1 jour" })[tf] || ('de ' + tf);
+}
+function _ac2Spark(pair) {
+  const k = pair.replace('/', '_');
+  const ps = S.pairStates && S.pairStates[pair];
+  const spark = document.getElementById('ac2_spark_' + k);
+  if (!ps || !spark) return false;
+  const ph = (ps.candles || []).slice(-20).map(c => c && c.c).filter(v => typeof v === 'number' && isFinite(v));
+  const live = Number(ps.price);
+  if (ph.length && isFinite(live) && live > 0 && live !== ph[ph.length - 1]) ph.push(live);   // le prix en direct au bout de la courbe
+  const chgEl = document.getElementById('ac2_sparkchg_' + k), lblEl = document.getElementById('ac2_sparklbl_' + k);
+  const lbl = 'Prix · ' + Math.min(20, (ps.candles || []).length) + ' bougies ' + _ac2SparkPas();
+  if (lblEl && lblEl.textContent !== lbl) { lblEl.textContent = lbl; lblEl.title = 'La courbe : clôtures des ' + Math.min(20, (ps.candles || []).length) + ' dernières bougies de la paire (mode affiché) et, au bout, le prix en direct'; }
+  if (ph.length < 5) { if (chgEl) chgEl.textContent = '—'; return false; }
+  const W = spark.clientWidth, H = spark.clientHeight || 28;
+  if (!(W > 0) || !(H > 0)) return false;   // carte repliée ou cachée : rien à peindre (elle le sera à la trame où elle se montre)
+  const sig = W + '|' + H + '|' + ph.join(',');
+  if (spark.dataset.sig === sig) return false;   // rien n'a bougé depuis la dernière peinture
+  spark.dataset.sig = sig;
+  const chg = (ph[ph.length - 1] - ph[0]) / ph[0] * 100;
+  if (chgEl && isFinite(chg)) {
+    const t = (chg >= 0 ? '+' : '') + (Math.abs(chg) >= 0.1 ? chg.toFixed(2) : chg.toFixed(3)) + ' %';
+    if (chgEl.textContent !== t) chgEl.textContent = t;
+    chgEl.style.color = chg > 0 ? 'var(--up)' : chg < 0 ? 'var(--down)' : 'var(--t3)';
+    chgEl.title = 'Variation du prix sur la courbe (première clôture → prix en direct)';
+  }
+  const DPR = window.devicePixelRatio || 1;
+  if (spark.width !== Math.round(W * DPR)) spark.width = Math.round(W * DPR);
+  if (spark.height !== Math.round(H * DPR)) spark.height = Math.round(H * DPR);
+  const x = spark.getContext('2d');
+  x.setTransform(DPR, 0, 0, DPR, 0, 0);
+  x.clearRect(0, 0, W, H);
+  const mn = Math.min(...ph), mx = Math.max(...ph), rng = (mx - mn) || 1;
+  const cfg = PAIRS[pair] || { color: '#38d4f5' };
+  const pts = ph.map((p, i) => [(i / (ph.length - 1)) * W, H - 2 - ((p - mn) / rng) * (H - 4)]);
+  const trace = () => {   // lissé : courbe quadratique d'un milieu au suivant, passant par chaque point comme sommet de contrôle
+    x.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) { const mxp = (pts[i][0] + pts[i + 1][0]) / 2, myp = (pts[i][1] + pts[i + 1][1]) / 2; x.quadraticCurveTo(pts[i][0], pts[i][1], mxp, myp); }
+    x.lineTo(pts[pts.length - 1][0], pts[pts.length - 1][1]);
+  };
+  const grad = x.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, cfg.color + '40');
+  grad.addColorStop(1, cfg.color + '00');
+  x.beginPath(); trace(); x.lineTo(W, H); x.lineTo(0, H); x.closePath(); x.fillStyle = grad; x.fill();
+  x.beginPath(); trace();
+  x.strokeStyle = cfg.color; x.lineWidth = 1.5; x.lineJoin = 'round'; x.lineCap = 'round';
+  x.shadowColor = cfg.color; x.shadowBlur = 6; x.stroke(); x.shadowBlur = 0;
+  const e = pts[pts.length - 1];   // le point du prix en direct
+  x.beginPath(); x.arc(Math.min(W - 2.5, e[0]), e[1], 2.2, 0, Math.PI * 2); x.fillStyle = cfg.color; x.fill();
+  return true;
+}
+// toutes les cartes, à chaque trame de la vue (19c RENDUS) : seules celles dont un prix a bougé sont repeintes
+function ac2SparkTous() {
+  try { Object.keys(PAIRS).forEach(function (p) { try { _ac2Spark(p); } catch (e) {} }); } catch (e) {}
+}
+window._ac2Spark = _ac2Spark;
+window.ac2SparkTous = ac2SparkTous;
 
 
 // ──────────────────────────────────────────────────────────────────────

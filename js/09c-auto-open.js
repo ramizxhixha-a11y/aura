@@ -1014,7 +1014,9 @@ function autoOpenPosition(pair, side, stakeOverride) {
     pnlUsdt:       null,
     fee:           null,
     ts:            Date.now(),
-    time:          nowStr()
+    time:          nowStr(),
+    // [GO CARTES AA · 13/12/2026] ouverture décidée par les BOTS (12b, même battement) : marquée comme celles de 04 — le plafond du jour (10e4) ne la compte pas
+    ...((!(typeof window !== 'undefined' && window._openingBot) && typeof _behavParBots === 'function' && _behavParBots(pair)) ? { bot: 'commun' } : {})
   });
   if (ps.trades.length > 100) ps.trades.splice(0, ps.trades.length - 100);
 

@@ -4022,6 +4022,39 @@ function _acSigma(ps) {
   } catch (e) { return { txt: '— σ', title: 'Volatilité : non mesurée' }; }
 }
 
+// [GO CARTES AA · 13/12/2026] Rams (13/12 15:15) : « Top 3 agents, pourquoi pas plus, et ils sont figés et indiquent 0.00 tout à droite ? ».
+// Cause (*code*) : la barre « Top » prenait les 3 ANALYSTES de S.agents au plus fort |score × fitness| — la même liste sur les 11 cartes (rien de la
+// paire), des analystes qui ne votent plus depuis le 11/12 (12b : seuls les bots votent) et dont le score moyen tombait à +0.00. Désormais : LES BOTS
+// de la décision commune de CETTE paire, dans le mode affiché — tous (la flotte + Fibonacci), lus dans ps._bd.bots (12b decide, écrit par le serveur,
+// porté aux écrans par la vue : l'écran ne calcule rien). Rangés par ce qu'ils pèsent dans la décision (poids × vote), couleur = leur sens (vert achat,
+// rouge vente, gris : ne donne pas de sens), pâle = ne pèse pas encore (pas de bilan). À droite : ▲ bots qui achètent · ▼ bots qui vendent (ceux qui
+// pèsent). Aucun seuil posé à la main.
+function _acBotsBar(pair, ps) {
+  const lab = ({ sim: 'AA', paperReal: 'EV', real: 'RE' })[S.tradingMode] || '';
+  const d = ps && ps._bd, off = !!(S.bdRegle && S.bdRegle.on === 0);
+  const B = (d && d.bots && typeof d.bots === 'object') ? d.bots : null;
+  if (off || !B) return { html: '', txt: '—', col: 'var(--t3)', title: 'Bots de la décision commune (' + lab + ') : ' + (off ? 'règle bots / disciples débranchée' : 'pas encore de décision des bots sur cette paire') };
+  const ids = (typeof _DISCIPLE_BOTS !== 'undefined' && Array.isArray(_DISCIPLE_BOTS) && _DISCIPLE_BOTS.length) ? _DISCIPLE_BOTS.filter(id => B[id]) : Object.keys(B);
+  const rows = ids.map(id => {
+    const r = B[id] || {}, a = (S.agents || []).find(x => x && x.id === id) || {};
+    const W = Number(r.W) || 0, V = Number(r.V) || 0, o = Number(r.o) || 0;
+    return { id, W: isFinite(W) ? W : 0, V: isFinite(V) ? V : 0, o, emoji: a.emoji || '🤖', name: String(a.name || id).replace(/"/g, ''), muet: !!r.muet };
+  });
+  rows.sort((x, y) => (Math.abs(y.W * y.V) - Math.abs(x.W * x.V)) || (y.W - x.W));
+  let up = 0, dn = 0;
+  rows.forEach(r => { if (r.W > 0 && r.o > 0) up++; else if (r.W > 0 && r.o < 0) dn++; });
+  const html = rows.map(r => {
+    const col = r.o > 0 ? 'var(--up)' : r.o < 0 ? 'var(--down)' : 'var(--t3)';
+    const bg  = r.o > 0 ? 'rgba(0,232,122,.15)' : r.o < 0 ? 'rgba(255,61,107,.15)' : 'rgba(136,153,187,.1)';
+    const sens = r.o > 0 ? 'achat' : r.o < 0 ? 'vente' : (r.muet ? 'ne lit rien ici' : 'pas de sens');
+    const t = r.name + ' · ' + sens + ' · vote ' + (r.V >= 0 ? '+' : '') + r.V.toFixed(2) + ' · poids ' + r.W.toFixed(2) + (r.W > 0 ? '' : ' (ne pèse pas encore)');
+    return '<span class="ac-agent-dot' + (r.W > 0 ? '' : ' ac-bot-leger') + '" style="background:' + bg + ';color:' + col + ';border-color:' + col + ';" title="' + t + '">' + r.emoji + '</span>';
+  }).join('');
+  const pesent = rows.filter(r => r.W > 0).length;
+  return { html, txt: '▲' + up + ' ▼' + dn, col: up > dn ? 'var(--up)' : dn > up ? 'var(--down)' : 'var(--pur)',
+    title: 'Bots de la décision commune sur cette paire (' + lab + ') : ' + up + ' achètent, ' + dn + ' vendent, sur ' + pesent + ' qui pèsent (' + rows.length + ' bots)' + (d.repli ? ' · aucun bot n\'a encore de poids : la décision d\'avant reste en service' : '') };
+}
+
 function renderActionsGrid() {
   const grid = document.getElementById('actionsGrid');
   if(!grid) return;
@@ -4106,20 +4139,24 @@ function renderActionsGrid() {
         <!-- Prix courant -->
         <div class="action-card-price" id="ac2_px_${pairKey}">${priceStr}</div>
 
-        <!-- Top agents + score consensus -->
-        <div class="ac-agents-bar" id="ac2_agbar_${pairKey}">
-          <span class="ac-agents-bar-label">Top</span>
-          <span id="ac2_agdots_${pairKey}" style="display:flex;gap:3px;flex:1;overflow:hidden;"></span>
-          <span id="ac2_agscore_${pairKey}" style="font-family:var(--font-mono);font-size:8px;font-weight:700;color:var(--pur);white-space:nowrap;">+0.00</span>
+        <!-- [GO CARTES AA · 13/12/2026] les BOTS de la décision commune de CETTE paire (avant : « Top » = 3 analystes, mêmes sur toutes les cartes, +0.00) — 07 _acBotsBar -->
+        <div class="ac-agents-bar" id="ac2_agbar_${pairKey}" title="${_acBotsBar(pair, ps).title}">
+          <span class="ac-agents-bar-label">Bots</span>
+          <span id="ac2_agdots_${pairKey}" style="display:flex;flex-wrap:wrap;gap:3px;flex:1;min-width:0;">${_acBotsBar(pair, ps).html}</span>
+          <span id="ac2_agscore_${pairKey}" style="font-family:var(--font-mono);font-size:8px;font-weight:700;color:${_acBotsBar(pair, ps).col};white-space:nowrap;">${_acBotsBar(pair, ps).txt}</span>
         </div>
 
         <!-- Suggestion bot (mode MANUEL uniquement) -->
         <div id="ac2_suggest_${pairKey}" style="display:none;"></div>
 
-        <!-- v7.12 · SPARKLINE prix récent -->
+        <!-- v7.12 · SPARKLINE prix récent — [GO CARTES AA · 13/12/2026] « 20P » (= 20 points, posé sur le bout de la courbe) remplacé par une ligne en clair
+             au-dessus : ce que montre la courbe et sa variation ; la courbe est peinte par 09f3 _ac2Spark (prix en direct au bout, à chaque trame) -->
+        <div class="ac-spark-top">
+          <span class="ac-volbar-lbl" id="ac2_sparklbl_${pairKey}">Prix · 20 bougies</span>
+          <span class="ac-volbar-val" id="ac2_sparkchg_${pairKey}">—</span>
+        </div>
         <div class="ac-sparkline">
           <canvas id="ac2_spark_${pairKey}"></canvas>
-          <span class="ac-sparkline-tag">20P</span>
         </div>
 
         <!-- v7.12 · VOLUME 24H bar -->
@@ -4416,20 +4453,16 @@ function renderActionsGrid() {
         }
       }
 
-      // Top 3 agents with highest |score*fitness| contribution
+      // [GO CARTES AA · 13/12/2026] les bots de la décision commune de CETTE paire (07 _acBotsBar) — avant : les 3 analystes au plus fort |score × fitness|,
+      // les mêmes sur les 11 cartes, moyenne +0.00 ; repeint seulement quand ça change (pas de DOM réécrit à chaque trame)
       if(agDotsEl && agScEl) {
-        const ranked = [...S.agents].filter(a=>!a.isBot&&!a.isMeta)
-          .sort((a,b) => Math.abs((b.score||0)*(b.fitness||1)) - Math.abs((a.score||0)*(a.fitness||1)))
-          .slice(0,3);
-        const avgScore = ranked.reduce((s,a)=>s+(a.score||0),0) / Math.max(1,ranked.length);
-        agDotsEl.innerHTML = ranked.map(a => {
-          const sc = a.score||0;
-          const col = sc>0.1?'var(--up)':sc<-0.1?'var(--down)':'var(--t3)';
-          const bg  = sc>0.1?'rgba(0,232,122,.15)':sc<-0.1?'rgba(255,61,107,.15)':'rgba(136,153,187,.1)';
-          return `<span class="ac-agent-dot" style="background:${bg};color:${col};border-color:${col};" title="${a.name} · ${(sc>=0?'+':'')+sc.toFixed(2)}">${a.emoji}</span>`;
-        }).join('');
-        agScEl.textContent = (avgScore>=0?'+':'') + avgScore.toFixed(2);
-        agScEl.style.color = avgScore>0.1?'var(--up)':avgScore<-0.1?'var(--down)':'var(--pur)';
+        const _bb = _acBotsBar(pair, ps), _bar = document.getElementById('ac2_agbar_'+pairKey), _lbl = _bar && _bar.querySelector('.ac-agents-bar-label');
+        if (agDotsEl.dataset.sig !== _bb.html) { agDotsEl.innerHTML = _bb.html; agDotsEl.dataset.sig = _bb.html; }
+        if (agScEl.textContent !== _bb.txt) agScEl.textContent = _bb.txt;
+        if (agScEl.style.color !== _bb.col) agScEl.style.color = _bb.col;
+        if (_bar && _bar.title !== _bb.title) _bar.title = _bb.title;
+        if (_lbl && _lbl.textContent !== 'Bots') _lbl.textContent = 'Bots';
+        if (agDotsEl.style.flexWrap !== 'wrap') { agDotsEl.style.flexWrap = 'wrap'; agDotsEl.style.overflow = ''; agDotsEl.style.minWidth = '0'; }
       }
 
       // ── Live countdown timer — based on ps.lastAction (last BOT decision) ──

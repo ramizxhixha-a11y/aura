@@ -41,3 +41,13 @@ html body #gdnFab .gdnDot { min-width: 17px; height: 17px; font-size: 11px; top:
 .action-card-pair .ac-change24::after { content: ' 24h'; font-size: .8em; font-weight: 600; opacity: .7; }
 .action-card-pair [id^="ac2_sig_"] { margin-left: 0; padding: 3px 7px; border-radius: 7px; font-family: var(--font-mono); font-weight: 800; white-space: nowrap; line-height: 1.2; }
 .action-card-pair [id^="ac2_sig_"]::before { content: 'bots '; font-size: .8em; font-weight: 600; opacity: .7; }   /* [GO VOTE CARTE · 13/12/2026] la pastille montre la décision commune des bots de la paire (07 _acVoteBots) */
+
+/* [GO CARTES AA · 13/12/2026] carte d'une paire (07) : la barre « Bots » montre TOUS les bots de la décision commune de la paire (07 _acBotsBar),
+   sur deux lignes si la carte est étroite (avant : 3 analystes, coupés au-delà) ; un bot qui ne pèse pas encore (pas de bilan) est pâle.
+   La courbe de prix : sa ligne en clair au-dessus (« Prix · 20 bougies … » et la variation), à la place de « 20P » posé sur le bout de la courbe. */
+.ac-agents-bar [id^="ac2_agdots_"] { flex-wrap: wrap; row-gap: 3px; min-width: 0; overflow: visible; }
+.ac-agents-bar .ac-agent-dot.ac-bot-leger { opacity: .38; }
+.ac-agents-bar [id^="ac2_agscore_"] { margin-left: 6px; flex-shrink: 0; }
+.ac-spark-top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 6px 0 -2px; padding: 0 2px; }
+.ac-spark-top .ac-volbar-lbl { min-width: 0; }
+.ac-spark-top .ac-volbar-val { flex-shrink: 0; white-space: nowrap; font-family: var(--font-mono); font-weight: 700; }

@@ -97,11 +97,24 @@ function _behavVerdict(pairStates, pair, regime, now, opts) {
 }
 
 // Porte d'ouverture (consommateur unique : 09c, après le veto ECO ; plafond de mise avant l'anti-négatif).
+// [GO CARTES AA · 13/12/2026] Rams (13/12 15:15) : « pourquoi 40 trades par jour max ? pourquoi pas plus ? ». *app* 13/12 14:10 UTC : l'AA à 40
+// ouvertures, plus rien ouvert de la journée (brainLog : « Plafond journalier · 40 ouverture(s) … régime CALM, max 40 » sur BTC, XRP, DOGE, PEPE, LINK,
+// ETH, consensus 58 à 74 %) → toutes les cartes « HOLD », mise $0. Cause (*code*) : depuis le 27/09 (04 « DÉCISION COMMUNE ») aucun bot n'ouvre seul —
+// chaque ouverture automatique passe par la décision commune (10f), que ce plafond prenait pour « le cerveau » ; depuis le 11/12 (12b) cette décision est
+// celle des BOTS. Or ce plafond n'a jamais été fait pour eux (27/09 : « il ne compte plus et ne bloque plus les trades des bots »), et 40 / 80 n'ont pas
+// de mesure (posés le 06/09 ; le cerveau d'alors n'avait jamais dépassé 26 ouvertures / jour). Désormais : quand les bots TIENNENT la décision de la paire
+// à ce battement (12b _bdTient : leur décision fraîche, hors repli), l'ouverture est la leur → pas de plafond du jour, dans les trois modes (mêmes bots ;
+// le RE garde SA porte : le seuil appris, 10f). Restent : le refroidissement de 15 min après une perte et la mise ≤ mise précédente (pour tous), et le
+// plafond du jour pour une décision qui n'est pas celle des bots (repli 12b, règle débranchée). Réversible : S.bdRegle.on = 0 rend l'ancien comportement.
+function _behavParBots(pair) {
+  try { return (S && S.bdRegle && S.bdRegle.on === 0) ? false : (typeof window !== 'undefined' && typeof window._bdTient === 'function' && window._bdTient(pair) === true); } catch (e) { return false; }
+}
 function _behavGateForOpen(pair) {
   const regime = (typeof detectMarketRegime === 'function') ? detectMarketRegime() : 'calm';
   const pairStates = (typeof S !== 'undefined' && S && S.pairStates) ? S.pairStates : null;
-  const bot = (typeof window !== 'undefined' && window._openingBot) || null;   // [PLAFOND DU CERVEAU · 27/09/2026] posé par 04 le temps d'une ouverture de bot
+  const bot = (typeof window !== 'undefined' && window._openingBot) || (_behavParBots(pair) ? 'commun' : null);   // [PLAFOND DU CERVEAU · 27/09/2026] posé par 04 le temps d'une ouverture de bot ; [GO CARTES AA · 13/12/2026] « commun » : la décision des bots (12b)
   return _behavVerdict(pairStates, pair, regime, Date.now(), bot ? { bot: bot } : null);
 }
+window._behavParBots = _behavParBots;
 window._behavVerdict = _behavVerdict;
 window._behavGateForOpen = _behavGateForOpen;
