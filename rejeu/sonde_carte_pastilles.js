@@ -8,6 +8,7 @@
 // Témoin : l'AVANT doit montrer le chevauchement (sinon la mesure ne voit rien — CLAUDE.md 10).
 // [GO VOTE CARTE · 13/12/2026] + la pastille jaune = la décision des bots de CETTE paire (ps._bd posé comme le serveur le porte) ; témoin : l'avant
 //   montrait le même chiffre sur toutes les cartes.
+// [GO SIGMA CARTE · 13/12/2026] + la pastille σ = σ / μ des 20 dernières clôtures de la paire (avant : ps.atr jamais écrit → « ~0.00% σ » partout).
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
 const { chromium } = require('playwright');
@@ -50,6 +51,7 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
   });
   await page.waitForTimeout(2500);
   const m = await page.evaluate(() => {
+    try { renderActionsGrid(); } catch (e) {}   // rendu et mesure dans le même tour : les bougies AA bougent toutes les quelques secondes
     const ov = (a, b) => !(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5);
     const inn = (a, c) => a.left >= c.left - 0.5 && a.right <= c.right + 0.5 && a.top >= c.top - 0.5 && a.bottom <= c.bottom + 0.5;
     return Object.keys(PAIRS).map(p => {
@@ -58,7 +60,9 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
       const name = card && card.querySelector('.ac-pair-name');
       if (!card || !p24 || !sig || !name) return { p, manque: true };
       const rc = card.getBoundingClientRect(), r24 = p24.getBoundingClientRect(), rs = sig.getBoundingClientRect(), rn = name.getBoundingClientRect();
-      return { p, texte24: p24.textContent.trim(), texteSig: sig.textContent.trim(), clsSig: sig.className, titreSig: sig.title || '', visible: rc.width > 0,
+      const vol = document.getElementById('ac2_vol_' + k), ps = S.pairStates[p];
+      let attendu = null; try { const sd = calcStdDev(ps.candles); attendu = sd ? '~' + (sd.cv * 100).toFixed(2) + '% σ' : '— σ'; } catch (e) {}
+      return { p, texte24: p24.textContent.trim(), texteSig: sig.textContent.trim(), clsSig: sig.className, titreSig: sig.title || '', texteVol: vol ? vol.textContent.trim() : null, attenduVol: attendu, visible: rc.width > 0,
         chevauche: ov(r24, rs), coupe24: p24.scrollWidth > p24.clientWidth + 1, surNom: ov(r24, rn) || ov(rs, rn),
         horsCarte: !(inn(r24, rc) && inn(rs, rc)), largeurCarte: Math.round(rc.width) };
     });
@@ -89,6 +93,10 @@ async function mesure(browser, ROOT, PORT, ecran, tag) {
     R(`${ecran.nom} · APRÈS : BTC = décision des bots de BTC « −0.08 » en rouge`, sg(ap, 'BTC/USDT').texteSig === '-0.08' && /pill-down/.test(sg(ap, 'BTC/USDT').clsSig) && /6 bot\(s\) sur 10/.test(sg(ap, 'BTC/USDT').titreSig), sg(ap, 'BTC/USDT'));
     R(`${ecran.nom} · APRÈS : ETH = « +0.40 » en vert`, sg(ap, 'ETH/USDT').texteSig === '+0.40' && /pill-up/.test(sg(ap, 'ETH/USDT').clsSig), sg(ap, 'ETH/USDT'));
     R(`${ecran.nom} · APRÈS : XRP en repli = « — », dit dans le titre`, sg(ap, 'XRP/USDT').texteSig === '—' && /décision d'avant/.test(sg(ap, 'XRP/USDT').titreSig), sg(ap, 'XRP/USDT'));
+    // [GO SIGMA CARTE · 13/12/2026] la pastille σ = la volatilité mesurée de la paire (08 calcStdDev sur ps.candles) ; témoin : l'avant = « ~0.00% σ » partout
+    R(`${ecran.nom} · TÉMOIN σ : AVANT, « ~0.00% σ » sur toutes les cartes`, av.m.every(c => c.texteVol === '~0.00% σ'), av.m.map(c => c.texteVol));
+    R(`${ecran.nom} · APRÈS : σ de chaque carte = σ / μ des 20 dernières clôtures de SA paire`, ap.m.every(c => c.texteVol && c.texteVol === c.attenduVol), ap.m.map(c => [c.p, c.texteVol, c.attenduVol]));
+    R(`${ecran.nom} · APRÈS : σ différent d'une paire à l'autre, jamais 0,00 % (BTC « ${sg(ap, 'BTC/USDT').texteVol} »)`, new Set(ap.m.map(c => c.texteVol)).size > 1 && ap.m.every(c => c.texteVol !== '~0.00% σ'), ap.m.map(c => c.texteVol));
     R(`${ecran.nom} · APRÈS : 0 erreur de page`, ap.perr.length === 0, ap.perr);
   }
   await browser.close();

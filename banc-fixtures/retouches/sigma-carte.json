@@ -1,0 +1,16 @@
+{
+"js/07-v90-mode-bunker-sos.js": [
+[
+"\n// [GO SIGMA CARTE · 13/12/2026] Rams (13/12 13:57) : « ~0.00 % σ … pourquoi c'est dans toutes les cartes figé pareil ? vérifie et corrige dans\n// toutes les cartes ». Cause (*code*) : la pastille lisait ps.atr, que rien n'écrit (déjà vu le 05/10 : 10h, 07 _calcBotTpSl) → 0,00 % partout, toujours.\n// Désormais : la VOLATILITÉ de la paire que les bots lisent — σ / prix moyen des 20 dernières clôtures (08 calcStdDev, = getTechSignals().raw.stddev.cv,\n// lu par 09c, 10e6 et le régime faible / normal / élevé), sur les bougies du mode affiché que le serveur porte aux écrans (ps.candles). « — σ » sans\n// bougies (moins de 3). Rien d'autre ne change : ps.atr reste tel quel pour ses autres lecteurs (07 _calcBotTpSl, 04 : replis).\nfunction _acSigma(ps) {\n  try {\n    const sd = (ps && Array.isArray(ps.candles) && typeof calcStdDev === 'function') ? calcStdDev(ps.candles) : null;\n    const cv = sd ? Number(sd.cv) : NaN;\n    if (!isFinite(cv) || cv < 0) return { txt: '— σ', title: 'Volatilité : pas assez de bougies pour la mesurer' };\n    const n = Math.min(20, ps.candles.length);\n    return { txt: '~' + (cv * 100).toFixed(2) + '% σ', title: 'Volatilité de la paire : écart-type des ' + n + ' dernières clôtures ÷ prix moyen (σ / μ), sur les bougies du mode affiché · régime ' + (sd.regime || '—') };\n  } catch (e) { return { txt: '— σ', title: 'Volatilité : non mesurée' }; }\n}\n\nfunction renderActionsGrid() {",
+"\nfunction renderActionsGrid() {"
+],
+[
+"          </span>\n          <span class=\"ac-volatility\" id=\"ac2_vol_${pairKey}\" title=\"${_acSigma(ps).title}\">${_acSigma(ps).txt}</span>\n        </div>",
+"          </span>\n          <span class=\"ac-volatility\" id=\"ac2_vol_${pairKey}\">~${(pVolAtr*100).toFixed(2)}% σ</span>\n        </div>"
+],
+[
+"      if(trcEl) trcEl.innerHTML = ps.totalTrades + ' <span style=\"font-size:7px;opacity:.7;\">trades</span>';\n      if(volEl) { const _sg = _acSigma(ps); if (volEl.textContent !== _sg.txt) volEl.textContent = _sg.txt; if (volEl.title !== _sg.title) volEl.title = _sg.title; }   // [GO SIGMA CARTE · 13/12/2026] la volatilité mesurée de la paire (avant : ps.atr, jamais écrit → 0,00 % partout)\n",
+"      if(trcEl) trcEl.innerHTML = ps.totalTrades + ' <span style=\"font-size:7px;opacity:.7;\">trades</span>';\n      if(volEl) volEl.textContent = '~' + ((ps.atr||0)*100).toFixed(2) + '% σ';\n"
+]
+]
+}

@@ -4006,6 +4006,21 @@ function _acVoteBots(pair, ps) {
     title: 'Décision commune des bots sur cette paire (' + lab + ') : ' + (C >= 0 ? '+' : '') + C.toFixed(2) + ' (de −1 vente à +1 achat) · ' + (d.n || 0) + ' bot(s) sur ' + nb + ' donnent un sens' + (h ? ' · décidée à ' + h : '') };
 }
 
+// [GO SIGMA CARTE · 13/12/2026] Rams (13/12 13:57) : « ~0.00 % σ … pourquoi c'est dans toutes les cartes figé pareil ? vérifie et corrige dans
+// toutes les cartes ». Cause (*code*) : la pastille lisait ps.atr, que rien n'écrit (déjà vu le 05/10 : 10h, 07 _calcBotTpSl) → 0,00 % partout, toujours.
+// Désormais : la VOLATILITÉ de la paire que les bots lisent — σ / prix moyen des 20 dernières clôtures (08 calcStdDev, = getTechSignals().raw.stddev.cv,
+// lu par 09c, 10e6 et le régime faible / normal / élevé), sur les bougies du mode affiché que le serveur porte aux écrans (ps.candles). « — σ » sans
+// bougies (moins de 3). Rien d'autre ne change : ps.atr reste tel quel pour ses autres lecteurs (07 _calcBotTpSl, 04 : replis).
+function _acSigma(ps) {
+  try {
+    const sd = (ps && Array.isArray(ps.candles) && typeof calcStdDev === 'function') ? calcStdDev(ps.candles) : null;
+    const cv = sd ? Number(sd.cv) : NaN;
+    if (!isFinite(cv) || cv < 0) return { txt: '— σ', title: 'Volatilité : pas assez de bougies pour la mesurer' };
+    const n = Math.min(20, ps.candles.length);
+    return { txt: '~' + (cv * 100).toFixed(2) + '% σ', title: 'Volatilité de la paire : écart-type des ' + n + ' dernières clôtures ÷ prix moyen (σ / μ), sur les bougies du mode affiché · régime ' + (sd.regime || '—') };
+  } catch (e) { return { txt: '— σ', title: 'Volatilité : non mesurée' }; }
+}
+
 function renderActionsGrid() {
   const grid = document.getElementById('actionsGrid');
   if(!grid) return;
@@ -4080,7 +4095,7 @@ function renderActionsGrid() {
           <span class="ac-stat-pill ice" id="ac2_trc_${pairKey}">
             ${ps.totalTrades}<span style="opacity:.6;font-size:7px;"> tr</span>
           </span>
-          <span class="ac-volatility" id="ac2_vol_${pairKey}">~${(pVolAtr*100).toFixed(2)}% σ</span>
+          <span class="ac-volatility" id="ac2_vol_${pairKey}" title="${_acSigma(ps).title}">${_acSigma(ps).txt}</span>
         </div>
 
         <!-- Ligne 3 : État principal + live dot -->
@@ -4268,7 +4283,7 @@ function renderActionsGrid() {
         wrEl.className = 'ac-stat-pill ' + (pWin>=60?'win':pWin!==null&&pWin<40?'loss':'neutral');
       }
       if(trcEl) trcEl.innerHTML = ps.totalTrades + ' <span style="font-size:7px;opacity:.7;">trades</span>';
-      if(volEl) volEl.textContent = '~' + ((ps.atr||0)*100).toFixed(2) + '% σ';
+      if(volEl) { const _sg = _acSigma(ps); if (volEl.textContent !== _sg.txt) volEl.textContent = _sg.txt; if (volEl.title !== _sg.title) volEl.title = _sg.title; }   // [GO SIGMA CARTE · 13/12/2026] la volatilité mesurée de la paire (avant : ps.atr, jamais écrit → 0,00 % partout)
 
       const p24 = ps.pnl24h || 0;
       if(p24El) {

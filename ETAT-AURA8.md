@@ -1,10 +1,10 @@
-# ÉTAT-AURA8 — 13/12/2026 (go vote carte ; carte pastilles ; go écrans miroir) — token `20261213e` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 13/12/2026 (sigma carte ; go vote carte ; carte pastilles) — token `20261213f` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 12/12 23:45 UTC : serveur 20261212e, 0 trou en 24 h, AUTO, AA / EV / RE en play, ARMÉ, 222,05 €, EV 2 306,82 $ sans position, RE 0 trade)
 - **go écrans miroir** (13/12, 20261213b, S8b) : la carte « Paramètres & Analyse » d'un écran (09f3 : RSI, momentum, régime, streak, volume, courbe) n'était peinte qu'à sa création → repeinte tous les 4 trames par 19c `RENDUS` (`ac2UpdateXIndTous`), sur les données du serveur ; volume sans donnée = « — » (plus de hasard) ; ⏸ / ▶ : emoji propre à chaque appareil (Rams, 20261213c).
-- **Carte pastilles / go vote carte** (13/12, 20261213d–e, S34) : carte d'une paire — la décision des bots sur CETTE paire (12b `ps._bd.C`, « bots ») et la variation 24 h côte à côte dans la ligne du nom (07 `_acVoteBots`, `css/34`).
+- **Cartes paires** (13/12, 20261213d–f, S34–35) : décision des bots de la paire (12b `ps._bd.C`, « bots ») et variation 24 h côte à côte ; σ = volatilité mesurée (08 calcStdDev ; avant `ps.atr`, jamais écrit) — 07 `_acVoteBots`, `_acSigma`.
 - **go bilan jour** (13/12, 20261213a, S32) : EV au jour = 0 trade du jour en 6,5 j — verrou (10e6 jugeait ses paires sur leurs clôtures de 15 min → plancher 0,42, décisions ≤ 0,27) retiré : un pas se juge sur SES clôtures (10e6, 02) ; RE jamais filtré. `rejeu/bilan_jour.py`, `banc-bilan-jour.js`.
 - **go réveil** (12/12, 20261212b, S26) : le lanceur réveille Claude (`serveur/reveil.js` → `/fire` de la tâche « Réveil Aura8 ») à chaque OUVERTURE / FERMETURE en EV et en RE (`js/19h`) et à chaque alerte tant qu'une position est ouverte ; 1 appel / 5 min, 60 / 24 h ; jeton CHIFFRÉ, ordre signé « reveil » (19b) ; statut `S.reveilClaude`, barre dans Outils Avancés › 🖥 Serveur. Aucun geste d'argent. `banc-reveil.js`. PASSATION « GO RÉVEIL ».
 - **En-tête épuré** (12/12, 20261212e, S31) : 🩺, CALM, point d'AUTO, RE sous le chrono masqués ; réseau = point rond. **Icône GSM** (20261212d, S29) : `aura.webmanifest`.
