@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213l`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261213m`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,8 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
-- **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » (capture du GSM 19:30) → **EN COURS** · cause (*test*, reproduite à l'identique : `rejeu/sonde_chargement.js`) : au rechargement vers k, css/22, css/24 et des scripts ne sont pas arrivés sur le GSM ; le code k n'est pas en cause (tablette en k : 0 erreur). 19:40 Rams « c'est revenu bon » ; *app* 18:40 UTC : GSM en k, stylé, 0 erreur. 20261213l : une page à qui il manque un fichier se recharge seule (3 essais). *app* 18:56 UTC : serveur en l, 0 erreur. RESTE : les deux écrans en l (ils se rechargent seuls à l'ouverture).
-- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … les modes AA et EV n'étudient pas les mêmes bougies … ouverture de marché intercontinental qui se chevauchent … Fibonacci … organisation complète et coordonnée et évolutive » (17:54 et 18:13) → **EN COURS** · étape 1/5 (20261213j) : l'AA choisit le pas de chaque paire ; *app* 17:41 UTC : DOT, PEPE à 15 min, autres à 1 h. Étape 2/5 (20261213k) : stratégie = objet (paire, pas, sens = décision des bots, net après frais, durée, perte max), gardée par le vote des bots (12d) ; *app* 18:16 UTC : serveur en k, registre présent, vide (1re stratégie au 1er trade jugé). Plan : `REPRISE-ORGANISATION.md`.
+- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … les modes AA et EV n'étudient pas les mêmes bougies … ouverture de marché intercontinental qui se chevauchent … Fibonacci … organisation complète et coordonnée et évolutive » (17:54 et 18:13) → **EN COURS** · étapes 1 (j) pas par paire, 2 (k) stratégie = objet voté (12d). 22:07 « go étape 3 » → 20261213m : *app* l'école n'ouvrait plus rien depuis 17:15 UTC (rejoué : 0 ouverture) — elle ouvre sur la décision des bots, ses leçons valent sur leur terrain (rejoué : 5) ; portes : proposée (gardée + prouvée) → prête pour le RE (prouvée sur trades nouveaux). Étapes 4–5 : `REPRISE-ORGANISATION.md`.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel et que les bot peuvent apprendre en permanences avec les bougies. Une pauses de 15 min doit etres une leçons por les bots … La bzrres des bots montre un défaut 0 vert … Je préfère jaune quant c’est neutre. … je préfère bougie correspondent de 5 min à 24h ou … que les bots décide pour ouvrir un traide » → **EN COURS** · 20261213i : AA sur vraies bougies au pas du RE, elle note dans son registre (ni T$ ni EV / RE) ; pause = leçon dite ; neutre jaune ; « de 5 min ». RESTE : 1re leçon 🎓.
 - **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
 - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).
@@ -39,6 +38,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; 07/12 (*test*) : aucun gain prouvé des bots après frais Bitvavo au pas du jour ; la tendance longue passe sa porte.
 
 ## Ordres faits (preuve)
+- **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » (capture du GSM 19:30) → **FAIT** · cause (*test*, reproduite à l'identique : `rejeu/sonde_chargement.js`) : au rechargement vers k, css/22, css/24 et des scripts ne sont pas arrivés sur le GSM ; le code k n'est pas en cause (tablette en k : 0 erreur). 19:40 « c'est revenu bon ». 20261213l : une page à qui il manque un fichier se recharge seule (3 essais) ; *app* 21:03 UTC : serveur, tablette et GSM en l.
 - **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e (archive).
 - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » → **FAIT** · *app* 12/12 12:39 UTC ; reste : S8b.
 - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f, tout appareil.
