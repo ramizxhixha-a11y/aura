@@ -61,3 +61,8 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
   - **S10** · 11/12 03:34 · « Je veux un suivi strict et point par point de ta part à vie » → **FAIT** · ce fichier (`banc-all` BLOQUE sans lui, `aura_regles`).
   - **S11** · 11/12 03:34 · « tu ne peux pas passer ton temps à recommencer et me demander sans cesse » → **FAIT** · règle permanente : ce fichier avant toute réponse.
   - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · *app* : photos de Rams 03:28–03:30 (détail : archive).
+- 13/12 18:00 (avis organisation S38) — lignes d'avant, en entier :
+  - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d ; Rams 21:09 : « l'affichage de l'appli c'est bon » (archive).
+  - **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold … pk 40 traides par jours max ? … Top 3 agents … 0.00 … 20P cela correspond a quoi … synchroniser fluides » → **FAIT** · 20261213h ; *app* 14:54 UTC : l'AA rouvre ; 15:18 UTC : tablette et téléphone en h, barre « Bots » et courbe vues (archive).
+  - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f (archive).
+  - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation désormais je ne veux plus que tu ajoute en désordre tout ce que tu veux tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : rien sur l'accueil sans son accord ; un outil va dans Outils Avancés. 20261212c : la barre « Réveil de Claude » est passée de l'accueil à Outils Avancés › Serveur. Passe FAIT quand Rams ne le redit plus.

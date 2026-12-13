@@ -12,12 +12,13 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S22** · 11/12 20:35 · « Tu es un stratège, si tu vois incohérence dis-le » → **EN COURS** · règle permanente : toute incohérence vue dans une règle ou une demande est DITE avant d'exécuter, avec son remède. Passe FAIT quand Rams ne le redit plus.
 - **S24** · 12/12 15:02 · « tu ne respectes pas ce qui était prévu et les principes du système … tu reviens me dire cela fonctionne avec 15 choses supplémentaires qui ne fonctionnent pas » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : la réponse dit l'ordre du jour, fait ou pas, et sa preuve, rien d'autre ; une règle déjà décidée par Rams s'applique sans être redite ni listée comme un manque ; un défaut hors de l'ordre va au registre de l'ETAT. Passe FAIT quand Rams ne le redit plus.
 - **S27** · 12/12 19:21 · « Je veux des liens direct […] tu ne retiens rien sur la manière que je travail » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : un lien direct, cliquable, pour tout ce que Rams doit ouvrir. Passe FAIT quand Rams ne le redit plus.
-- **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation désormais je ne veux plus que tu ajoute en désordre tout ce que tu veux tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : rien sur l'accueil sans son accord ; un outil va dans Outils Avancés. 20261212c : la barre « Réveil de Claude » est passée de l'accueil à Outils Avancés › Serveur. Passe FAIT quand Rams ne le redit plus.
-- **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura … je trouve pas pro » → **FAIT** · 20261212d ; Rams 21:09 : « l'affichage de l'appli c'est bon » (archive).
+- **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation … tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) ; barre « Réveil » passée dans Outils Avancés (archive).
+- **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
+- **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … AA … donne leurs meilleur strategies … Ev … compare … RE … compare … et décide … Tu en penses que c'est la bône organisation » → **NON FAIT** · avis donné : oui, en entonnoir AA → EV → RE avec une porte de preuve après frais ; attend son go.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel et que les bot peuvent apprendre en permanences avec les bougies. Une pauses de 15 min doit etres une leçons por les bots … La bzrres des bots montre un défaut 0 vert … Je préfère jaune quant c’est neutre. … je préfère bougie correspondent de 5 min à 24h ou … que les bots décide pour ouvrir un traide » → **EN COURS** · 20261213i : AA sur vraies bougies au pas du RE, elle note dans son registre (ni T$ ni EV / RE) ; pause = leçon dite ; neutre jaune ; « de 5 min ». *app* 16:05 UTC : AA sur bougies de 5 min, deux écrans en i. RESTE : 1re leçon 🎓.
-- **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold … pk 40 traides par jours max ? … Top 3 agents … 0.00 … 20P cela correspond a quoi … synchroniser fluides » → **FAIT** · 20261213h ; *app* 14:54 UTC : l'AA rouvre ; 15:18 UTC : tablette et téléphone en h, barre « Bots » et courbe vues (archive).
+- **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
 - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire, 20261213f–g (archive).
 - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune … mieux les disposer ? » → **FAIT** · 20261213d–e (archive).
 - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c, chacun son emoji.
@@ -39,7 +40,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 ## Ordres faits (preuve)
 - **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e (archive).
 - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
-- **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f (archive).
+- **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f, tout appareil.
 - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · photos de Rams (archive).
 - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée (archive).
 - **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 (archive).
