@@ -301,11 +301,15 @@ window.ac2UpdateXIndTous = ac2UpdateXIndTous;
 // cachait son bout. Désormais : même matière (ps.candles du serveur, l'écran ne calcule rien d'autre), + le prix en direct au bout quand il a bougé
 // depuis la dernière clôture ; tracé lissé (courbes entre les milieux des points, chaque point de la courbe reste un vrai prix) ; repeinte à CHAQUE trame
 // de la vue (1 s) mais seulement si un prix a changé ; au-dessus, en clair : « Prix · 20 bougies <pas du mode> » et la variation sur la courbe.
-function _ac2SparkPas() {   // le pas des bougies du mode affiché, en clair (AA : bougies fabriquées de l'école, une toutes les 3 s à l'écran — 08 simTick)
+// [GO AA RÉELLE · 13/12/2026] Rams (16:17) : « je préfère bougies correspondantes de 5 min à 24 h, ou correspondant aux bougies que les bots décident
+// pour ouvrir un trade » — le libellé dit le PAS des bougies sur lesquelles les bots du mode décident (02 _getActiveRealTimeframe, celui que 10f lit),
+// en minutes ou en heures : 5 min · 15 min · 1 h · 4 h · 24 h. AA sur bougies inventées (08 _simCandleStep, une par 3 battements) : « inventées de 3 s ».
+function _ac2SparkPas() {
   const m = S.tradingMode;
-  if (m === 'sim') return "d'école";
-  const tf = m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m');
-  return ({ '5m': 'de 5 min', '15m': 'de 15 min', '1h': "d'1 h", '4h': 'de 4 h', '1j': "d'1 jour" })[tf] || ('de ' + tf);
+  const reelle = m !== 'sim' || (typeof _aaReelle === 'function' && _aaReelle());
+  if (!reelle) return 'inventées de 3 s';
+  const tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : (m === 'real' ? (S.realTimeframe || '15m') : (S.paperRealTimeframe || '15m'));
+  return 'de ' + (({ '5m': '5 min', '15m': '15 min', '1h': '1 h', '4h': '4 h', '1j': '24 h' })[tf] || tf);
 }
 function _ac2Spark(pair) {
   const k = pair.replace('/', '_');

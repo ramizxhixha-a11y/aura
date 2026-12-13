@@ -568,7 +568,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
   try {
     _bg = _behavGateForOpen(pair);
     if (_bg.veto) {
-      const _why = _bg.reason;
+      const _why = _bg.reason + ((_bg.coolLeftMin > 0 && typeof window._bdLecon === 'function') ? window._bdLecon(pair) : '');   // [GO AA RÉELLE · 13/12/2026] la pause dit la leçon de la perte (12b)
       if (!S.brainLog) S.brainLog = [];
       S.brainLog.unshift({ ts: Date.now(), pair, event: 'BEHAV', side, reason: _why });
       if (S.brainLog.length > 30) S.brainLog.length = 30;
@@ -928,7 +928,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
     _sizerMult:    _appliedSizerMult,   // impact Smart Sizer crédité à la clôture (audit 09/08)
     _twap:         _twapPlan,
     _jury:         _juryPlan,           // réponses des spécialistes à l'ouverture (spécialisation 15/08)
-    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null),   // [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)
+    _bd:           ((typeof window._bdPhoto === 'function') ? window._bdPhoto(pair, side) : null), _aaR: ((S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) ? 1 : undefined),   // [GO AA RÉELLE · 13/12/2026] _aaR : ouverte par l'AA sur VRAIES bougies ; [GO DISCIPLES · 11/12/2026] vote de chaque bot et avis de ses disciples à la décision — jugés au résultat final (12b)
     _cvOpen:       _cvOpen,             // volatilité lue à l'ouverture — juge « conditions »
     entryPrice:    ps.price,
     openedAt:      Date.now(),

@@ -4002,7 +4002,10 @@ function _acVoteBots(pair, ps) {
   }
   const C = Number(d.C), nb = d.bots ? Object.keys(d.bots).length : 0;
   let h = ''; try { h = new Date(Number(d.t)).toLocaleTimeString('fr-BE', { hour: '2-digit', minute: '2-digit' }); } catch (e) {}
-  return { txt: (C >= 0 ? '+' : '') + C.toFixed(2), cls: 'pill ' + (C > 0 ? 'pill-up' : C < 0 ? 'pill-down' : 'pill-gold'),
+  // [GO AA RÉELLE · 13/12/2026] Rams (16:17) : « un 0 vert … je préfère jaune quand c'est neutre » — la couleur et le signe suivent la valeur AFFICHÉE :
+  // une décision qui s'arrondit à 0.00 est neutre (jaune, « 0.00 »), plus un « +0.00 » vert
+  const Cr = Math.round(C * 100) / 100;
+  return { txt: Cr === 0 ? '0.00' : (Cr > 0 ? '+' : '') + Cr.toFixed(2), cls: 'pill ' + (Cr > 0 ? 'pill-up' : Cr < 0 ? 'pill-down' : 'pill-gold'),
     title: 'Décision commune des bots sur cette paire (' + lab + ') : ' + (C >= 0 ? '+' : '') + C.toFixed(2) + ' (de −1 vente à +1 achat) · ' + (d.n || 0) + ' bot(s) sur ' + nb + ' donnent un sens' + (h ? ' · décidée à ' + h : '') };
 }
 
@@ -4033,7 +4036,7 @@ function _acBotsBar(pair, ps) {
   const lab = ({ sim: 'AA', paperReal: 'EV', real: 'RE' })[S.tradingMode] || '';
   const d = ps && ps._bd, off = !!(S.bdRegle && S.bdRegle.on === 0);
   const B = (d && d.bots && typeof d.bots === 'object') ? d.bots : null;
-  if (off || !B) return { html: '', txt: '—', col: 'var(--t3)', title: 'Bots de la décision commune (' + lab + ') : ' + (off ? 'règle bots / disciples débranchée' : 'pas encore de décision des bots sur cette paire') };
+  if (off || !B) return { html: '', txt: '—', score: '<span style="color:var(--gold);">—</span>', col: 'var(--gold)', title: 'Bots de la décision commune (' + lab + ') : ' + (off ? 'règle bots / disciples débranchée' : 'pas encore de décision des bots sur cette paire') };
   const ids = (typeof _DISCIPLE_BOTS !== 'undefined' && Array.isArray(_DISCIPLE_BOTS) && _DISCIPLE_BOTS.length) ? _DISCIPLE_BOTS.filter(id => B[id]) : Object.keys(B);
   const rows = ids.map(id => {
     const r = B[id] || {}, a = (S.agents || []).find(x => x && x.id === id) || {};
@@ -4044,14 +4047,18 @@ function _acBotsBar(pair, ps) {
   let up = 0, dn = 0;
   rows.forEach(r => { if (r.W > 0 && r.o > 0) up++; else if (r.W > 0 && r.o < 0) dn++; });
   const html = rows.map(r => {
-    const col = r.o > 0 ? 'var(--up)' : r.o < 0 ? 'var(--down)' : 'var(--t3)';
-    const bg  = r.o > 0 ? 'rgba(0,232,122,.15)' : r.o < 0 ? 'rgba(255,61,107,.15)' : 'rgba(136,153,187,.1)';
+    // [GO AA RÉELLE · 13/12/2026] Rams : neutre = JAUNE (avant : gris)
+    const col = r.o > 0 ? 'var(--up)' : r.o < 0 ? 'var(--down)' : 'var(--gold)';
+    const bg  = r.o > 0 ? 'rgba(0,232,122,.15)' : r.o < 0 ? 'rgba(255,61,107,.15)' : 'rgba(245,200,66,.12)';
     const sens = r.o > 0 ? 'achat' : r.o < 0 ? 'vente' : (r.muet ? 'ne lit rien ici' : 'pas de sens');
     const t = r.name + ' · ' + sens + ' · vote ' + (r.V >= 0 ? '+' : '') + r.V.toFixed(2) + ' · poids ' + r.W.toFixed(2) + (r.W > 0 ? '' : ' (ne pèse pas encore)');
     return '<span class="ac-agent-dot' + (r.W > 0 ? '' : ' ac-bot-leger') + '" style="background:' + bg + ';color:' + col + ';border-color:' + col + ';" title="' + t + '">' + r.emoji + '</span>';
   }).join('');
   const pesent = rows.filter(r => r.W > 0).length;
-  return { html, txt: '▲' + up + ' ▼' + dn, col: up > dn ? 'var(--up)' : dn > up ? 'var(--down)' : 'var(--pur)',
+  // [GO AA RÉELLE · 13/12/2026] Rams : « un 0 vert avec flèche verte vers le bas ? » — avant, « ▲1 ▼0 » était tout vert (une couleur pour les deux) :
+  // ▲ en vert et ▼ en rouge, chacun en JAUNE quand il vaut 0 (personne dans ce sens)
+  const cpt = (fl, n, c) => '<span style="color:' + (n > 0 ? c : 'var(--gold)') + ';">' + fl + n + '</span>';
+  return { html, txt: '▲' + up + ' ▼' + dn, score: cpt('▲', up, 'var(--up)') + ' ' + cpt('▼', dn, 'var(--down)'), col: up > dn ? 'var(--up)' : dn > up ? 'var(--down)' : 'var(--gold)',
     title: 'Bots de la décision commune sur cette paire (' + lab + ') : ' + up + ' achètent, ' + dn + ' vendent, sur ' + pesent + ' qui pèsent (' + rows.length + ' bots)' + (d.repli ? ' · aucun bot n\'a encore de poids : la décision d\'avant reste en service' : '') };
 }
 
@@ -4143,7 +4150,7 @@ function renderActionsGrid() {
         <div class="ac-agents-bar" id="ac2_agbar_${pairKey}" title="${_acBotsBar(pair, ps).title}">
           <span class="ac-agents-bar-label">Bots</span>
           <span id="ac2_agdots_${pairKey}" style="display:flex;flex-wrap:wrap;gap:3px;flex:1;min-width:0;">${_acBotsBar(pair, ps).html}</span>
-          <span id="ac2_agscore_${pairKey}" style="font-family:var(--font-mono);font-size:8px;font-weight:700;color:${_acBotsBar(pair, ps).col};white-space:nowrap;">${_acBotsBar(pair, ps).txt}</span>
+          <span id="ac2_agscore_${pairKey}" style="font-family:var(--font-mono);font-size:8px;font-weight:700;white-space:nowrap;">${_acBotsBar(pair, ps).score}</span>
         </div>
 
         <!-- Suggestion bot (mode MANUEL uniquement) -->
@@ -4458,8 +4465,8 @@ function renderActionsGrid() {
       if(agDotsEl && agScEl) {
         const _bb = _acBotsBar(pair, ps), _bar = document.getElementById('ac2_agbar_'+pairKey), _lbl = _bar && _bar.querySelector('.ac-agents-bar-label');
         if (agDotsEl._auraSig !== _bb.html) { agDotsEl.innerHTML = _bb.html; agDotsEl._auraSig = _bb.html; }
-        if (agScEl.textContent !== _bb.txt) agScEl.textContent = _bb.txt;
-        if (agScEl.style.color !== _bb.col) agScEl.style.color = _bb.col;
+        if (agScEl._auraSig !== _bb.score) { agScEl.innerHTML = _bb.score; agScEl._auraSig = _bb.score; }   // [GO AA RÉELLE · 13/12/2026] ▲ vert / ▼ rouge, 0 en jaune
+        if (agScEl.style.color) agScEl.style.color = '';
         if (_bar && _bar.title !== _bb.title) _bar.title = _bb.title;
         if (_lbl && _lbl.textContent !== 'Bots') _lbl.textContent = 'Bots';
         if (agDotsEl.style.flexWrap !== 'wrap') { agDotsEl.style.flexWrap = 'wrap'; agDotsEl.style.overflow = ''; agDotsEl.style.minWidth = '0'; }

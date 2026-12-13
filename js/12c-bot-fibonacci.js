@@ -55,7 +55,7 @@
   // Les lectures du bot sur la paire, pour 12b : [[clé, sens], …] — rien dans l'école ni sans le lecteur de 18
   function lectures(pair) {
     try {
-      if (typeof S === 'undefined' || !S || S.tradingMode === 'sim' || typeof window._fibRead !== 'function') return null;
+      if (typeof S === 'undefined' || !S || (S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle())) || typeof window._fibRead !== 'function') return null;   // [GO AA RÉELLE · 13/12/2026] l'école sur vraies bougies lit aussi
       var now = Date.now(), out = [];
       UNITES.forEach(function (u) { RECULS.forEach(function (N) { out.push([u[0] + '/' + N, lire(pair, u[0], u[1], N, now)]); }); });
       return out;

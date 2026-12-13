@@ -65,10 +65,25 @@
   function bots() { return (typeof _DISCIPLE_BOTS !== 'undefined' && Array.isArray(_DISCIPLE_BOTS)) ? _DISCIPLE_BOTS : []; }
   function agent(id) { var A = (typeof S !== 'undefined' && S && S.agents) || []; for (var i = 0; i < A.length; i++) if (A[i] && A[i].id === id) return A[i]; return null; }
   function ecran() { try { var c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; } }
-  function etat() {
+  function etatPrincipal() {
     if (typeof S === 'undefined' || !S) return null;
     var E = S.bdRegle;
     if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegle = { v: 1, on: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };
+    if (!E.bots || typeof E.bots !== 'object') E.bots = {};
+    if (!E.dis || typeof E.dis !== 'object') E.dis = {};
+    if (!E.per || typeof E.per !== 'object') E.per = { n: 0, k: 0 };
+    return E;
+  }
+  // [GO AA RÉELLE · 13/12/2026] Rams (13/12 16:17) : « que les bots puissent apprendre en permanence avec les [vraies] bougies » et « la pause doit être
+  // une leçon ». L'AA tourne désormais sur les VRAIES bougies, au pas du RE (02 _aaReelle) : l'école NOTE de nouveau — mais dans SON registre
+  // (S.bdRegleAA : mêmes bots, mêmes disciples, même règle), pour que ses nombreux trades de 5 min ne réécrivent ni les bilans de l'EV / RE (règle de Rams
+  // du 10/12 : le cerveau apprend à UN pas de temps, celui de l'EV) ni les T$ ni les sièges : à l'école, un résultat est une NOTE (crédibilité, poids du
+  // bot dans les décisions de l'AA), pas une paie ; personne n'y est remplacé. L'AA décide avec SES bilans. Registre d'école sur bougies inventées : aucun.
+  function ecole() { try { return typeof S !== 'undefined' && !!S && S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true; } catch (e) { return false; } }
+  function etat() {
+    if (!ecole()) return etatPrincipal();
+    var E = S.bdRegleAA;
+    if (!E || typeof E !== 'object' || E.v !== 1) E = S.bdRegleAA = { v: 1, ecole: 1, depuis: Date.now(), bots: {}, dis: {}, per: { n: 0, k: 0 } };
     if (!E.bots || typeof E.bots !== 'object') E.bots = {};
     if (!E.dis || typeof E.dis !== 'object') E.dis = {};
     if (!E.per || typeof E.per !== 'object') E.per = { n: 0, k: 0 };
@@ -88,7 +103,8 @@
   function minN() { return (typeof FIT_MIN_N !== 'undefined') ? FIT_MIN_N : 5; }
   function cle(botId, id) { return botId + '|' + id; }
   function ligneBot(botId) { var E = etat(); return E.bots[botId] || (E.bots[botId] = { j: [], gagne: 0, repris: 0 }); }
-  function ligneDis(botId, id) { var E = etat(), k = cle(botId, id); return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }
+  function ligneDis(botId, id, E0) { var E = E0 || etat(), k = cle(botId, id);   // [GO AA RÉELLE · 13/12/2026] E0 : un registre imposé (sièges, période : le principal)
+  return E.dis[k] || (E.dis[k] = { j: [], serie: 0, ech: 0, prep: null, veto: 0, avis: 0, gain: 0, pj: 0, pf: 0, n0: num(E.per.n), k0: num(E.per.k) }); }
   // Bilan d'une liste de jugements {s: ±1, w: taille} sur la fenêtre : (justes − faux) pesés ; null = moins de FIT_MIN_N (pas encore de bilan)
   function bilan(js) {
     js = Array.isArray(js) ? js.slice(-fenetre()) : [];
@@ -220,7 +236,7 @@
     } catch (e) {}
   }
   function nom(id) { var a = agent(id); return a ? String(a.name || id).replace('Hybrid ', '') : String(id); }
-  function note(js, s, w) { js.push({ s: s, w: w, t: Date.now() }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
+  function note(js, s, w) { js.push({ s: s, w: Math.round(num(w) * 1000) / 1000, t: Math.round(Date.now() / 1000) * 1000 }); if (js.length > J_GARDE) js.splice(0, js.length - J_GARDE); }
   // Écrit le T$ d'un agent (a.fitness), borné ; rend ce qui a réellement bougé
   function tsBouge(a, delta, plafond) {
     if (!a) return 0;
@@ -232,9 +248,9 @@
     return a.fitness - f0;
   }
   function pepiniere() { try { return (typeof _pepiniere === 'function') ? _pepiniere().slice().sort(function (x, y) { return num(y.fitness) - num(x.fitness); }) : []; } catch (e) { return []; } }
-  function prepares() { var E = etat(), o = {}; Object.keys(E.dis).forEach(function (k) { if (E.dis[k] && E.dis[k].prep) o[E.dis[k].prep] = 1; }); return o; }
+  function prepares() { var E = etatPrincipal(), o = {}; Object.keys(E.dis).forEach(function (k) { if (E.dis[k] && E.dis[k].prep) o[E.dis[k].prep] = 1; }); return o; }
   function candidat(row, botId) {
-    var E = etat(), so = (botId && E.bots[botId] && E.bots[botId].sortis) || {}, k0 = num(E.per.k);
+    var E = etatPrincipal(), so = (botId && E.bots[botId] && E.bots[botId].sortis) || {}, k0 = num(E.per.k);
     // le sortant de CE bot ne reprend pas son siège avant la fin de la période suivante (son T$, payé par la règle, le mettrait en tête de la pépinière)
     var pep = pepiniere().filter(function (a) { return !(a.id in so) || k0 - num(so[a.id]) > 1; });
     if (!pep.length) return null;
@@ -245,7 +261,7 @@
   }
   // REMPLACEMENT : le remplaçant prend le siège et ne reprend QUE les résultats positifs du sortant ; le sortant retourne en pépinière
   function remplacer(botId, id, pourquoi) {
-    var E = etat(), seats = S.botDisciples && S.botDisciples[botId], idx = seats ? seats.indexOf(id) : -1;
+    var E = etatPrincipal(), seats = S.botDisciples && S.botDisciples[botId], idx = seats ? seats.indexOf(id) : -1;
     if (idx < 0) return false;
     var old = E.dis[cle(botId, id)] || null, heir = candidat(old, botId);
     if (!heir || heir.id === id) { if (old) old.prep = null; return false; }   // pépinière vide : il garde le siège
@@ -262,8 +278,8 @@
   }
   // Classement des disciples d'un bot sur la période : T$ gagnés auprès de lui, puis le moins de veto (remède 3)
   function classement(botId) {
-    var E = etat();
-    return sieges(botId).map(function (id) { var r = ligneDis(botId, id); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })
+    var E = etatPrincipal();
+    return sieges(botId).map(function (id) { var r = ligneDis(botId, id, E); return { id: id, gain: num(r.gain), bil: num(r.pj) - num(r.pf), veto: num(r.veto), avis: num(r.avis), entier: !(num(r.k0) === num(E.per.k) && num(r.n0) > 0) }; })
       .sort(function (x, y) { return (y.gain - x.gain) || (y.bil - x.bil) || (x.veto - y.veto) || (y.avis - x.avis); });
   }
   function classementBots() {
@@ -271,13 +287,13 @@
   }
   // Fin de période (remède 2) : chez chaque bot qui a au moins deux disciples, le dernier laisse son siège s'il n'y a rien gagné
   function finPeriode() {
-    var E = etat();
+    var E = etatPrincipal();
     bots().forEach(function (botId) {
       var cl = classement(botId);
       // le dernier sort s'il a été assis TOUTE la période, n'y a rien gagné et n'a pas eu raison plus souvent que tort (remède 4 : « juste sans être suivi » compte)
       var el = cl.filter(function (x) { return x.entier; });
       if (cl.length >= 2 && el.length) { var d = el[el.length - 1]; if (!(d.gain > 0) && !(d.bil > 0)) remplacer(botId, d.id, 'dernier du classement, ' + (d.avis ? Math.round(d.gain) + ' T$ gagnés' : 'aucun avis') + ' sur la période'); }
-      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
+      sieges(botId).forEach(function (id) { var r = ligneDis(botId, id, E); r.gain = 0; r.veto = 0; r.avis = 0; r.pj = 0; r.pf = 0; r.n0 = 0; });
     });
     E.per.n = 0; E.per.k = num(E.per.k) + 1;
     Object.keys(E.dis).forEach(function (k) { if (E.dis[k]) { E.dis[k].n0 = 0; E.dis[k].k0 = E.per.k; } });
@@ -285,7 +301,9 @@
   // LE JUGEMENT AU RÉSULTAT FINAL (02 closePosition) : pnlPct = mouvement de la position en % (RE tenu sur Bitvavo : déjà le net réel)
   function juge(pos, pnlUsd, pnlPct) {
     try {
-      if (!actif() || typeof S === 'undefined' || !S || S.tradingMode === 'sim' || ecran()) return null;   // l'école ne note pas ; un écran ne juge pas (le serveur le fait)
+      if (!actif() || typeof S === 'undefined' || !S || (S.tradingMode === 'sim' && !ecole()) || ecran()) return null;   // l'école sur bougies inventées ne note pas ; un écran ne juge pas (le serveur le fait)
+      var EC = ecole();   // [GO AA RÉELLE · 13/12/2026] l'école réelle : des NOTES dans son registre, ni T$ ni remplacement
+      if (EC && !pos._aaR) return null;   // position ouverte sur un prix FABRIQUÉ (avant l'AA réelle) : pas une leçon (relecture séparée du 13/12)
       var P = pos && pos._bd; if (!P || !P.b || P.fait) return null;
       if (pos.side !== 'long' && pos.side !== 'short') return null;
       var sd = pos.side === 'long' ? 1 : -1, brut = num(pnlPct), reel = !!pos._re, cout = 0;
@@ -311,8 +329,8 @@
           var vb = verdict(pb.o), lb = ligneBot(botId);
           if (vb) {
             note(lb.j, vb.s, vb.w);
-            if (vb.s > 0 && pb.o === sd) { var g = tsBouge(ba, PAIE_MAX * vb.w, PLAFOND_BOT); lb.gagne = num(lb.gagne) + g; R.bots.payes++; R.bots.ts += g; }
-            else if (vb.s < 0) { var p = tsBouge(ba, -RETRAIT_MAX * vb.w, PLAFOND_BOT); lb.repris = num(lb.repris) - p; R.bots.repris++; R.bots.ts += p; }
+            if (vb.s > 0 && pb.o === sd) { var g = EC ? 0 : tsBouge(ba, PAIE_MAX * vb.w, PLAFOND_BOT); lb.gagne = num(lb.gagne) + g; R.bots.payes++; R.bots.ts += g; }
+            else if (vb.s < 0) { var p = EC ? 0 : tsBouge(ba, -RETRAIT_MAX * vb.w, PLAFOND_BOT); lb.repris = num(lb.repris) - p; R.bots.repris++; R.bots.ts += p; }
           }
         }
         // ses lectures (12c) : chacune jugée sur le sens qu'elle donnait — sa crédibilité auprès de son bot évolue à chaque résultat
@@ -329,12 +347,13 @@
           if (v.s > 0) r.pj = num(r.pj) + 1; else r.pf = num(r.pf) + 1;
           if (v.s > 0) {
             r.serie = 0; r.ech = 0; r.prep = null;
-            if (o === sd && pb.o === sd) { var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + gd; R.dis.payes++; R.dis.ts += gd; }
+            if (o === sd && pb.o === sd) { var gd = EC ? 0 : tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + gd; R.dis.payes++; R.dis.ts += gd; }
             else R.dis.nonSuivi++;                                  // il avait raison, son bot ou la décision ne l'a pas suivi : aucun T$, noté (crédibilité)
             return;
           }
-          var pd = tsBouge(da, -RETRAIT_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + pd; R.dis.repris++; R.dis.ts += pd;
+          var pd = EC ? 0 : tsBouge(da, -RETRAIT_MAX * v.w, PLAFOND_DISCIPLE); r.gain = num(r.gain) + pd; R.dis.repris++; R.dis.ts += pd;
           r.serie = num(r.serie) + 1;
+          if (EC) return;   // l'école note la série ; les échelons et les remplacements restent ceux de l'EV / RE
           if (r.serie > 2 * SERIE_ECHELON) { if (remplacer(botId, id, (r.serie) + ' erreurs de suite')) R.faits.push('remplacé ' + nom(id)); return; }
           if (r.serie % SERIE_ECHELON === 0) {
             r.ech = num(r.ech) + 1;
@@ -345,9 +364,16 @@
       });
       var E = etat(); E.per.n = num(E.per.n) + 1;
       var sg = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(Math.round(x)); };
+      if (EC) {   // [GO AA RÉELLE · 13/12/2026] la leçon de l'école, dite au journal
+        journal('🎓', 'École (AA, vraies bougies) · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' juste(s), ' + R.bots.repris + ' faux · disciples : ' + R.dis.payes + ' juste(s), ' + R.dis.repris + ' faux, ' + R.dis.veto + ' veto');
+        E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis, ecole: 1 };
+        if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons['sim|' + pos.pair] = E.dernier;
+        return R;
+      }
       journal('⚖️', 'Bots / disciples · ' + pos.pair + ' ' + pos.side + ' net ' + (net >= 0 ? '+' : '−') + Math.abs(net).toFixed(2) + ' % · bots : ' + R.bots.payes + ' payé(s), ' + R.bots.repris + ' repris (' + sg(R.bots.ts) + ' T$) · disciples : ' + R.dis.payes + ' payé(s), ' + R.dis.repris + ' repris (' + sg(R.dis.ts) + ' T$), ' + R.dis.veto + ' veto, ' + R.dis.nonSuivi + ' juste(s) sans être suivi(s)');
       if (E.per.n >= fenetre()) finPeriode();
       E.dernier = { t: Date.now(), pair: pos.pair, side: pos.side, net: Math.round(net * 1000) / 1000, bots: R.bots, dis: R.dis };
+      if (!E.lecons || typeof E.lecons !== 'object') E.lecons = {}; E.lecons[String(S.tradingMode) + '|' + pos.pair] = E.dernier;   // [GO AA RÉELLE · 13/12/2026] la dernière leçon de la paire DANS ce mode (lue par _bdLecon)
       return R;
     } catch (e) { try { window._decErr && window._decErr(e); } catch (_e) {} return null; }
   }
@@ -355,7 +381,7 @@
   function tenir() {
     try {
       if (!actif() || ecran() || typeof S === 'undefined' || !S || !Array.isArray(S.agents) || !S.botDisciples) return;
-      var E = etat();
+      var E = etatPrincipal();
       bots().forEach(function (b) {
         var a = agent(b); if (a && num(a.fitness) > PLAFOND_BOT) { journal('⚖️', 'Bots / disciples · ' + nom(b) + ' ramené au plafond des bots (' + Math.round(num(a.fitness)) + ' → ' + PLAFOND_BOT + ' T$)'); a.fitness = PLAFOND_BOT; }
         sieges(b).forEach(function (id) { var d = agent(id); if (d && num(d.fitness) > PLAFOND_DISCIPLE) { journal('⚖️', 'Bots / disciples · ' + nom(id) + ' ramené au plafond des disciples (' + Math.round(num(d.fitness)) + ' → ' + PLAFOND_DISCIPLE + ' T$)'); d.fitness = PLAFOND_DISCIPLE; } ligneDis(b, id); });
@@ -373,6 +399,19 @@
       }
       Object.keys(E.dis).forEach(function (k) { var p = k.split('|'); if (sieges(p[0]).indexOf(p[1]) === -1) delete E.dis[k]; });
     } catch (e) {}
+  }
+  // [GO AA RÉELLE · 13/12/2026] Rams : « une pause de 15 min doit être une leçon pour les bots et non juste une pause ». La perte qui ouvre la pause a
+  // été JUGÉE à sa fermeture (juge, ci-dessus) : les bots et les disciples qui avaient voté pour elle sont notés faux (EV / RE : leur T$ et leur poids
+  // baissent ; AA : leur note d'école). Le refus pendant la pause (09c) dit cette leçon — texte vide si la paire n'a pas de leçon de moins de 30 min.
+  function lecon(pair) {
+    try {
+      if (!actif()) return '';
+      var E = etat(), L = E && E.lecons && E.lecons[String(S.tradingMode) + '|' + pair];
+      if (!L || !(Date.now() - num(L.t) < 30 * 60000) || !(num(L.net) < 0)) return '';
+      var t = ' · 🎓 leçon : ' + num(L.bots && L.bots.repris) + ' bot(s) et ' + num(L.dis && L.dis.repris) + ' disciple(s) notés faux';
+      if (!L.ecole && L.bots && num(L.bots.ts) < 0) t += ' (' + Math.round(num(L.bots.ts)) + ' T$ aux bots)';
+      return t + ', leur poids baisse';
+    } catch (e) { return ''; }
   }
   // Ligne de la page Agents (12 _filiationLabel) : rang, série, remplaçant
   function ligne(a) {
@@ -437,7 +476,7 @@
 
   if (typeof window !== 'undefined') {
     window._bdDecide = decide; window._bdPhoto = photo; window._bdJuge = juge; window._bdGouverne = gouverne; window._bdAssis = assis;
-    window._bdOpp = oppose; window._bdLigne = ligne; window._bdTient = tient; window._bdMuet = muet;
+    window._bdOpp = oppose; window._bdLigne = ligne; window._bdTient = tient; window._bdMuet = muet; window._bdLecon = lecon;
     if (!window._bdLectures || typeof window._bdLectures !== 'object') window._bdLectures = {};   // lectures propres d'un bot : { botId: function (pair) → [[clé, sens], …] } (12c)
     window._bdRegle = { PAIE_MAX: PAIE_MAX, RETRAIT_MAX: RETRAIT_MAX, ECHELON: ECHELON, SERIE_ECHELON: SERIE_ECHELON, PLAFOND_DISCIPLE: PLAFOND_DISCIPLE, PLAFOND_BOT: PLAFOND_BOT,
       enveloppe: enveloppe, voteBot: voteBot, credibilite: credibilite, credLecture: credLecture, classement: classement, classementBots: classementBots, remplacer: remplacer, finPeriode: finPeriode, tenir: tenir, actif: actif, bilan: bilan };

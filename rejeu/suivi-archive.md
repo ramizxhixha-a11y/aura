@@ -52,3 +52,12 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
 - 13/12 15:58 (go cartes AA) — lignes S2 et S4 d'avant, en entier :
   - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » (pas d'ajout à côté) → **FAIT** · carte à part retirée (*app*).
   - **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 en ligne (détail : archive).
+- 13/12 17:30 (go AA réelle) — ligne S36 d'avant, en entier :
+  - **S36** · 13/12 15:15 · « Mode AA sur les cartes indiquer hold pk le AA ne pas le laisser le dysheme evoluer et entraîner pk 40 traides par jours max ? Pk pas plus.? Top 3 agents pk pas laisser plus et que les bâtiments sont figer et infiquer à 0.00 tout a droite ? Sur la courde plus bas indiqué pas assez fluides lew muses a jours et le côté droit indiqué 20P cela correspond a quoi. Vérifie et corrigés et synchroniser fluides » → **EN COURS** · cause (*app*) : plafond du jour (10e4, 40 en CALM) sur la décision des bots → HOLD. 20261213h : retiré pour elle ; barre « Bots » ; courbe au prix en direct, « 20P » remplacé. *app* 14:54 UTC : l'AA rouvre (PEPE, entrée « commun ») ; téléphone en h, vu. RESTE : la tablette (se recharge à l'ouverture).
+- 13/12 17:31 (go AA réelle) — lignes FAIT d'avant, en entier :
+  - **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié et cela doit suivre » → **FAIT** · `aura8-livraison`, `aura8-mission`.
+  - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0, relu à chaque session.
+  - **S7** · 11/12 02:46 · « pourquoi tu poses des questions que tu sais déjà » → **FAIT** · règle permanente (`CLAUDE.md` § 0) : décider, dire en une ligne.
+  - **S10** · 11/12 03:34 · « Je veux un suivi strict et point par point de ta part à vie » → **FAIT** · ce fichier (`banc-all` BLOQUE sans lui, `aura_regles`).
+  - **S11** · 11/12 03:34 · « tu ne peux pas passer ton temps à recommencer et me demander sans cesse » → **FAIT** · règle permanente : ce fichier avant toute réponse.
+  - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · *app* : photos de Rams 03:28–03:30 (détail : archive).

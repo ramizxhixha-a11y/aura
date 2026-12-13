@@ -1068,7 +1068,7 @@ async function fetchBinancePrices() {
 
 function _simulationTickAll() {
   // v7.12 LIVRAISON 4 · en mode real OU Réel, le prix vient du WS Binance
-  if (_isRealLike()) {
+  if (_isRealLike() || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) {   // [GO AA RÉELLE · 13/12/2026] l'AA ne fabrique plus de prix (marche GBM) : elle lit le vrai
     _lastPriceFetch = Date.now();
     _priceSource = 1;  // marqué comme prix "live" (vient du WS)
     return;
@@ -2826,9 +2826,17 @@ function _getActiveRealPairs() {
 window._getActiveRealPairs = _getActiveRealPairs;
 
 // Renvoie le timeframe actif selon le mode
+// [GO AA RÉELLE · 13/12/2026] Rams (13/12 16:17) : « pourquoi bougies inventées, pourquoi pas des bougies réelles, et que les bots puissent apprendre en
+// permanence avec les bougies ». L'AA (l'école) tournait sur des bougies FABRIQUÉES (08 _simCandleStep, une marche aléatoire ancrée au prix réel) — c'est
+// pour ça qu'elle ne notait personne (17/09). Désormais l'AA tourne sur les VRAIES bougies Binance, au pas du RE (les bots y décident des trades de ton
+// argent : 5 min) — l'AA devient l'école du RE, en argent fictif. Ses leçons vont dans SON registre (12b S.bdRegleAA) : elles ne touchent ni les bilans
+// de l'EV / RE ni les T$ (règle du 10/12 : le cerveau apprend à UN pas de temps, celui de l'EV). Débrancher (jusqu'au rechargement) : S.aaReelle = 0.
+function _aaReelle() { try { return !(typeof S !== 'undefined' && S && S.aaReelle === 0); } catch (e) { return false; } }
+window._aaReelle = _aaReelle;
 function _getActiveRealTimeframe() {
   if (S.tradingMode === 'real') return S.realTimeframe || '15m';
   if (S.tradingMode === 'paperReal') return S.paperRealTimeframe || '15m';
+  if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) return S.realTimeframe || '15m';   // [GO AA RÉELLE · 13/12/2026] l'école au pas du RE
   return '15m';
 }
 window._getActiveRealTimeframe = _getActiveRealTimeframe;
@@ -3901,7 +3909,7 @@ async function fetchLivePrices(force = false) {
 
       // Smooth transition: blend real price over 3 ticks to avoid jarring jumps
       // v6.9: first fetch = prix immédiat, suivants = blend doux
-      if(S.tradingMode === 'sim' || !_bnOk) {
+      if((S.tradingMode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle())) || !_bnOk) {   // [GO AA RÉELLE · 13/12/2026] l'AA réelle comme l'EV / RE
         if(!ps._targetPrice && Math.abs(realPrice - ps.price) / ps.price > 0.005) {
           ps.price = realPrice;  // premier sync: immédiat
           if(ps.candles.length > 0) ps.candles[ps.candles.length-1].c = realPrice;
@@ -4024,6 +4032,7 @@ function _schoolBgPs(pair) {
 }
 function _schoolBgAnchor(pair, realPrice) {
   try {   // un portefeuille d'école abîmé ne doit jamais interrompre le lot de prix du mode à l'écran (l'appelant)
+    if (typeof _aaReelle === 'function' && _aaReelle()) return false;   // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies reçoit le dernier prix réel (08), plus d'ancrage
     const sp = _schoolBgPs(pair);
     if (!sp || !(realPrice > 0)) return false;
     if(!sp._targetPrice && Math.abs(realPrice - sp.price) / sp.price > 0.005) {
@@ -6701,7 +6710,7 @@ function closePosition(id, botClose = false) {
       ts:        Date.now(),
       time:      nowStr(),
       paliers:   Array.isArray(pos._paliers) && pos._paliers.length ? pos._paliers : undefined,   // [GO NETTOYAGE · 19/10/2026] (n° 55) parts déjà fermées par paliers (05)
-      tf:        (pos._tf && pos._tf !== '15m') ? pos._tf : undefined   // [GO BILAN JOUR · 13/12/2026] le pas de la position (10f / 10i, hors 15 min) : 10e6 juge un pas sur SES clôtures
+      tf:        (pos._tf && pos._tf !== '15m') ? pos._tf : undefined, aaR: pos._aaR ? 1 : undefined   // [GO AA RÉELLE · 13/12/2026] aaR : clôture de l'AA sur VRAIES bougies (10e6 ne compte qu'elles) ; [GO BILAN JOUR · 13/12/2026] le pas de la position (10f / 10i, hors 15 min) : 10e6 juge un pas sur SES clôtures
     });
     if(ps.trades.length > 100) ps.trades.splice(0, ps.trades.length - 100);
     if (!_urg) {

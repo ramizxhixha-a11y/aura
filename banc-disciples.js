@@ -402,8 +402,8 @@ const mutants = [
   ['pepiniere', 'la décision commune n\'est plus enveloppée (tous les analystes revotent)', 'c1._bd = true; c1._avant = c0; G._dcConsensus = c1; n++;', 'n++;'],
   ['suivi', 'payé même quand son bot a voté contre lui', 'if (o === sd && pb.o === sd) { var gd', 'if (o === sd) { var gd'],
   ['frais', 'frais oubliés (brut pris pour net)', 'var net = reel ? brut : brut - cout;', 'var net = brut;'],
-  ['ecole', 'l\'école note', "S.tradingMode === 'sim' || ecran()", 'ecran()'],
-  ['plafond', 'plafond du disciple à 1 800', "var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE);", "var gd = tsBouge(da, PAIE_MAX * v.w, PLAFOND_BOT);"],
+  ['ecole', 'l\'école (bougies inventées) note', "(S.tradingMode === 'sim' && !ecole()) || ecran()", 'ecran()'],   // [GO AA RÉELLE · 13/12/2026] ancre au texte d'aujourd'hui (l'école RÉELLE note dans son registre : banc-aa-reelle.js)
+  ['plafond', 'plafond du disciple à 1 800', "var gd = EC ? 0 : tsBouge(da, PAIE_MAX * v.w, PLAFOND_DISCIPLE);", "var gd = EC ? 0 : tsBouge(da, PAIE_MAX * v.w, PLAFOND_BOT);"],
   ['veto', 'le veto ne retient plus son bot', "out.avis.push([id, 0]); den += c; return;", "out.avis.push([id, 0]); return;"],
   ['positifs', 'l\'héritier reprend tout', "var pos = ((old && old.j) || []).filter(function (j) { return j && j.s > 0; });", "var pos = ((old && old.j) || []).filter(function (j) { return !!j; });"],
   ['taille', 'paie au nombre (plein tarif toujours)', "return (atr > 0) ? Math.max(0.01, Math.min(1, Math.abs(pct) / atr)) : 1;", "return 1;"],

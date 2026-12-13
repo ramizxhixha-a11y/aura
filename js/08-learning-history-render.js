@@ -2668,7 +2668,7 @@ function _pairGenomeRollover() {
 window._pairGenomeRollover = _pairGenomeRollover;
 
 function _projectRealCandles() {
-  if (!(S.tradingMode === 'paperReal' || S.tradingMode === 'real')) return 0;
+  if (!(S.tradingMode === 'paperReal' || S.tradingMode === 'real' || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()))) return 0;   // [GO AA RÉELLE · 13/12/2026] + l'AA sur vraies bougies
   const tf = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';
   let n = 0;
   _livePairEntries().forEach(([pair, ps]) => {   // [PAIRES VIVANTES · 10/10/2026]
@@ -2722,6 +2722,7 @@ window._lmsrWallet = _lmsrWallet; window._lmsrRefill = _lmsrRefill; window._lmsr
 // reçoivent leur prix du flux Binance depuis le 27/09 (plus haut) ; l'AA n'avait pas l'équivalent. Écrit dans S.pairStates : celui du mode EN COURS de traitement.
 // Ne touche ni l'EV ni le RE ; l'école ne note toujours pas les agents (03 learnFromOutcome, 17/09).
 function _simCandleStep() {
+  if (typeof _aaReelle === 'function' && _aaReelle()) return;   // [GO AA RÉELLE · 13/12/2026] plus de bougie fabriquée : l'AA lit les vraies (_projectRealCandles)
   Object.entries(S.pairStates).forEach(([pair, ps]) => {
     try {   // une paire en défaut n'arrête ni les suivantes ni le battement ; l'erreur est comptée et dite une fois au journal (00 _decErr)
     const cfg  = PAIRS[pair];
@@ -3043,8 +3044,8 @@ function simTick() {
     // [HORIZONS APPRIS · 27/09/2026] mode réel (EV / RE) traité en arrière-plan : ses paires reçoivent le dernier prix RÉEL accepté (02 _rcLastPrice,
     // s'il a moins de 2 min) — le flux n'écrit ps.price que dans le mode à l'écran : sans ça, les entrées, stops, perte max et sorties de ce mode
     // lisaient un prix qui datait (relecture indépendante du 27/09)
-    if (_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real') && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {
-      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) q.price = lp; } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026]
+    if (((_isBg && (S.tradingMode === 'paperReal' || S.tradingMode === 'real')) || (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle())) && typeof _rcLastPrice === 'function' && typeof _rcPriceAge === 'function') {   // [GO AA RÉELLE · 13/12/2026] + l'AA réelle, à l'écran ou derrière : le dernier prix réel
+      try { _livePairs().forEach(function (p) { var q = S.pairStates[p]; if (q && _rcPriceAge(p) <= 120000) { var lp = Number(_rcLastPrice(p)); if (lp > 0) { q.price = lp; if (S.tradingMode === 'sim') q._targetPrice = null; } } }); } catch (e) {}   // [PAIRES VIVANTES · 10/10/2026] ; [GO AA RÉELLE · 13/12/2026] l'AA : plus de cible d'ancrage (sauvée d'avant) qui ramènerait le prix (relecture séparée)
     }
     try {
       // Protection SL/TP du mode traite (les positions EV/RE sont surveillees
@@ -3522,6 +3523,13 @@ window._wifInput = _wifInput;
 function resolvePairCycle(pair, ps) {
   // MODE SIM (par défaut) : comportement original
   if (!_isRealLike()) {
+    // [GO AA RÉELLE · 13/12/2026] l'AA sur vraies bougies ne décide pas sur des données mortes (relecture séparée du 13/12) : série du pas du RE
+    // courte, périmée ou trouée (02 _realCandlesStale, le critère des portes EV / RE), ou dernier prix réel de plus de 2 min → pas de décision ce
+    // cycle (sinon : trades au prix figé, net = −frais, bots notés faux à tort)
+    if (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle()) {
+      const _tfA = (typeof _getActiveRealTimeframe === 'function') ? _getActiveRealTimeframe() : '15m';
+      if ((typeof _realCandlesStale === 'function' && _realCandlesStale(pair, _tfA)) || !(ps && ps.candles && ps.candles._real) || (typeof _rcPriceAge === 'function' && _rcPriceAge(pair) > 120000)) { if (ps) ps._aaGel = Date.now(); return; }
+    }
     return _resolvePairCycleCore(pair, ps);
   }
 
