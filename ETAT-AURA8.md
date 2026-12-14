@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 14/12 00:07 UTC, avant 14b : serveur en 14a, 0 erreur ; AA 5 positions, EV / RE 0 ; ARMÉ, 216,97 €, RE = Bitvavo ; GSM n, tablette l)
+## 1. L'app (*app* 14/12 01:14 UTC : serveur en 14b, 76 scripts, 0 erreur ; chaîne vivante ; ARMÉ, 216,92 €, RE = Bitvavo ; GSM 14a, tablette l)
 - **go chaîne** (14/12, 20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA : sa paire ; EV 1 j ; RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo, prouvée (03 `_fitProven`). AA → 📤 EV → 🧬 fusion (+ accord AA) → RE → 🧬 fusion (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo (10f ; 09c). LONG exécuté ; SHORT gardé « prêt » (pas de short par l'API Bitvavo). `S.bdChaine.on = 0` / `.seul = 0`.
 - **Affichage GSM** (20261213l, S39) : fichier local perdu au chargement → la page se recharge seule (`#auraGardeChargement`).
 - **go organisation** (S38) : 1 (j) pas de chaque paire de l'AA (02 `_aaPas`) ; 2 (k) stratégie votée (12d `S.bdStrat`) ; 3 (m) l'école ouvre sur la décision des bots (10f `_ecoleBots`), leçons par pas ; 4 RETIRÉE (S41) → go chaîne. Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`, `S.bdStrat.on = 0`.
