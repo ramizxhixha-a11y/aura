@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261214b`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261214c`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,15 +16,12 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
+- **S43** · 14/12 02:39 · « Mais j'aimerais faire la meme choses avec mon GSM comme la tablette » → **EN COURS** · 20261214c (go MAN téléphone, n° 139) : ta tablette (elle a lié la clé) AUTORISE ton téléphone dans « Argent réel · Bitvavo » › 📱 Autoriser ; il achète alors à la main en RE, mêmes gardes (*test* banc-man-telephone 57/57). RESTE pour FAIT : l'autorisation et 1er achat du téléphone vus sur Bitvavo.
 - **S42** · 14/12 01:08 · « Faudrais zusdi voir le point pour short et long, dur bitvavo pk pas les deux » → **NON FAIT** · short RÉEL : Bitvavo n'ouvre pas la marge / le short par l'API (aide Bitvavo, maj 16/11/2026) ; 20261214b : les 3 modes prouvent long ET short, un short ✅ en RE est gardé « prêt ». Débloque : Bitvavo ouvre la marge à l'API.
 - **S41** · 14/12 00:51 · « Retire go 4 » → **EN COURS** · 20261214a : étape 4 retirée (code = m), données gardées ; *app* 00:02 UTC : serveur en 14a. RESTE : GSM, tablette.
 - **S40** · 14/12 01:08 · « 1. L'AA invente sur ses propres pas, avec des vrai bougies reel … 2a. EV … en fusionant … la sienne et celle de AA … l'envoi a RE. 3a. RE … fusionant … la sienne et celle de EV … 4 quand cette procédure et prouver et ameliorer et verifier le RE peux alors commencer des trades reel sur bitvavo » → **EN COURS** · 20261214b (`js/12e`, *test* banc-chaine 11/11, sonde 9/9 ; *app* 01:14 UTC : entrées AA 9 paires, RE 10). RESTE pour FAIT : la 1re ✅ et son 1er achat réel.
 - **S38** · 13/12 17:54 · « pour que cela ne soit pas un doublon … de 5 min à 1 jours … les modes AA et EV n'étudient pas les mêmes bougies … Fibonacci … organisation complète et coordonnée et évolutive » → **EN COURS** · 1 (j) pas par paire ; 2 (k) stratégie = objet voté (12d) ; 3 (m) l'école ouvre sur la décision des bots ; 4 (n) RETIRÉE (S41), remplacée par S40. Étape 5 : `REPRISE-ORGANISATION.md`.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … Une pauses de 15 min doit etres une leçons por les bots … de 5 min à 24h » → **EN COURS** · 20261213i : AA sur vraies bougies, son propre registre ; pause = leçon dite ; neutre jaune. RESTE : 1re leçon 🎓.
-- **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
-- **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).
-- **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune … mieux les disposer ? » → **FAIT** · côte à côte, 20261213d–e.
-- **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c, emoji propre.
 - **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · verrou 15 min retiré (13a). *app* 14/12 00:01 UTC : plancher 0,30, 4 veto en 09c, 0 ouverture. RESTE : veto volume (n° 151).
 - **S31** · 12/12 22:52 · « Dans l'entête tu me retires l'icône santé, calme, le point vert de l'auto, et RE en dessous du compteur ; le carré vert de connexions internet doit être un point comme forme et plus petit que le carré » → **EN COURS** · livré en 20261212e (`css/24-header-l1.css`, *test* `banc-entete.js`). RESTE pour FAIT : l'en-tête vu sur tes deux écrans (archive).
 - **S30** · 12/12 22:01 · « un sacré bordel l'organisation de l'appli … pas intuitif du tout » → **NON FAIT** · v1 et v2 refusées ; 22:39 : « Laisse tomber … je te dirai quoi, comment et où le placer moi-même ». Rien codé (`travail/accueil`). 22:52 : son 1er ordre précis = S31.

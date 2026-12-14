@@ -3,6 +3,11 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 14/12 (go MAN téléphone, S43 ajouté) — ordres FAIT du 13/12 déplacés pour tenir sous 12 000 octets, en entier :
+  - **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
+  - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).
+  - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune … mieux les disposer ? » → **FAIT** · côte à côte, 20261213d–e.
+  - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c, emoji propre.
 - 12/12 23:20 (en-tête épuré, S31 ajouté) — lignes S12 et S3 d'origine, en entier :
   - **S12** · 07/12 · « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes » → **EN COURS** · livré en 20261212a (12/12 13:46 « go MAN réel ») : ta fiche MAN, écran sur le RE, envoie un VRAI achat Bitvavo signé de ta tablette (LONG, mise ≥ 8, ≤ ton solde libre), même désarmé ou en MANU ; la position est À TOI (les bots ne la ferment pas, ne sont pas jugés dessus) ; ton ✕, ton objectif, ton stop, tes consignes et les protections d'AURA = vente réelle ; comptés à part (« main »). *test* `banc-man-reel.js` 118 (40 témoins). *app* 12/12 13:48 UTC : serveur et tablette en 20261212a, Bitvavo lié · ARMÉ, 0 position. RESTE pour FAIT : ton 1er achat à la main vu sur Bitvavo.
   - **S3** · 11/12 02:39 · « Dans le RE je ne veux pas du virtuel, c'est le principe » → **EN COURS** · livré en 20261211e : les décisions des bots du RE sont de VRAIS ordres Bitvavo (achat à l'ouverture, vente à la fermeture, résultat appris = net réel), le portefeuille du RE = ton compte Bitvavo, l'ancien virtuel (1 145,42 $) est en archive ; *app* 12/12 12:42 UTC : exécuteur lié, ARMÉ, 222,12 €, 0 position. RESTE pour FAIT : le verdict OUI de `aura_verifier_re`, écran RE ouvert. À savoir : aucun achat des bots tant que leur seuil appris reste fermé.

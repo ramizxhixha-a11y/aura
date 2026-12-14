@@ -1,3 +1,7 @@
+// [GO MAN TÉLÉPHONE · 14/12/2026] VERSION 20261214c · ton TÉLÉPHONE achète à la main comme ta tablette (Rams 14/12 02:39). Dans « Argent réel · Bitvavo »
+//   (l'endroit de tous les gestes Bitvavo), la tablette qui a lié la clé voit tes appareils épinglés (serveur/cerveau.json) avec « 📱 Autoriser » / « Retirer » :
+//   un ordre SIGNÉ « reel / autoriser » { k, oui }, revérifié par le lanceur (serveur/reel.js). Les autres appareils lisent s'ils sont autorisés ; la fiche
+//   MAN d'un appareil NON autorisé ne part pas et le dit (statut du serveur : lieePar, mains).
 // [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · ton ACHAT À LA MAIN en RE (Rams 12/12 « go MAN réel ») : acheter(o) — appelé par la fiche MAN (10e) quand
 //   l'écran montre le RE — envoie l'ordre SIGNÉ « reel / acheter » { m, mise, tpPct, slPct, perteMaxPct, dureeMin } ; la boîte d'envoi dit exactement ce
 //   qui part (vrai ordre, marché, mise, objectif / stop / consignes qui VENDRONT). Sur la page du serveur, deposer() note d'abord ta fiche (19g
@@ -21,7 +25,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraReel) return;
-  var V = '20261212a', INFO = 'aura8-bitvavo-cle-1';
+  var V = '20261214c', INFO = 'aura8-bitvavo-cle-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   var file = [], FILE_MAX = 8;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
@@ -104,6 +108,9 @@
     if (!(mise > 0)) { toast('⚠ Mise invalide', 2500, 'warn'); return true; }
     if (!s) { toast('💶 RE : le statut de l\'argent réel n\'est pas encore reçu du serveur — réessaie dans quelques secondes (aucun achat)', 6000, 'warn'); return true; }
     if (s.lie !== true) { toast('💶 RE : aucune clé Bitvavo liée (barre « Argent réel · Bitvavo ») — aucun achat', 6000, 'warn'); return true; }
+    // [GO MAN TÉLÉPHONE · 14/12/2026] cet appareil n'a pas lié la clé et la tablette ne l'a pas autorisé : rien ne part (le lanceur refuserait), et c'est dit
+    var moi = monIdConnu();
+    if (moi && typeof s.lieePar === 'string' && moi !== s.lieePar && !(Array.isArray(s.mains) && s.mains.indexOf(moi) >= 0)) { toast('📱 RE : cet appareil (code ' + moi + ') n\'est pas autorisé à acheter avec ton vrai argent — sur la tablette qui a lié la clé : barre « Argent réel · Bitvavo » › 📱 Autoriser. Aucun achat.', 9000, 'warn'); return true; }
     var min = num(s.miseMin) > 0 ? num(s.miseMin) : 8, q = m.split('-')[1] === 'EUR' ? 'euros' : 'USDC';
     var pause = false; try { pause = (typeof _isModeRunning === 'function') && !_isModeRunning('real'); } catch (e) {}
     // la boîte dit TOUT ce qui vendra (19b la coupe à 600 caractères : banc-man-reel le mesure). Les protections d'AURA valent aussi pour ta position (ta
@@ -140,6 +147,29 @@
       return true;
     });
   }
+  // ══════════ [GO MAN TÉLÉPHONE · 14/12/2026] qui achète à la main : la tablette qui a lié la clé, et les appareils qu'elle autorise ══════════
+  var monId = null, monIdAt = 0;
+  function monIdConnu() {   // le code d'appareil de CET écran (19b) — lu une fois par minute, jamais bloquant (inconnu : le lanceur décide)
+    var O = window._auraOrdres;
+    if (Date.now() - monIdAt > 60000 && O && typeof O.monId === 'function') { monIdAt = Date.now(); try { O.monId().then(function (k) { if (typeof k === 'string' && /^[0-9a-f]{16}$/.test(k)) monId = k; }, function () {}); } catch (e) {} }
+    return monId;
+  }
+  var apps = null, appsAt = 0;
+  function appareils() {   // tes appareils épinglés (serveur/cerveau.json « cles ») : { id, nom } — relus toutes les 10 min
+    if (Date.now() - appsAt > 600000) {
+      appsAt = Date.now();
+      try { fetch('serveur/cerveau.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (j && Array.isArray(j.cles)) { apps = j.cles.filter(function (c) { return c && /^[0-9a-f]{16}$/.test(String(c.id)); }).slice(0, 8).map(function (c) { return { id: String(c.id), nom: txt(c.nom || 'appareil', 40) }; }); try { peindre(); } catch (e) {} }
+      }, function () { appsAt = 0; }); } catch (e) { appsAt = 0; }
+    }
+    return apps;
+  }
+  function autoriser(k, oui, nom) {
+    if (!/^[0-9a-f]{16}$/.test(String(k)) || typeof oui !== 'boolean') return false;
+    return oui
+      ? envoyer({ action: 'autoriser', k: String(k), oui: true }, '📱 Autoriser « ' + txt(nom, 40) + ' » à acheter à la main', 'Cet appareil (code ' + k + ') pourra ACHETER à la main avec ton vrai argent Bitvavo, par sa fiche MAN en RE, comme cette tablette.\nMêmes gardes : mise d\'au moins ' + n2((st() && st().miseMin) || 8) + ', jamais plus que le solde libre, une position par paire, 14 achats à la main par jour.\nArmer, essai, Tout vendre, lier et oublier restent à cette tablette. Retirable ici à tout moment.')
+      : envoyer({ action: 'autoriser', k: String(k), oui: false }, '📱 Retirer les achats de « ' + txt(nom, 40) + ' »', 'Cet appareil (code ' + k + ') ne pourra plus acheter à la main. Ses positions déjà achetées restent ; il peut toujours les fermer (✕) et désarmer.');
+  }
   var IP = function () { var s = st(); return (s && s.ip) || 'du serveur (affichée ici dès que le serveur répond)'; };
   var GESTES = {
     lire: function () { envoyer({ action: 'lire' }, 'Bitvavo : lire le solde', 'Le serveur lit ton solde Bitvavo. Aucun ordre.'); },
@@ -172,8 +202,8 @@
   function ligne(p, texte, couleur) { var d = document.createElement('div'); d.textContent = texte; d.style.cssText = 'font-size:12px;margin:3px 0;' + (couleur ? 'color:' + couleur + ';' : ''); p.appendChild(d); return d; }
   function bouton(p, texte, geste, fort) {
     var b = document.createElement('button'); b.type = 'button'; b.textContent = texte; b.setAttribute('data-geste', geste);
-    b.style.cssText = 'margin:4px 6px 4px 0;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#444);background:' + (fort ? 'var(--down,#c0392b)' : 'transparent') + ';color:inherit;font-size:12px;';
-    b.onclick = function () { GESTES[geste](); }; p.appendChild(b); return b;
+    b.style.cssText = 'margin:4px 6px 4px 0;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#444);background:' + (fort === true ? 'var(--down,#c0392b)' : 'transparent') + ';color:inherit;font-size:12px;';
+    b.onclick = typeof fort === 'function' ? fort : function () { GESTES[geste](); }; p.appendChild(b); return b;
   }
   function peindre() {
     var bar = el('reelBar'); if (!bar) return;
@@ -208,12 +238,30 @@
     bouton(b, '👁 Lire le solde', 'lire'); bouton(b, '🧪 Essai 6 €', 'essai');
     if (s && s.arme) bouton(b, '⏹ Désarmer', 'desarmer'); else bouton(b, '▶ ARMER', 'armer', true);
     bouton(b, '💥 Tout vendre', 'vendre_tout', true); bouton(b, '🗑 Oublier la clé', 'oublier');
+    peindreAppareils(g, s);
+  }
+  // [GO MAN TÉLÉPHONE · 14/12/2026] « 📱 Achats à la main » : la tablette liée autorise ou retire ; un autre appareil lit s'il est autorisé
+  function peindreAppareils(g, s) {
+    if (!s || s.lie !== true || typeof s.lieePar !== 'string') return;
+    var moi = monIdConnu(), L = appareils(), M = Array.isArray(s.mains) ? s.mains : [];
+    var z = document.createElement('div'); z.style.marginTop = '8px'; g.appendChild(z);
+    ligne(z, '📱 Achats à la main avec ton vrai argent', '');
+    if (!moi) { ligne(z, 'Code de cet appareil pas encore lu…', 'var(--text-muted,#999)'); return; }
+    if (moi !== s.lieePar) { ligne(z, M.indexOf(moi) >= 0 ? '✅ Cet appareil achète à la main (autorisé par ta tablette).' : '⛔ Cet appareil n\'achète pas à la main : autorise-le ici, sur la tablette qui a lié la clé (code ' + s.lieePar + ').', M.indexOf(moi) >= 0 ? 'var(--up)' : 'var(--text-muted,#999)'); return; }
+    ligne(z, '✅ Cette tablette (elle a lié la clé).', 'var(--up)');
+    if (!L) { ligne(z, 'Liste de tes appareils en cours de lecture…', 'var(--text-muted,#999)'); return; }
+    L.filter(function (a) { return a.id !== moi; }).forEach(function (a) {
+      var oui = M.indexOf(a.id) >= 0, r = document.createElement('div'); z.appendChild(r);
+      ligne(r, (oui ? '✅ ' : '⛔ ') + a.nom + ' (' + a.id + ')' + (oui ? ' : achète à la main' : ' : n\'achète pas'), oui ? 'var(--up)' : '');
+      bouton(r, oui ? 'Retirer' : '📱 Autoriser', 'autoriser', function () { autoriser(a.id, !oui, a.nom); });
+    });
   }
   var ouvert = false;
   function toggle() { var bar = el('reelBar'); if (!bar) return; ouvert = !bar.classList.contains('open'); if (ouvert) bar.classList.add('open'); else bar.classList.remove('open'); try { peindre(); } catch (e) {} }
   // l'écran repeint toutes les 5 s, sauf pendant la saisie de la clé (le repeint viderait les champs)
   setInterval(function () { try { suivre(); } catch (e) {} try { var a = document.activeElement; if (a && (a.id === 'reelCle' || a.id === 'reelSecret')) return; var i = el('reelCle'), j = el('reelSecret'); if ((i && i.value) || (j && j.value)) return; peindre(); } catch (e) {} }, 5000);
 
-  window._auraReel = Object.freeze({ V: V, role: role, faire: function (g) { if (GESTES[g]) GESTES[g](); }, acheter: acheter, parti: parti, suivre: suivre, deposer: deposer, pourLanceur: pourLanceur, statut: statut, chiffrer: chiffrer, voulu: voulu, peindre: peindre, toggle: toggle, GESTES: Object.keys(GESTES) });
+  window._auraReel = Object.freeze({ V: V, role: role, faire: function (g) { if (GESTES[g]) GESTES[g](); }, acheter: acheter, autoriser: autoriser, parti: parti, suivre: suivre, deposer: deposer, pourLanceur: pourLanceur, statut: statut, chiffrer: chiffrer, voulu: voulu, peindre: peindre, toggle: toggle, GESTES: Object.keys(GESTES) });
   window._reelToggle = toggle;
+  if (role !== 'serveur') { try { monIdConnu(); } catch (e) {} }   // [GO MAN TÉLÉPHONE] le code de cet écran lu dès le chargement (la fiche MAN le connaît avant le 1er geste)
 })();

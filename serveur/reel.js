@@ -1,3 +1,9 @@
+// [GO MAN TÉLÉPHONE · 14/12/2026] VERSION 20261214c · TON TÉLÉPHONE ACHÈTE À LA MAIN COMME TA TABLETTE (Rams 14/12 02:39 : « j'aimerais faire la même chose
+//   avec mon GSM comme la tablette » ; ETAT n° 139). Action signée « autoriser » { k : code de l'appareil, oui : vrai / faux } — de la tablette qui a lié la
+//   clé, ELLE SEULE (la garde d'agir le fait déjà) : l'appareil nommé doit être un appareil épinglé de Rams (serveur/cerveau.json), autre que cette tablette.
+//   acheterMain accepte alors SA signature (E.mains), avec toutes les mêmes gardes (marché, mise, solde, 2 min, une position par marché, 14 / jour).
+//   Une clé ajoutée par un push n'achète donc JAMAIS sans le geste de la tablette (relecture I4 tenue). Autorisation perdue : appareil ou tablette liée
+//   retirés de cerveau.json, clé reliée par une AUTRE tablette, clé oubliée. Armer, essai, tout vendre, lier, oublier : toujours la tablette seule.
 // [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · L'ACHAT À LA MAIN DE RAMS EN RE = UN VRAI ORDRE BITVAVO, SÉPARÉ DES ACHATS D'AURA (Rams 07/12 : « les achats
 //   AUTO d'AURA et mes achats manuels sont deux choses différentes » ; 12/12 13:46 « go MAN réel »). Action signée « acheter » { m, mise en $ } (fiche MAN de
 //   la tablette → 19b « reel » → 19e → ici, TEXTE signé revérifié comme les autres) — acheterMain() :
@@ -53,7 +59,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261212a';
+const V = '20261214c';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -64,7 +70,7 @@ const PLACES = { USDC: 7, EUR: 4 };        // = nombre de marchés de chaque mon
 const MISE_MIN = 8;                        // une mise de 8 supporte une baisse de 37 % avant de passer sous le minimum de revente de Bitvavo (5) ; en dessous : vente à la main seulement
 const K_MIN = 88;                          // 11 × 8 : en dessous, armer est refusé
 const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même
-const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier', 'acheter'];
+const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier', 'acheter', 'autoriser'];   // [GO MAN TÉLÉPHONE] + autoriser
 const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40, VENTES_MAX = 200;   // ventes : 14 achats / jour au plus → ≥ 14 jours gardés
 const ENTREE_ECART_MS = 6 * 86400000, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
 // [GO RE BOTS] une décision des bots de plus de 2 min n'est plus achetée : même règle que le dernier prix réel accepté par la page (03 / 08 : refusé après 120 s)
@@ -114,7 +120,7 @@ function dechiffrer(priv, blob, kid) {
 function creerReel(dep) {
   const now = dep.now || (() => Date.now());
   const DOS = path.join(dep.ETAT, 'reel'), F = path.join(DOS, 'etat.json');
-  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null, bilan: {}, ventes: [], mode: null, refus: {} });
+  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null, bilan: {}, ventes: [], mode: null, refus: {}, mains: [] });
   let E = vide();
   try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
   let prixBv = null, prixAt = 0, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
@@ -257,6 +263,10 @@ function creerReel(dep) {
   }
   // une clé liée n'obéit qu'à la tablette qui l'a liée : une clé ajoutée plus tard à serveur/cerveau.json (un push) ne peut ni armer, ni essai, ni tout vendre (relecture I4)
   function epinglee(id) { try { return (dep.cles() || []).some(c => c && c.id === id); } catch (e) { return true; } }
+  // [GO MAN TÉLÉPHONE · 14/12/2026] un appareil autorisé par la tablette liée achète à la main tant que la tablette est encore épinglée (lui l'est forcément :
+  // verifier refuse sinon sa signature) ; cerveau.json illisible = NON : une autorisation ne vaut jamais « par défaut », à l'inverse de la garde ci-dessus
+  function epingleeSure(id) { try { return (dep.cles() || []).some(c => c && c.id === id); } catch (e) { return false; } }
+  function mainAutorisee(qui) { return !!E.cle && qui !== E.cle.kid && Array.isArray(E.mains) && E.mains.indexOf(qui) >= 0 && epingleeSure(E.cle.kid); }
   async function agir(a, qui, o) {
     if (a.action === 'acheter') return acheterMain(a, qui, o);   // [GO MAN RÉEL] ses propres gardes (qui, date, marché, mise), refus rendu à la page par l'id
     if (E.cle && E.cle.kid && qui !== E.cle.kid) {
@@ -277,8 +287,9 @@ function creerReel(dep) {
         const enAttente = Object.keys(E.tentes).filter(m => E.tentes[m] && E.tentes[m].inconnu);
         if (E.empreinte && E.empreinte !== cle.k.slice(0, 6) && (Object.keys(E.pos).length || enAttente.length)) { return erreur('lier refusé : ' + Object.keys(E.pos).concat(enAttente).join(', ') + ' achetés avec la clé ' + E.empreinte + '… — relie la MÊME clé API, ou « Tout vendre » d\'abord'); }   // jamais de positions oubliées (relecture N7, T1)
         const ancien = E.cle; E.cle = { e: { x: a.e.x, y: a.e.y }, n: a.n, iv: a.iv, c: a.c, kid: qui };
+        const mains0 = E.mains; if (!ancien || ancien.kid !== qui) E.mains = [];   // [GO MAN TÉLÉPHONE] reliée par une AUTRE tablette, ou après « oublier » : aucune autorisation d'avant ne suit
         try { await lireSoldes(true); }
-        catch (e) { E.cle = ancien; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
+        catch (e) { E.cle = ancien; E.mains = mains0; soldes = null; return erreur('Bitvavo refuse cette clé (' + e.message + ') — vérifie : droits Voir + Trader, liste blanche = IP du serveur ' + (ip || '?')); }
         try { await lirePrix(); } catch (e) {}
         E.empreinte = cle.k.slice(0, 6); E.err = null; noter({ quoi: 'clé liée', ok: true, empreinte: E.empreinte }); garder(); return true;
       }
@@ -298,6 +309,16 @@ function creerReel(dep) {
         noter({ quoi: 'tout vendu et désarmé', ok: Object.keys(E.pos).length === 0 }); garder(); return true;
       }
       case 'oublier': E.cle = null; E.empreinte = null; E.arme = false; soldes = null; noter({ quoi: 'clé oubliée', ok: true }); garder(); return true;
+      case 'autoriser': {   // [GO MAN TÉLÉPHONE · 14/12/2026] seule la tablette qui a lié la clé arrive ici (garde ci-dessus) ; la clé doit être liée
+        if (!E.cle) return erreur('autoriser : lie d\'abord ta clé Bitvavo');
+        const k = String(a.k || '');
+        if (!RE_KID.test(k) || typeof a.oui !== 'boolean') return erreur('autoriser : appareil (code) et oui / non attendus');
+        if (k === E.cle.kid) return erreur('autoriser : cette tablette a lié la clé, elle achète déjà');
+        const L = Array.isArray(E.mains) ? E.mains.filter(x => x !== k) : [];
+        if (a.oui) { if (!epingleeSure(k)) return erreur('autoriser : l\'appareil ' + k + ' n\'est pas un de tes appareils épinglés'); L.push(k); }
+        E.mains = L.slice(-8);
+        noter({ quoi: a.oui ? 'appareil ' + k + ' autorisé à acheter à la main' : 'appareil ' + k + ' : achats à la main retirés', ok: true }); garder(); return true;
+      }
     }
     return false;
   }
@@ -438,7 +459,7 @@ function creerReel(dep) {
     const non = pq => { refuser(d, pq, true); return erreur('achat à la main ' + d.m + ' : ' + pq); };
     if (!(d.m in MARCHES)) return non('marché hors de la liste permise');
     if (!E.cle) return non('aucune clé Bitvavo liée');
-    if (qui !== E.cle.kid) return non('seule la tablette qui a lié la clé (' + E.cle.kid + ') achète à la main avec ton vrai argent');
+    if (qui !== E.cle.kid && !mainAutorisee(qui)) return non('seule la tablette qui a lié la clé (' + E.cle.kid + ') achète à la main avec ton vrai argent, ou un appareil qu\'elle a autorisé (Argent réel · Bitvavo › 📱 Autoriser)');   // [GO MAN TÉLÉPHONE]
     if (E.mode !== 'bots') return non('le RE du serveur ne suit pas encore les bots : aucun achat à la main');
     const mise$ = typeof a.mise === 'number' ? a.mise : NaN;
     if (!(mise$ > 0) || !(mise$ <= 1e6)) return non('mise hors forme');
@@ -532,7 +553,8 @@ function creerReel(dep) {
     return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
       soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, errReseau: E.errReseau || null, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR,
       usdcEur: frais && prixBv[CONV] > 0 ? prixBv[CONV] : null, prix, prixAt: frais ? prixAt : 0, bilan: E.bilan || {}, bilanMain: (E.bilanMain && typeof E.bilanMain === 'object') ? E.bilanMain : {}, ventes: (Array.isArray(E.ventes) ? E.ventes : []).slice(-30),
-      mode: E.mode === 'bots' ? 'bots' : 'poche', refus: (E.refus && typeof E.refus === 'object') ? E.refus : {}, attente, miseMin: MISE_MIN };
+      mode: E.mode === 'bots' ? 'bots' : 'poche', refus: (E.refus && typeof E.refus === 'object') ? E.refus : {}, attente, miseMin: MISE_MIN,
+      lieePar: E.cle && E.cle.kid ? E.cle.kid : null, mains: E.cle && Array.isArray(E.mains) ? E.mains.filter(epingleeSure) : [] };   // [GO MAN TÉLÉPHONE] qui a lié la clé, qui peut acheter à la main
   }
   // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
   function tic(entree) { const p = enCours.then(() => tic1(entree)); enCours = p.catch(() => {}); return p; }   // jamais deux tics à la fois
