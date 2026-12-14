@@ -9,8 +9,12 @@
 "\n  if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette\n    // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)"
 ],
 [
-"  if (S.tradingMode === 'real') {\n    if (_reChSeul && !_reChOK) {   // [GO CHAÎNE · 14/12/2026] point 4 de Rams : pas de trade réel hors d'une stratégie vérifiée de la chaîne\n      learnFromOutcome('cycle', 0, pair);\n      if (!_mktQ) { ps.qYes = Math.max(20, 100 + (ps.qYes - 100) * 0.95); ps.qNo = Math.max(20, 100 + (ps.qNo - 100) * 0.95); }\n      return;\n    }\n    var _reSolid = false;",
-"  if (S.tradingMode === 'real') {\n    var _reSolid = false;"
+"  // Seuil de gain net minimum, durci par l'avis du bot fiscal (optimise sans interdire).\n  const _minNetGain    = _reChOK ? -Infinity : 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base ; [GO CHAÎNE · 14/12/2026] stratégie vérifiée : son net MESURÉ au coût Bitvavo remplace le gain estimé\n  // ★ AGRESSIVITE (05/07/2026, validee par Rams : \"plus de trades\") ·",
+"  // Seuil de gain net minimum, durci par l'avis du bot fiscal (optimise sans interdire).\n  const _minNetGain    = 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base\n  // ★ AGRESSIVITE (05/07/2026, validee par Rams : \"plus de trades\") ·"
+],
+[
+"    var _reSolid = false;\n    if (effectiveConviction >= 0.40 && !_reChSeul) {   // [GO CHAÎNE · 14/12/2026] point 4 de Rams : la chaîne seule mène au réel — hors d'elle, pas de « bases solides »\n      var _learnedNet = null;",
+"    var _reSolid = false;\n    if (effectiveConviction >= 0.40) {\n      var _learnedNet = null;"
 ],
 [
 "    }\n    if (!_reSolid && !_reChOK) {   // [GO CHAÎNE] la stratégie vérifiée (prouvée au coût Bitvavo) tient lieu de « bases solides »\n      learnFromOutcome('cycle', 0, pair);",
@@ -21,12 +25,12 @@
 "  window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);\n  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;\n  // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)"
 ],
 [
-"    effectiveConviction < (_convFloor - _newsDelta));\n  if((_gainNet < _minNetGain && !_reChOK) || effectiveConviction < _convFloor) {   // [GO CHAÎNE] stratégie vérifiée : son net MESURÉ au coût Bitvavo remplace le gain estimé\n    // [P2] le plancher a-t-il fermé À CAUSE du malus éco ?",
-"    effectiveConviction < (_convFloor - _newsDelta));\n  if(_gainNet < _minNetGain || effectiveConviction < _convFloor) {\n    // [P2] le plancher a-t-il fermé À CAUSE du malus éco ?"
+"\n  window.__reChaineOK = (_reChOK && side === 'long') ? pair : null;   // [GO CHAÎNE · 14/12/2026] 09c : le conseil HOLD ne saute pas l'ordre d'une stratégie vérifiée (le temps de cet appel)\n  autoOpenPosition(pair, side, finalStake);",
+"\n  autoOpenPosition(pair, side, finalStake);"
 ],
 [
-"\n  if (_reChOK && side === 'long') { window.__reChaineOK = pair; try { autoOpenPosition(pair, side, finalStake); } finally { window.__reChaineOK = null; } }   // [GO CHAÎNE] 09c : le conseil ne saute pas l'ordre d'une stratégie vérifiée\n  else autoOpenPosition(pair, side, finalStake);\n",
-"\n  autoOpenPosition(pair, side, finalStake);\n"
+"  autoOpenPosition(pair, side, finalStake);\n  window.__reChaineOK = null;\n",
+"  autoOpenPosition(pair, side, finalStake);\n"
 ],
 [
 "  } catch(e) { _thP = null; }   // [DÉCISION COMMUNE · 27/09/2026] jugés à la fermeture sur ce qu'ils disaient À L'OUVERTURE\n  // [GO CHAÎNE · 14/12/2026] ordre réel pris par une stratégie vérifiée de la chaîne : tenue jusqu'à la clôture de SA bougie de sortie (np._thX : ni TP / SL,\n  // ni retournement, ni proposition avant — _botExitSweep), sauf perte max (_lossCapSweep : même formule que l'entrée qui l'a prouvée) ; elle porte la clé de\n  // sa stratégie (12e retient le net réel à la fermeture). Seulement si l'ordre part dans le sens de la stratégie (LONG).\n  try {\n    if (_reChOK && np.side === side && side === 'long') {\n      const _t0c = Number(np.openedAt) || Date.now(), _fc = Number(_reCh.f) || 300000;\n      np._chaine = _reCh.cle; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;\n      S.chainLog.push({ icon: '🎯', desc: 'RE · chaîne AA → EV → RE · ' + pair + ' LONG · ordre Bitvavo demandé · stratégie vérifiée (' + _reCh.n + ' trades, ' + (Number(_reCh.netMoyen) >= 0 ? '+' : '−') + Math.abs(Number(_reCh.netMoyen) || 0).toFixed(2) + ' %/trade au coût Bitvavo, ' + _reCh.nouveaux + ' décisions nouvelles) · tenue ' + ((typeof _thHzLab === 'function') ? _thHzLab(_reCh.h, _fc) : (_reCh.h + ' bougies')) + ' · bots ' + (Number(_dcR.C) * 100).toFixed(0) + ' %', hash: rndHash(), time: nowStr(), m: 'real' });\n      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);\n    }\n  } catch(e) { try{window._decErr&&window._decErr(e)}catch(_e){} }\n  // [P1] trace de diversification : ouverture obtenue grâce au bonus anti-corrélé",
@@ -51,7 +55,7 @@
 ],
 "js/09c-auto-open.js": [
 [
-"      const externalConvStrong = (tech?.atScore && Math.abs(tech.atScore) >= (_fp ? 0.25 : 0.35));\n      // [GO CHAÎNE · 14/12/2026] RE : l'ordre pris par une stratégie VÉRIFIÉE de la chaîne AA → EV → RE (10f pose window.__reChaineOK = la paire, le temps de\n      // cet appel) n'est pas sauté parce que le conseil vote HOLD : seuls les bots votent (Rams 11/12) et la preuve de la stratégie porte sur LEURS décisions,\n      // sans ce filtre — le sauter ici ferait trader autre chose que ce qui a été prouvé. Le VETO des gardiens (plus haut) et les protections restent.\n      const _chaineTient = (S.tradingMode === 'real' && typeof window !== 'undefined' && window.__reChaineOK === pair);\n      if (!_brainVeto && !_chaineTient && roster.votes.hold === roster.votes.total && !externalConvStrong) {\n        const _lmsrDist = Math.abs(lmsrP(ps) - 0.5);",
+"      const externalConvStrong = (tech?.atScore && Math.abs(tech.atScore) >= (_fp ? 0.25 : 0.35));\n      if (!_brainVeto && !(S.tradingMode === 'real' && typeof window !== 'undefined' && window.__reChaineOK === pair) && roster.votes.hold === roster.votes.total && !externalConvStrong) {   // [GO CHAÎNE · 14/12/2026] l'ordre d'une stratégie VÉRIFIÉE de la chaîne (10f) n'est pas sauté parce que le conseil vote HOLD : seuls les bots votent (Rams 11/12) et la preuve porte sur leurs décisions sans ce filtre ; VETO des gardiens et protections restent\n        const _lmsrDist = Math.abs(lmsrP(ps) - 0.5);",
 "      const externalConvStrong = (tech?.atScore && Math.abs(tech.atScore) >= (_fp ? 0.25 : 0.35));\n      if (!_brainVeto && roster.votes.hold === roster.votes.total && !externalConvStrong) {\n        const _lmsrDist = Math.abs(lmsrP(ps) - 0.5);"
 ]
 ]

@@ -51,9 +51,11 @@ T('E3 · 10f : école + bots → portes 0,03 ; terrain de la paire pour son hist
   const f = rd('js/10f-resolveur-cycle.js');
   assert.ok(f.includes("const _ecoleBots = (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true && !!_dcR && _dcR.mode === 'bots' && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0));"));
   assert.ok(f.includes("const _VOIX_ECOLE = 0.03;   // 12b VETO") && /var VETO = 0\.03;/.test(rd('js/12b-regle-disciples.js')), 'la valeur vient de 12b VETO');
-  assert.ok(f.includes("const _gates = _ecoleBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;"));
-  assert.ok(f.includes("if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {"));
-  assert.ok(f.includes("const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5))"));
+  // [GO CHAÎNE · 14/12/2026] la voie des bots = l'école OU le RE par une stratégie vérifiée de la chaîne (12e) : hors RE, _voieBots === _ecoleBots (banc-chaine C8)
+  assert.ok(f.includes("const _voieBots = _ecoleBots || _reChOK;") && f.includes("const _reCh = (S.tradingMode === 'real' && "), 'hors RE, la voie des bots est celle de l\'école');
+  assert.ok(f.includes("const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;"));
+  assert.ok(f.includes("if(action==='hold' || effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)) {"));
+  assert.ok(f.includes("const _convFloor = ((_voieBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5))"));
   assert.ok(f.includes("if (_ecoleBots && (!ps._pasDepuis || ps._pasDepuis.tf !== (ps._pas || null))) ps._pasDepuis = { tf: ps._pas || null, t: Date.now() };"));
   assert.ok(f.includes("  const _netExp     = _pairNetExpectancy(ps, pair);"), 'une seule lecture de l\'histoire nette (10e6)');
   assert.ok(/const _gatesHand = \(_mktReg==='calm'\) \? \{conv:0\.35, dir:0\.20\}/.test(f) && f.includes("const _revConv = effectiveConviction >= (_gatesHand.conv"), 'portes à la main et sortie « signal inversé » inchangées');

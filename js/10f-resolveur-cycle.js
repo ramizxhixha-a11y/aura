@@ -455,7 +455,7 @@ function _resolvePairCycleCore(pair, ps) {
   const _gainAfterFees = _tpFrac - _feePct;
   const _gainNet       = _gainAfterFees - Math.max(0, _gainAfterFees) * _taxPct;
   // Seuil de gain net minimum, durci par l'avis du bot fiscal (optimise sans interdire).
-  const _minNetGain    = 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base
+  const _minNetGain    = _reChOK ? -Infinity : 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base ; [GO CHAÎNE · 14/12/2026] stratégie vérifiée : son net MESURÉ au coût Bitvavo remplace le gain estimé
   // ★ AGRESSIVITE (05/07/2026, validee par Rams : "plus de trades") ·
   // Seuil plein 0.40 -> 0.30 avec ZONE EXPLORATOIRE : entre 0.30 et 0.40 le bot
   // trade a MISE REDUITE (50->100% progressif). Justification : les pertes des
@@ -470,13 +470,8 @@ function _resolvePairCycleCore(pair, ps) {
   // AA + EV, source unique 10e6 _learnedNetUsd) — "tenter une session gagnante
   // avec des bases solides". Moins de 10 clotures apprises = pas de base = pas d'ouverture.
   if (S.tradingMode === 'real') {
-    if (_reChSeul && !_reChOK) {   // [GO CHAÎNE · 14/12/2026] point 4 de Rams : pas de trade réel hors d'une stratégie vérifiée de la chaîne
-      learnFromOutcome('cycle', 0, pair);
-      if (!_mktQ) { ps.qYes = Math.max(20, 100 + (ps.qYes - 100) * 0.95); ps.qNo = Math.max(20, 100 + (ps.qNo - 100) * 0.95); }
-      return;
-    }
     var _reSolid = false;
-    if (effectiveConviction >= 0.40) {
+    if (effectiveConviction >= 0.40 && !_reChSeul) {   // [GO CHAÎNE · 14/12/2026] point 4 de Rams : la chaîne seule mène au réel — hors d'elle, pas de « bases solides »
       var _learnedNet = null;
       try { _learnedNet = _learnedNetUsd(pair); } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
       _reSolid = !!(_learnedNet && _learnedNet.netUsd > 0);
@@ -525,7 +520,7 @@ function _resolvePairCycleCore(pair, ps) {
   const _newsDecisive = _newsDelta < 0 && (
     effectiveConviction < (_gates.conv + _expPenalty + _ecoMalus + _heatDelta - _corrBonus - _boost) ||
     effectiveConviction < (_convFloor - _newsDelta));
-  if((_gainNet < _minNetGain && !_reChOK) || effectiveConviction < _convFloor) {   // [GO CHAÎNE] stratégie vérifiée : son net MESURÉ au coût Bitvavo remplace le gain estimé
+  if(_gainNet < _minNetGain || effectiveConviction < _convFloor) {
     // [P2] le plancher a-t-il fermé À CAUSE du malus éco ?
     if(_ecoMalus > 0 && _gainNet >= _minNetGain && effectiveConviction >= (_convFloor - _ecoMalus)) _ecoMalusTrace(pair, _ecoG);
     // [P3] le plancher a-t-il fermé À CAUSE du créneau froid ?
@@ -646,8 +641,9 @@ function _resolvePairCycleCore(pair, ps) {
   const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);
   const slE   =ps.price*(1-(side==='long'?1:-1)*slPctE/100);
 
-  if (_reChOK && side === 'long') { window.__reChaineOK = pair; try { autoOpenPosition(pair, side, finalStake); } finally { window.__reChaineOK = null; } }   // [GO CHAÎNE] 09c : le conseil ne saute pas l'ordre d'une stratégie vérifiée
-  else autoOpenPosition(pair, side, finalStake);
+  window.__reChaineOK = (_reChOK && side === 'long') ? pair : null;   // [GO CHAÎNE · 14/12/2026] 09c : le conseil HOLD ne saute pas l'ordre d'une stratégie vérifiée (le temps de cet appel)
+  autoOpenPosition(pair, side, finalStake);
+  window.__reChaineOK = null;
 
   // [GO RE BOTS · 11/12/2026] en RE, la décision attend l'achat sur Bitvavo (19g) : objectif, stop, votes et horizon sont posés sur ELLE — la position naîtra avec
   const np = S.openPositions.find(p => p.pair===pair && p.auto===true) || ((S.tradingMode === 'real' && window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null);

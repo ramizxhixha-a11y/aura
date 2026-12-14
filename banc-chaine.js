@@ -215,14 +215,14 @@ T('C7 · enveloppes : 12e enveloppe 03 _thNote (sur 12b) et 12b _bdJuge (sur 12d
 T('C8 · au texte : 10f n\'ouvre en réel QUE par la chaîne vérifiée (tenue np._thX, gain estimé remplacé) ; sauvé (09b1 / 09b2 / manifeste) ; 12e chargé après 12d', () => {
   const f10 = rd('js/10f-resolveur-cycle.js'), b1 = rd('js/09b1-build-snapshot.js'), b2 = rd('js/09b2-save-load.js'), html = rd('AURA8_v118.html');
   ["const _reCh = (S.tradingMode === 'real' && !!_dcR && _dcR.mode === 'bots' && Number(_dcR.C) > 0 && finalSignalWithMem > 0",
-   'if (_reChSeul && !_reChOK) {', 'if (!_reSolid && !_reChOK) {', 'if((_gainNet < _minNetGain && !_reChOK) || effectiveConviction < _convFloor) {',
+   'if (effectiveConviction >= 0.40 && !_reChSeul) {', 'if (!_reSolid && !_reChOK) {', 'const _minNetGain    = _reChOK ? -Infinity : 0.0015 * _fiscalSeuilFactor;',
    "if (_reChOK && np.side === side && side === 'long') {", 'np._chaine = _reCh.cle; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;',
    'const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE}', "effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)", 'const _convFloor = ((_voieBots ? _VOIX_ECOLE'
   ].forEach(a => assert.strictEqual(f10.split(a).length, 2, a));
   const c9 = rd('js/09c-auto-open.js');
-  assert.strictEqual(f10.split("if (_reChOK && side === 'long') { window.__reChaineOK = pair; try { autoOpenPosition(pair, side, finalStake); } finally { window.__reChaineOK = null; } }").length, 2, '10f : la paire de l\'ordre de la chaîne, le temps de l\'appel à 09c');
-  assert.strictEqual(c9.split("const _chaineTient = (S.tradingMode === 'real' && typeof window !== 'undefined' && window.__reChaineOK === pair);").length, 2);
-  assert.strictEqual(c9.split('if (!_brainVeto && !_chaineTient && roster.votes.hold === roster.votes.total && !externalConvStrong) {').length, 2, '09c : le conseil HOLD ne saute pas un ordre de la chaîne (le VETO des gardiens reste)');
+  assert.strictEqual(f10.split("  window.__reChaineOK = (_reChOK && side === 'long') ? pair : null;").length, 2, '10f : la paire de l\'ordre de la chaîne, le temps de l\'appel à 09c');
+  assert.ok(f10.indexOf("  window.__reChaineOK = (_reChOK && side === 'long') ? pair : null;") < f10.indexOf('  autoOpenPosition(pair, side, finalStake);\n  window.__reChaineOK = null;'));
+  assert.strictEqual(c9.split("if (!_brainVeto && !(S.tradingMode === 'real' && typeof window !== 'undefined' && window.__reChaineOK === pair) && roster.votes.hold === roster.votes.total && !externalConvStrong) {").length, 2, '09c : le conseil HOLD ne saute pas un ordre de la chaîne (le VETO des gardiens reste)');
   assert.ok(/bdChaine:\s+S\.bdChaine\s+\|\| null/.test(b1));
   assert.ok(b2.includes("if (snap.bdChaine && typeof snap.bdChaine === 'object' && snap.bdChaine.v === 1) S.bdChaine = snap.bdChaine;"));
   assert.ok(b2.includes("'bdStrat','bdChaine',"));
