@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 14/12 01:33 UTC : serveur en 14b, 76 scripts, 0 erreur ; ARMÉ, 216,92 €, RE = Bitvavo, 0 position ; GSM 14b, tablette l)
+## 1. L'app (*app* 14/12 01:59 UTC : serveur en 14c, 76 scripts, 0 erreur ; ARMÉ, 217,05 €, RE = Bitvavo, 0 position ; GSM et tablette 14c)
 - **go chaîne** (14/12, 20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA : sa paire ; EV 1 j ; RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo, prouvée (03 `_fitProven`). AA → 📤 EV → 🧬 fusion (+ accord AA) → RE → 🧬 fusion (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo (10f ; 09c). LONG exécuté ; SHORT gardé « prêt » (pas de short par l'API Bitvavo). `S.bdChaine.on = 0` / `.seul = 0`.
 - **go MAN téléphone** (14/12, 20261214c, S43) : la tablette qui a lié la clé autorise un appareil épinglé (« Argent réel · Bitvavo » › 📱 Autoriser, ordre signé « reel / autoriser ») ; serveur/reel.js `mainAutorisee` : il achète à la main, mêmes gardes.
 - **Affichage GSM** (20261213l, S39) : fichier local perdu au chargement → la page se recharge seule (`#auraGardeChargement`).
