@@ -69,3 +69,5 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
 - 13/12 18:50 — lignes d'avant, en entier :
   - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée (archive).
   - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
+- 14/12 01:25 (go bilan jour, décision du 14/12) — ligne S32 d'avant, en entier :
+  - **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · l'EV au jour n'est plus jugée sur ses clôtures de 15 min (20261213a, *test* `banc-bilan-jour.js`). RESTE : la décision du 14/12 00:00 UTC (archive).

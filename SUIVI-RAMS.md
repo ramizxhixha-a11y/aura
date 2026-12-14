@@ -24,7 +24,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).
 - **S34** · 13/12 12:44 · « Les chiffres superposer rouge et jaune … mieux les disposer ? » → **FAIT** · côte à côte, 20261213d–e.
 - **S33** · 13/12 12:03 · « si play et pause est différent couleurs gsm et tablette n'est pas grave » → **FAIT** · 20261213c, emoji propre.
-- **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · l'EV au jour n'est plus jugée sur ses clôtures de 15 min (20261213a, *test* `banc-bilan-jour.js`). RESTE : la décision du 14/12 00:00 UTC (archive).
+- **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · verrou 15 min retiré (13a). *app* 14/12 00:01 UTC : plancher 0,30, 4 veto en 09c, 0 ouverture. RESTE : veto volume (n° 151).
 - **S31** · 12/12 22:52 · « Dans l'entête tu me retires l'icône santé, calme, le point vert de l'auto, et RE en dessous du compteur ; le carré vert de connexions internet doit être un point comme forme et plus petit que le carré » → **EN COURS** · livré en 20261212e (`css/24-header-l1.css`, *test* `banc-entete.js`). RESTE pour FAIT : l'en-tête vu sur tes deux écrans (archive).
 - **S30** · 12/12 22:01 · « un sacré bordel l'organisation de l'appli … pas intuitif du tout » → **NON FAIT** · v1 et v2 refusées ; 22:39 : « Laisse tomber … je te dirai quoi, comment et où le placer moi-même ». Rien codé (`travail/accueil`). 22:52 : son 1er ordre précis = S31.
 - **S26** · 12/12 15:32 · « Go reveil » → **EN COURS** · le serveur réveille Claude à chaque trade EV / RE et alerte (`serveur/reveil.js` ; *app* 12/12 20:18 : essai réussi). RESTE pour FAIT : le 1er réveil sur un vrai trade (archive).

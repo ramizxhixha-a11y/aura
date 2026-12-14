@@ -1,5 +1,5 @@
 # [GO BILAN JOUR · 13/12/2026] rejeu/bilan_jour.py — le bilan de l'EV au pas du JOUR (go jour, 06/12) contre ses trades de 15 min.
-# Mode d'emploi : python3 -I rejeu/bilan_jour.py <backup du serveur> (rejeu/pont.js backup) [--json SORTIE]
+# Mode d'emploi : python3 -I rejeu/bilan_jour.py <backup du serveur> (rejeu/pont.js backup) [--json SORTIE] [--avant : section C à la règle d'avant 20261213a]
 # Lit un backup (JSON, jamais exécuté) et dit :
 #   A. les trades de l'EV : ceux de 15 min (mémoire des trades 10c) et ceux pris depuis le passage au jour ;
 #   B. les décisions du jour notées par le seuil appris (03 _thNote : 11 paires × chaque bougie close du jour), leur force (c = |signal|) et
@@ -75,12 +75,20 @@ def walk(q, arr, cost, now, d=None):
     return out
 
 
-def net_exp(trades, cost):
-    """10e6 _lastCloses + _netExpectancyPct, mot pour mot (rangées « position », mise > 0, les 20 plus récentes)."""
+def tf_key(tf):
+    """18d _tfKey : pas sans échelle mesurée (5 min, AA…) → clé 15 min."""
+    return tf if tf in ('1h', '4h', '1j') else '15m'
+
+
+def net_exp(trades, cost, key=None):
+    """10e6 _lastCloses + _netExpectancyPct, mot pour mot (rangées « position », mise > 0, les 20 plus récentes).
+    key : clé du pas du mode traité (règle de 20261213a, go bilan jour) — None = toutes les clôtures (règle d'avant)."""
     closes = []
     for t in reversed(trades or []):
         if len(closes) >= COST_EXP_TRADES:
             break
+        if key is not None and tf_key((t or {}).get('tf') or '15m') != key:
+            continue
         if t and t.get('type') == 'position' and isinstance(t.get('pnlUsdt'), (int, float)) and isinstance(t.get('stakeUsdt'), (int, float)) and t['stakeUsdt'] > 0:
             closes.append(t)
     if len(closes) < COST_EXP_MIN:
@@ -175,12 +183,14 @@ def main():
               'net': {h: moy(res['bitvavo'][h]) for h in TH_HZ[:3]}, 'long': {h: moy(res['long'][h]) for h in TH_HZ[:3]},
               'contraire': {h: moy(res['contraire'][h]) for h in TH_HZ[:3]}}
 
-    print('\nC. LE VERROU (code 10e6 _netExpectancyPct + 10f portes et plancher, sur l\'état du backup)')
+    key = tf_key(S.get('paperRealTimeframe') or '15m')
+    ancien = '--avant' in sys.argv
+    print('\nC. LE PLANCHER (code 10e6 _netExpectancyPct + 10f portes et plancher, sur l\'état du backup) — règle ' + ("d'AVANT 20261213a (toutes les clôtures)" if ancien else "de 20261213a : clôtures du pas de l'EV (« " + key + " ») seulement"))
     floors = {}
     for p in sorted(ev['pairStates']):
         if p not in (S.get('paperRealActivePairs') or {}):
             continue
-        e = net_exp(ev['pairStates'][p].get('trades'), COUT_APP)
+        e = net_exp(ev['pairStates'][p].get('trades'), COUT_APP, None if ancien else key)
         if e is None:
             floors[p] = PLANCHER
             print(f"  {p:10s} moins de {COST_EXP_MIN} clôtures : neutre → plancher {PLANCHER:.2f}")
@@ -191,6 +201,9 @@ def main():
     imp = [q for q in dec if q['p'] in floors and q['c'] + TECH_MAX < floors[q['p']]]
     pos = [q for q in dec if q['p'] in floors and q['c'] + TECH_MAX >= floors[q['p']]]
     print(f"  décisions qui ne POUVAIENT PAS ouvrir, même avec le bonus technique maximal (+{TECH_MAX}) : {len(imp)} / {len(dec)}")
+    der = [q for q in dec if q['k'] == max(x['k'] for x in dec)] if dec else []
+    if der:
+        print(f"  dernière bougie ({u(der[0]['k'])[:5]}, décidée {u(min(q['t'] for q in der))}) : force max {max(q['c'] for q in der):.3f} → il fallait au moins {max(0, math.ceil(round((min(floors.get(q['p'], PLANCHER) for q in der) - max(q['c'] for q in der)) / 0.04, 6)))} signaux techniques alignés")
     for q in pos:
         need = floors[q['p']] - q['c']
         print(f"    possible seulement avec ≥ {math.ceil(round(need / 0.04, 6))} signaux techniques alignés (+0,04 chacun) : {q['p']} {u(q['k'])[:5]} force {q['c']:.3f}")
