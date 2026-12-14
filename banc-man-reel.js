@@ -299,13 +299,13 @@ async function scenario(SRC) {
     assert.ok(i > 0 && i < s07.indexOf("closePosition(pos.id, pos.auto === true, { sortie: { k: 'sl', why: 'trailing stop' } });") && i < s07.indexOf("closePosition(pos.id, false, { sortie: { k: 'tp', why: 'TP' } });"));
   });
   T('exécuteur : « acheter » est dans la liste fermée des actions signées ; aucun appel de retrait', () => {
-    const M = require(SRC0.reel); assert.ok(M.ACTIONS.indexOf('acheter') >= 0 && M.ACTIONS.length === 8);
+    const M = require(SRC0.reel); assert.ok(M.ACTIONS.indexOf('acheter') >= 0 && M.ACTIONS.length === 9);   // [GO MAN TÉLÉPHONE · 14/12] + autoriser (banc-man-telephone.js)
     assert.ok(!/withdraw/i.test(sReel) && !/withdraw/i.test(s19e) && !/withdraw/i.test(s19g));
   });
 
   console.log('── D · témoins : chaque mutant retire une garde ──');
   const MUTANTS = [
-    ['reel', 'achat à la main accepté d\'un appareil qui n\'a pas lié la clé', "if (qui !== E.cle.kid) return non('seule la tablette", "if (false) return non('seule la tablette"],
+    ['reel', 'achat à la main accepté d\'un appareil qui n\'a pas lié la clé', "if (qui !== E.cle.kid && !mainAutorisee(qui)) return non('seule la tablette", "if (false) return non('seule la tablette"],
     ['reel', 'ordre de plus de 2 min acheté', "|| now() - o.t > DEMANDE_MAX_MS) return non(", "|| false) return non("],
     ['reel', 'mise sous le minimum de revente achetée', "if (!(mise >= MISE_MIN)) return non(", "if (false) return non("],
     ['reel', 'mise au-delà du solde libre envoyée à Bitvavo', "if (mise > dispo(q) * MARGE_FRAIS) return non(", "if (false) return non("],

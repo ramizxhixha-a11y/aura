@@ -1,3 +1,6 @@
+// [GO MAN TÉLÉPHONE · 14/12/2026] VERSION 20261214c · ordre « reel » : + action « autoriser » { k, oui } — la tablette qui a lié la clé autorise (ou retire) un
+//   autre appareil épinglé à ACHETER à la main en RE (Rams 14/12 : « faire la même chose avec mon GSM comme la tablette ») ; arguments relus ; le lanceur
+//   revérifie le texte signé et que l'ordre vient bien de la tablette liée (serveur/reel.js autoriser).
 // [GO RÉVEIL · 12/12/2026] VERSION 20261212b · + ordre « reveil » (AURA réveille Claude : brancher le jeton CHIFFRÉ de sa tâche planifiée pour le lanceur, essai,
 //   oublier) : la page le vérifie comme les autres puis remet le TEXTE signé à 19h ; le lanceur (serveur/reveil.js) le revérifie — aucun geste d'argent.
 // [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · ordre « reel » : + action « acheter » { m, mise, tpPct, slPct, perteMaxPct, dureeMin } — l'achat à la main de Rams en
@@ -54,7 +57,7 @@
   'use strict';
   if (typeof window === 'undefined' || window._auraOrdres) return;
 
-  var V = '20261212b';
+  var V = '20261214c';
   var CMDS = ['auto', 'play', 'fermer', 'ouvrir', 'appairer', 'regler', 'transferer', 'injecter', 'reveil', 'reel'], MODES = ['sim', 'paperReal', 'real'], LAB = { sim: 'AA', paperReal: 'EV', real: 'RE' };
   var CONF = 'serveur/cerveau.json', IDB = 'aura_ordres', LS_FAITS = 'aura_ordres_faits';
   var TTL_S = 180, TTL_MAX_S = 300, FUTUR_MS = 300000, FICHIER_MAX = 4096, CORPS_MAX = 1500, FAITS_MAX = 500;
@@ -171,6 +174,10 @@
           if (typeof a.mise !== 'number' || !(mz > 0 && mz <= 1e6)) return 'reel acheter : mise (nombre > 0) attendue';
           if ([ach.tpPct, ach.slPct, ach.perteMaxPct, ach.dureeMin].some(function (v) { return v !== null && !(v > 0); })) return 'reel acheter : objectif / stop / perte max / durée hors forme';
           return ach;
+        }
+        if (a.action === 'autoriser') {   // [GO MAN TÉLÉPHONE · 14/12/2026] code de l'appareil (16 hex) et oui / non : rien d'autre ne passe
+          if (!/^[0-9a-f]{16}$/.test(String(a.k)) || typeof a.oui !== 'boolean') return 'reel autoriser : appareil (code) et oui / non attendus';
+          return { action: 'autoriser', k: String(a.k), oui: a.oui };
         }
         if (a.action !== 'cle') return 'reel : action inconnue';
         if (!a.e || !RE_B64U.test(String(a.e.x)) || !RE_B64U.test(String(a.e.y)) || !RE_B64U.test(String(a.n)) || !/^[A-Za-z0-9_-]{16}$/.test(String(a.iv)) || !/^[A-Za-z0-9_-]{40,800}$/.test(String(a.c))) return 'reel : clé chiffrée hors forme';
