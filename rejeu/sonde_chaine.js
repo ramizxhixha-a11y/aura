@@ -61,8 +61,8 @@ const srv = http.createServer((req, res) => {
           window._chaine.calcule(Date.now());   // le registre complet (vide hors de ce qui est posé)
           const now = Date.now();
           S.bdChaine.s.sim[k] = { mode: 'sim', pair: PAIR, sens: 'long', fm: 60, i: 1, h: 2, L: 0.1, acc: false, n: 9, net: 2, netMoyen: 0.22, prouvee: true, env: now - 7200000, depuis: now - 7200000 };
-          S.bdChaine.f.paperReal[k] = { mode: 'paperReal', pair: PAIR, sens: 'long', fm: 1440, i: 0, h: 1, L: 0.1, acc: false, n: 7, net: 3, netMoyen: 0.43, prouvee: true, prop: now - 3600000 };
-          S.bdChaine.f.real[k] = { mode: 'real', pair: PAIR, sens: 'long', fm: 5, i: 2, h: 4, L: 0.1, acc: true, LE: 0.1, accA: false, n: 12, net: 2.4, netMoyen: 0.2, prouvee: true, prop: now - 1800000, ver: 1, nouveaux: 6, re: { n: 0, net: 0 } };
+          S.bdChaine.f.paperReal[k] = { mode: 'paperReal', pair: PAIR, sens: 'long', fm: 1440, i: 0, h: 1, L: 0.1, acc: false, n: 7, net: 3, netMoyen: 0.43, prouvee: true, prop: now - 3600000, src: (now - 7200000) + '|60:1:0' };
+          S.bdChaine.f.real[k] = { mode: 'real', pair: PAIR, sens: 'long', fm: 5, i: 2, h: 4, L: 0.1, acc: true, LE: 0.1, accA: false, n: 12, net: 2.4, netMoyen: 0.2, prouvee: true, prop: now - 1800000, src: now - 3600000, ver: 1, nouveaux: 30 };
           // la décision des bots de l'EV sur la paire (fraîche : moins de 2 bougies de son pas) : d'accord, ou muette (témoin D)
           const wE = _walletFor('paperReal'); wE.pairStates[PAIR] = wE.pairStates[PAIR] || {}; wE.pairStates[PAIR]._bd = { t: now, C: evOui ? 0.3 : 0.0, n: 3, den: 1, bots: {} };
           out.pourRE = window._chaine.pourRE(PAIR, CB);
@@ -82,7 +82,7 @@ const srv = http.createServer((req, res) => {
         out.lastAction = S.pairStates[PAIR].lastAction; out.cyc = S.realPairCycle && S.realPairCycle[PAIR]; out.auto = S.botAutoMode; out.run = typeof _isModeRunning === 'function' ? _isModeRunning('real') : null;
         window._dcConsensus = dc0; try { _dcConsensus = dc0; } catch (e) {}
         const np = (window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(PAIR) : null;
-        out.demande = np ? { side: np.side, chaine: np._chaine || null, thH: np._thH || null, thX_min: np._thX ? Math.round((np._thX - Date.now()) / 6000) / 10 : null } : null;
+        out.demande = np ? { side: np.side, chaine: np._chaine || null, sig: np._chaineSig || null, cap: np._capCh || null, thH: np._thH || null, thX_min: np._thX ? Math.round((np._thX - Date.now()) / 6000) / 10 : null } : null;
         out.journal = S.chainLog.slice(log0).map(l => (l.icon || '') + ' ' + String(l.desc).slice(0, 220)).slice(-6);
         out.entreesRE = ((S.bdChaine && S.bdChaine.e && S.bdChaine.e.real && S.bdChaine.e.real[PAIR] && S.bdChaine.e.real[PAIR].p) || []).length - nE0;
         out.reIdentique = avant === JSON.stringify({ pf: w.portfolio, tr: w.tradingAccount, n: (w.openPositions || []).length, t: w.totalTrades, w: w.winTrades });
@@ -104,7 +104,7 @@ const srv = http.createServer((req, res) => {
     const b = await cas(true);
     if (process.env.DETAIL) console.log(JSON.stringify(b));
     R('B · chaîne VÉRIFIÉE (accord de l\'EV oui) : pourRE accepte', b.pourRE && b.pourRE.ok === true, b.pourRE);
-    R('B · la vraie boucle du RE demande l\'achat LONG, marqué de la stratégie, tenue 4 bougies de 5 min', b.demande && b.demande.side === 'long' && b.demande.chaine === PAIR + '|long' && b.demande.thH === 4 && b.demande.thX_min > 15 && b.demande.thX_min <= 25.01, b);
+    R('B · la vraie boucle du RE demande l\'achat LONG, marqué de la stratégie et de ses réglages, tenue 4 bougies de 5 min, perte max de l\'entrée', b.demande && b.demande.side === 'long' && b.demande.chaine === PAIR + '|long' && b.demande.sig === '5:2:1' && b.demande.cap > 0 && b.demande.thH === 4 && b.demande.thX_min > 15 && b.demande.thX_min <= 25.01, b);
     R('B · journal 🎯 « RE · chaîne AA → EV → RE »', (b.journal || []).some(x => /🎯 RE · chaîne AA → EV → RE/.test(x)), b.journal);
     const c = await cas(true, 0.05);
     R('C · TÉMOIN : décision des bots 0,05 < 0,10 de la stratégie → aucune demande', !c.pourRE && !c.demande && !c.err, c);

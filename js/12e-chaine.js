@@ -28,17 +28,19 @@
 //   elle est parmi les mélanges) → ENVOYÉE au RE (🧬). Figée tant qu'elle reste prouvée ; la perd → reprise, et une nouvelle peut naître.
 // 3a · Le RE FUSIONNE de même la sienne et celle reçue de l'EV (accord = la stratégie de l'EV dit oui à l'entrée : décision des bots de l'EV dans le
 //   sens, conviction ≥ la sienne, et l'accord de l'AA si l'EV l'exige) → PROPOSÉE au réel (🧬), figée.
-// 4 · VÉRIFIÉE quand elle est prouvée AUSSI sur les seules décisions du RE venues APRÈS sa proposition (hors de l'échantillon qui l'a choisie) et que
-//   la chaîne tient (l'EV envoie toujours la sienne, l'AA la sienne) → ✅ le RE peut trader en réel. 10f : en RE, la décision des bots ne devient un
+// 4 · VÉRIFIÉE par UNE épreuve, à taille fixe, avec la loi du seuil appris qu'elle remplace (03 _thEval : TH_MIN_N trades, TH_MIN_B créneaux, Student,
+//   Bonferroni) sur les seules décisions du RE venues APRÈS sa proposition (hors de l'échantillon qui l'a choisie) ; ratée → reprise, réglages retenus. Et la
+//   chaîne tient AVEC LES MÊMES maillons (l'EV envoie toujours CETTE stratégie, l'AA la sienne) → ✅ le RE peut trader en réel. 10f : en RE, la décision des bots ne devient un
 //   ordre Bitvavo QUE par une stratégie vérifiée de la chaîne (S.bdChaine.seul = 0 rend l'ancienne voie : seuil appris + bases solides) ; la
 //   position est tenue H bougies (np._thX : l'infrastructure des horizons appris — ni TP / SL, ni retournement, ni proposition avant), sauf perte max.
-//   Chaque résultat réel est retenu sur la stratégie (📗 / 📕) ; après FIT_MIN_N trades réels à net ≤ 0, erreur retenue : retirée, jamais reproposée.
+//   Chaque résultat réel est retenu par paire · sens et réglages (S.bdChaine.reel, survit à la stratégie) ; après FIT_MIN_N trades réels à net ≤ 0,
+//   erreur retenue (S.bdChaine.non) : ces réglages ne sont plus jamais proposés. Perte max de la position = celle de l'entrée (np._capCh, lue par _lossCapSweep).
 // SHORT EN RÉEL : Bitvavo ne permet pas le trading sur marge (long à levier / short) par l'API (aide Bitvavo « How do I open, manage, and close a
 //   margin position? », mise à jour le 16/11/2026 : « not yet available over the API ») — AURA passe ses ordres par l'API (serveur/reel.js) : une
 //   stratégie SHORT vérifiée en RE est GARDÉE, dite (« short prêt ») et non exécutée ; le jour où Bitvavo l'ouvre, il suffit de la brancher.
 // Registre S.bdChaine = { v: 1, on: 1, seul: 1, depuis, e: { mode: { paire: { p: [entrées en attente], r: [lignes jugées] } } }, s: { mode: { 'paire|sens':
 //   meilleure } }, f: { paperReal: { 'paire|sens': fusion envoyée au RE }, real: { 'paire|sens': fusion proposée / vérifiée } }, non: { 'paire|sens': [signatures
-//   retenues en erreur] } } (09b1 / 09b2 / manifeste). Ligne jugée : [t (s), pas (min), sens, C × 1000, C de l'AA × 1000, C de l'EV × 1000, brut × 10 000
+//   retenues en erreur] }, reel: { 'paire|sens': { signature: { n, net } } } } (09b1 / 09b2 / manifeste). Ligne jugée : [t (s), pas (min), sens, C × 1000, C de l'AA × 1000, C de l'EV × 1000, brut × 10 000
 //   aux 5 horizons (null : chemin inconnu)]. Fenêtre : celle du seuil appris (03 _thRefresh : 1,5 × TH_MIN_B × (plus long horizon + 1) bougies).
 // Serveur seulement (un écran n'écrit rien). Débrancher (réversible) : S.bdChaine.on = 0 (plus rien n'est noté ni proposé ; le RE reprend l'ancienne voie).
 // Lecture : window._chaine.etat(), `aura_lire S bdChaine`.
@@ -83,6 +85,7 @@
     if (!R.f || typeof R.f !== 'object') R.f = {};
     ['paperReal', 'real'].forEach(function (m) { if (!R.f[m] || typeof R.f[m] !== 'object') R.f[m] = {}; });
     if (!R.non || typeof R.non !== 'object') R.non = {};
+    if (!R.reel || typeof R.reel !== 'object') R.reel = {};
     return R;
   }
   function journal(icon, desc, mode) {
@@ -99,14 +102,15 @@
       return px;
     } catch (e) { return 0; }
   }
-  // La décision des bots d'un AUTRE mode sur la paire, si elle est fraîche (moins de 2 bougies de son pas) : son C, sinon 0
+  // La décision des bots d'un AUTRE mode sur la paire, si elle est fraîche (règle de 08 : moins de max(2,5 bougies de son pas, 2 min)) : son C, sinon 0
   function voixDe(mode, pair, now) {
     try {
       var w = (typeof _walletFor === 'function') ? _walletFor(mode) : (S.walletStore && S.walletStore[mode]);
       var ps = w && w.pairStates && w.pairStates[pair], d = ps && ps._bd;
       if (!d || d.repli || d.C === null || d.C === undefined) return 0;
+      if (mode === 'sim' && !(typeof _aaReelle === 'function' && _aaReelle() === true)) return 0;   // [relecture A6] l'école sur bougies fabriquées n'est l'accord de personne
       var f = TF_MS[mode === 'sim' ? ps._pas : pasMode(mode)] || 0;
-      if (!(f > 0) || !(now - num(d.t) <= 2 * f)) return 0;
+      if (!(f > 0) || !(now - num(d.t) <= Math.max(2.5 * f, 120000))) return 0;   // fraîche : la règle de 08 resolvePairCycle (série périmée au-delà de max(2,5 pas, 2 min))
       return r3(d.C);
     } catch (e) { return 0; }
   }
@@ -156,8 +160,7 @@
           if (!q || !(q.px > 0) || !Array.isArray(q.x) || !Array.isArray(q.n)) return;
           var w; try { w = _thWalk(q, 0, now); } catch (e) { keep.push(q); return; }
           if (w && w.open) { keep.push(q); return; }
-          E.r.push([Math.round(q.t / 1000), Math.round(q.f / 60000), q.d, Math.round(num(q.c) * 1000), Math.round(num(q.a) * 1000), Math.round(num(q.e) * 1000)]
-            .concat(q.n.map(function (v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v * 10000) : null; })));
+          E.r.push(enLigne(q));
           n++;
         });
         E.p = keep;
@@ -171,17 +174,22 @@
 
   // ── LE REJEU d'une stratégie, comme le RE la jouerait ──
   // θ = { fm (pas, min), i (indice de TH_HZ), L (conviction minimale), ok (filtre d'accord ou null) } ; d = sens ; c = coût Bitvavo (%)
-  function rejoue(lignes, d, th, c, depuis) {
+  // [relecture A4] « une position à la fois », comme le RE la joue : à la clôture de la bougie de sortie, la vente vient d'être demandée à Bitvavo (19g) — la
+  // décision prise à cette clôture ne peut pas ouvrir ; la suivante (une bougie plus tard) le peut. [N2] une entrée au résultat inconnu (chemin troué, ou pas
+  // encore jugée à cet horizon) aurait tenu la position : elle la bloque, sans compter. L (liste) : les trades comptés [t, net], pour la vérification.
+  function rejoue(lignes, d, th, c, depuis, liste) {
     var f = th.fm * 60000, h = hz()[th.i], libre = 0, o = { n: 0, g: 0, net: 0, abs: 0, net2: 0 };
+    if (liste) o.L = [];
     lignes.forEach(function (r) {
       if (r[1] !== th.fm || r[2] !== d || r[3] / 1000 < th.L - 1e-9) return;
       if (depuis && !(r[0] * 1000 > depuis)) return;
       if (th.ok && !th.ok(r)) return;
+      var t = r[0] * 1000; if (t < libre) return;                               // une position à la fois : la précédente est encore tenue (ou sa vente en cours)
+      libre = Math.floor((t + h * f) / f) * f + 2 * f;                          // fin de la bougie de sortie + la bougie où la vente se fait
       var g = r[6 + th.i]; if (typeof g !== 'number') return;
-      var t = r[0] * 1000; if (t < libre) return;                               // une position à la fois : la précédente est encore tenue
       var v = g / 10000 - c;
       o.n++; if (v > 0) o.g++; o.net += v; o.abs += Math.abs(v); o.net2 += v * v;
-      libre = Math.floor((t + h * f) / f) * f + f;                              // fin de la bougie de sortie
+      if (liste) o.L.push([t, v]);
     });
     return o;
   }
@@ -196,13 +204,21 @@
     hz().forEach(function (h, i) { var dd = Math.abs(Math.log((h * f) / Math.max(1, hTemps))); if (dd < bd) { bd = dd; best = i; } });
     return best;
   }
-  function signature(th) { return th.fm + ':' + th.i + ':' + r3(th.L) + ':' + (th.acc ? 1 : 0); }
+  function signature(th) { return th.fm + ':' + th.i + ':' + (th.acc ? 1 : 0); }   // [relecture A2] sans L : un quantile qui bouge avec la fenêtre ne rouvre pas une erreur retenue
   function fiche(mode, pair, d, th, o) {
     return { mode: mode, pair: pair, sens: d > 0 ? 'long' : 'short', fm: th.fm, i: th.i, h: hz()[th.i], L: r3(th.L), acc: !!th.acc, LE: th.LE !== undefined ? r3(th.LE) : undefined,
       accA: th.accA !== undefined ? !!th.accA : undefined, LA: th.LA !== undefined ? r3(th.LA) : undefined, de: th.de,
       n: o.n, gagnants: o.g, net: r3(o.net), netMoyen: o.n ? r3(o.net / o.n) : null, abs: o.abs, net2: o.net2, prouvee: prouvee(o) };
   }
-  function lignesDe(R, mode, pair) { var E = R.e[mode][pair]; return (E && Array.isArray(E.r)) ? E.r.slice().sort(function (a, b) { return a[0] - b[0]; }) : []; }
+  // [relecture A5] les lignes jugées + les entrées encore en attente, avec les horizons déjà jugés (comme 03 _thEvalH) : l'EV au pas du jour n'attend pas 16 jours
+  function enLigne(q) { return [Math.round(q.t / 1000), Math.round(q.f / 60000), q.d, Math.round(num(q.c) * 1000), Math.round(num(q.a) * 1000), Math.round(num(q.e) * 1000)]
+    .concat((q.n || []).map(function (v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v * 10000) : null; })); }
+  function lignesDe(R, mode, pair) {
+    var E = R.e[mode][pair]; if (!E) return [];
+    var L = Array.isArray(E.r) ? E.r.slice() : [];
+    (Array.isArray(E.p) ? E.p : []).forEach(function (q) { if (q && Array.isArray(q.n) && q.px > 0) L.push(enLigne(q)); });
+    return L.sort(function (a, b) { return a[0] - b[0]; });
+  }
   // La meilleure stratégie PROPRE d'un mode (sans accord) pour paire · sens : prouvée d'abord, puis le plus gros total ; sinon la plus proche (à l'étude)
   function meilleure(R, mode, pair, d, c) {
     var L = lignesDe(R, mode, pair), fms = [];
@@ -257,6 +273,22 @@
   function phrase(F) { return F.pair + ' ' + String(F.sens).toUpperCase() + ' · ' + lab(F.fm) + ' · tenue ' + F.h + ' bougie(s) · conviction ≥ ' + F.L.toFixed(2) + (F.acc ? ' · avec accord ' + (F.de && F.de.accord || '') : '') + ' · ' + F.n + ' trades, ' + sg(F.netMoyen || 0, 2) + ' %/trade au coût Bitvavo'; }
 
   // ── 1a, 2a, 3a, 4 · LA CHAÎNE (toutes les 5 min après de nouvelles lignes, au plus tard toutes les heures) ──
+  // [relecture A3] chaque maillon garde l'identité de sa source : l'envoi de l'AA = sa signature à la date d'envoi ; la fusion de l'EV porte l'envoi de l'AA
+  // qu'elle a fusionné (src) ; celle du RE, la proposition de l'EV (src). Une source qui change (autre stratégie, même si elle est prouvée) → reprise en cascade.
+  // [relecture A1] VÉRIFIÉE = une seule épreuve, à taille fixe, avec la loi du SEUIL APPRIS qu'elle remplace en RE (03 _thEval : au moins TH_MIN_N trades,
+  // TH_MIN_B créneaux, Student, Bonferroni sur les 25 essais) sur les TH_MIN_N premiers trades venus APRÈS la proposition — passée : vérifiée ; ratée :
+  // reprise, et ses réglages (signature) ne sont plus jamais reproposés. Jamais re-testée en continu (l'arrêt optionnel donnait 8 à 18 % de « vérifiée » à tort).
+  function minNV() { return (typeof TH_MIN_N !== 'undefined') ? TH_MIN_N : 30; }
+  function epreuve(L, h, fm) {   // → true / false (une seule fois) ; null si pas encore assez de trades nouveaux
+    if (!Array.isArray(L) || L.length < minNV()) return null;
+    if (typeof _thEval !== 'function') return false;                         // sans la loi du seuil appris : jamais vérifiée
+    var B = (h + 1) * fm * 60000, obs = L.slice(0, minNV()).map(function (x) { return { c: 1, n: x[1], b: Math.floor(x[0] / B) }; });
+    var r = _thEval(obs); return !!(r && r.open);
+  }
+  function srcAA(A) { return A && A.env ? A.env + '|' + signature(A) : null; }
+  function retenue(R, k, sig) { return (R.non[k] || []).indexOf(sig) >= 0; }
+  function retenir(R, k, sig) { var a = R.non[k] = R.non[k] || []; if (a.indexOf(sig) < 0) a.push(sig); }
+  function amont(th, A) { var de = th.de || {}, n = NOM[A.mode]; return !!(th.acc || String(de.tenue || '').indexOf(n) >= 0 || String(de.conviction || '').indexOf(n) >= 0); }   // [relecture N6] la fusion contient-elle quelque chose de l'amont ?
   function calcule(now) {
     var R = registre(); if (!R || !actif()) return null;
     var pairs = {};
@@ -264,62 +296,65 @@
     Object.keys(pairs).forEach(function (pair) {
       var c = cout(pair); if (c === null) return;
       [1, -1].forEach(function (d) {
-        var k = pair + '|' + (d > 0 ? 'long' : 'short');
+        var k = pair + '|' + (d > 0 ? 'long' : 'short'), K = k.replace('|', ' ').toUpperCase();
         // 1-3 · chaque mode garde SA meilleure
         MODES.forEach(function (m) {
           var b = meilleure(R, m, pair, d, c), old = R.s[m][k];
           if (!b) {                                                              // plus de lignes dans la fenêtre : l'ancienne reste gardée (rien n'est effacé)…
-            if (old && m === 'sim' && old.env) { old.env = null; journal('↩️', 'Chaîne · AA reprend sa stratégie ' + k.replace('|', ' ').toUpperCase() + ' (plus aucune décision dans sa fenêtre : rien ne la prouve plus)', 'sim'); }
+            if (old && m === 'sim' && old.env) { old.env = null; journal('↩️', 'Chaîne · AA reprend sa stratégie ' + K + ' (plus aucune décision dans sa fenêtre : rien ne la prouve plus)', 'sim'); }
             return;                                                              // … mais une stratégie que plus rien ne prouve n'est plus envoyée
           }
           b.t = now; b.depuis = (old && old.prouvee && b.prouvee) ? old.depuis : (b.prouvee ? now : null);
-          if (m === 'sim') b.env = (old && old.env && b.prouvee) ? old.env : (b.prouvee ? now : null);
+          if (m === 'sim') {
+            var meme = !!(old && old.env && b.prouvee && signature(old) === signature(b));
+            b.env = meme ? old.env : (b.prouvee ? now : null);
+            if (b.env && !meme) journal('📤', 'Chaîne · AA → EV : ' + (old && old.env ? 'NOUVELLE ' : '') + 'stratégie prouvée envoyée · ' + phrase(b), 'sim');
+            else if (!b.env && old && old.env) journal('↩️', 'Chaîne · AA reprend sa stratégie ' + K + ' (plus prouvée)', 'sim');
+          }
           R.s[m][k] = b;
-          if (m === 'sim' && b.env && !(old && old.env)) journal('📤', 'Chaîne · AA → EV : stratégie prouvée envoyée · ' + phrase(b), 'sim');
-          if (m === 'sim' && !b.env && old && old.env) journal('↩️', 'Chaîne · AA reprend sa stratégie ' + k.replace('|', ' ').toUpperCase() + ' (plus prouvée)', 'sim');
         });
         // 2a · l'EV fusionne la sienne et celle de l'AA
-        var A = R.s.sim[k], Fe = R.f.paperReal[k];
+        var A = R.s.sim[k], sA = srcAA(A), Fe = R.f.paperReal[k];
         if (Fe) {
           var oe = rejoue(lignesDe(R, 'paperReal', pair), d, thDe(Fe, 'paperReal'), c);
-          if (!(A && A.env) || !prouvee(oe) || Fe.fm !== (TF_MS[pasMode('paperReal')] || 0) / 60000) {
-            journal('↩️', 'Chaîne · EV reprend sa stratégie améliorée ' + k.replace('|', ' ').toUpperCase() + ' (' + (!(A && A.env) ? 'l\'AA ne l\'envoie plus' : 'plus prouvée') + ')', 'paperReal');
-            delete R.f.paperReal[k]; Fe = null;
-          } else { Fe.n = oe.n; Fe.gagnants = oe.g; Fe.net = r3(oe.net); Fe.netMoyen = oe.n ? r3(oe.net / oe.n) : null; Fe.abs = oe.abs; Fe.net2 = oe.net2; Fe.t = now; }
+          var why = !sA ? 'l\'AA ne l\'envoie plus' : (Fe.src !== sA ? 'l\'AA envoie une autre stratégie' : (!prouvee(oe) ? 'plus prouvée' : (Fe.fm !== (TF_MS[pasMode('paperReal')] || 0) / 60000 ? 'pas de l\'EV changé' : null)));
+          if (why) { journal('↩️', 'Chaîne · EV reprend sa stratégie améliorée ' + K + ' (' + why + ')', 'paperReal'); delete R.f.paperReal[k]; Fe = null; }
+          else { Fe.n = oe.n; Fe.gagnants = oe.g; Fe.net = r3(oe.net); Fe.netMoyen = oe.n ? r3(oe.net / oe.n) : null; Fe.abs = oe.abs; Fe.net2 = oe.net2; Fe.t = now; }
         }
-        if (!Fe && A && A.env) {
+        if (!Fe && sA) {
           var Pe = R.s.paperReal[k], fx = fusionne(R, 'paperReal', pair, d, c, Pe, A, accordAA(d, A.L));
           if (fx) {
             Fe = R.f.paperReal[k] = fiche('paperReal', pair, d, Object.assign({}, fx.th, { LA: A.L }), fx.o);
-            Fe.prop = now; Fe.t = now; Fe.gain = (Pe && Pe.prouvee) ? r3(fx.o.net - Pe.net) : null;
-            journal('🧬', 'Chaîne · EV fusionne la sienne et celle de l\'AA → stratégie améliorée, prouvée, envoyée au RE · ' + phrase(Fe) + (Fe.gain !== null ? ' (' + sg(Fe.gain, 2) + ' % au total sur la sienne seule)' : ''), 'paperReal');
+            Fe.prop = now; Fe.t = now; Fe.src = sA; Fe.gain = (Pe && Pe.prouvee) ? r3(fx.o.net - Pe.net) : null;
+            journal('🧬', 'Chaîne · EV ' + (amont(fx.th, A) ? 'fusionne la sienne et celle de l\'AA → stratégie améliorée' : 'compare : la stratégie de l\'AA n\'améliore pas la sienne → elle garde la sienne') + ', prouvée, envoyée au RE · ' + phrase(Fe) + (Fe.gain !== null ? ' (' + sg(Fe.gain, 2) + ' % au total sur la sienne seule)' : ''), 'paperReal');
           }
         }
-        // 3a · le RE fusionne la sienne et celle de l'EV ; 4 · vérifiée sur ses décisions nouvelles
+        // 3a · le RE fusionne la sienne et celle de l'EV ; 4 · vérifiée : une épreuve, sur ses décisions nouvelles
         var Fr = R.f.real[k];
         if (Fr) {
-          var Lr = lignesDe(R, 'real', pair), thr = thDe(Fr, 'real'), orr = rejoue(Lr, d, thr, c), onv = rejoue(Lr, d, thr, c, Fr.prop);
-          if (!Fe || !prouvee(orr) || Fr.fm !== (TF_MS[pasMode('real')] || 0) / 60000) {
-            journal('↩️', 'Chaîne · RE reprend sa stratégie ' + k.replace('|', ' ').toUpperCase() + ' (' + (!Fe ? 'l\'EV ne l\'envoie plus' : 'plus prouvée') + ')' + (Fr.ver ? ' — le RE n\'ouvre plus par elle' : ''), 'real');
-            delete R.f.real[k]; Fr = null;
-          } else {
-            Fr.n = orr.n; Fr.gagnants = orr.g; Fr.net = r3(orr.net); Fr.netMoyen = orr.n ? r3(orr.net / orr.n) : null; Fr.abs = orr.abs; Fr.net2 = orr.net2; Fr.t = now;
-            Fr.nouveaux = onv.n; Fr.netNouveaux = r3(onv.net);
-            var v = prouvee(onv) ? 1 : 0;
-            if (v !== (Fr.ver || 0)) {
-              Fr.ver = v; if (v) Fr.verifiee = now;
-              journal(v ? '✅' : '↩️', 'Chaîne · RE · ' + phrase(Fr) + (v
-                ? ' · VÉRIFIÉE sur ' + onv.n + ' décisions nouvelles (' + sg(onv.net / onv.n, 2) + ' %/trade) → ' + (d > 0 ? 'le RE peut trader en réel sur Bitvavo' : 'short PRÊT, non exécuté : Bitvavo n\'ouvre pas le short par l\'API')
-                : ' · plus vérifiée sur ses décisions nouvelles → le RE n\'ouvre plus par elle'), 'real');
+          var Lr = lignesDe(R, 'real', pair), thr = thDe(Fr, 'real'), orr = rejoue(Lr, d, thr, c), onv = rejoue(Lr, d, thr, c, Fr.prop, true);
+          var whyR = !Fe ? 'l\'EV ne l\'envoie plus' : (Fr.src !== Fe.prop ? 'l\'EV envoie une autre stratégie' : (Fr.fm !== (TF_MS[pasMode('real')] || 0) / 60000 ? 'pas du RE changé' : null));
+          var ep = (!whyR && !Fr.ver) ? epreuve(onv.L, Fr.h, Fr.fm) : null;   // l'épreuve d'abord : ratée, ses réglages sont retenus (même si la preuve d'ensemble tombe aussi)
+          if (!whyR && ep !== false && !prouvee(orr)) whyR = 'plus prouvée';
+          if (!whyR) {
+            if (ep === false) { whyR = 'épreuve ratée sur ses ' + minNV() + ' décisions nouvelles (loi du seuil appris) — réglages retenus, jamais reproposés'; retenir(R, k, signature(Fr)); }
+            else if (ep === true) {
+              Fr.ver = 1; Fr.verifiee = now;
+              var nv = onv.L.slice(0, minNV()), sv = nv.reduce(function (a, x) { return a + x[1]; }, 0);
+              journal('✅', 'Chaîne · RE · ' + phrase(Fr) + ' · VÉRIFIÉE sur ses ' + nv.length + ' décisions nouvelles (' + sg(sv / nv.length, 2) + ' %/trade, loi du seuil appris) → '
+                + (d > 0 ? 'le RE peut trader en réel sur Bitvavo' : 'short PRÊT, non exécuté : Bitvavo n\'ouvre pas le short par l\'API'), 'real');
             }
           }
+          if (whyR) { journal('↩️', 'Chaîne · RE reprend sa stratégie ' + K + ' (' + whyR + ')' + (Fr.ver ? ' — le RE n\'ouvre plus par elle' : ''), 'real'); delete R.f.real[k]; Fr = null; }
+          else { Fr.n = orr.n; Fr.gagnants = orr.g; Fr.net = r3(orr.net); Fr.netMoyen = orr.n ? r3(orr.net / orr.n) : null; Fr.abs = orr.abs; Fr.net2 = orr.net2; Fr.t = now; Fr.nouveaux = onv.n; Fr.netNouveaux = r3(onv.net); }
         }
         if (!Fr && Fe) {
           var Pr = R.s.real[k], fr = fusionne(R, 'real', pair, d, c, Pr, Fe, accordEV(d, Fe));
           if (fr) {
             Fr = R.f.real[k] = fiche('real', pair, d, Object.assign({}, fr.th, { LE: Fe.L, accA: Fe.acc, LA: Fe.LA }), fr.o);
-            Fr.prop = now; Fr.t = now; Fr.ver = 0; Fr.nouveaux = 0; Fr.re = { n: 0, net: 0 }; Fr.gain = (Pr && Pr.prouvee) ? r3(fr.o.net - Pr.net) : null;
-            journal('🧬', 'Chaîne · RE fusionne la sienne et celle de l\'EV → stratégie améliorée, prouvée · ' + phrase(Fr) + ' · en vérification sur ses décisions nouvelles avant tout trade réel', 'real');
+            Fr.prop = now; Fr.t = now; Fr.src = Fe.prop; Fr.ver = 0; Fr.nouveaux = 0; Fr.gain = (Pr && Pr.prouvee) ? r3(fr.o.net - Pr.net) : null;
+            journal('🧬', 'Chaîne · RE ' + (amont(fr.th, Fe) ? 'fusionne la sienne et celle de l\'EV → stratégie améliorée' : 'compare : la stratégie de l\'EV n\'améliore pas la sienne → il garde la sienne') + ', prouvée · ' + phrase(Fr)
+              + ' · en épreuve sur ses ' + minNV() + ' prochaines décisions avant tout trade réel', 'real');
           }
         }
       });
@@ -332,29 +367,33 @@
   function pourRE(pair, C) {
     try {
       if (!actif() || typeof S === 'undefined' || !S || !S.bdChaine) return null;
-      var R = S.bdChaine, k = pair + '|long', F = R.f && R.f.real && R.f.real[k];
+      var R = S.bdChaine, k = pair + '|long', F = R.f && R.f.real && R.f.real[k], Fe = R.f && R.f.paperReal && R.f.paperReal[k], A = R.s && R.s.sim && R.s.sim[k];
       if (!F || !F.ver || F.sens !== 'long') return null;                        // LONG seulement : Bitvavo au comptant (pas de short par l'API)
-      if (!(R.f.paperReal && R.f.paperReal[k]) || !(R.s && R.s.sim && R.s.sim[k] && R.s.sim[k].env)) return null;   // la chaîne tient
+      if (!Fe || F.src !== Fe.prop || !A || Fe.src !== srcAA(A)) return null;   // la chaîne tient, avec les MÊMES maillons
+      if (retenue(R, k, signature(F))) return null;                             // erreur retenue par le réel
       var fm = (TF_MS[pasMode('real')] || 0) / 60000; if (F.fm !== fm) return null;
-      C = num(C); if (!(C > 0) || C < F.L - 1e-9) return null;
+      C = r3(C); if (!(C > 0) || C < F.L - 1e-9) return null;                  // [relecture N3] même arrondi que le rejeu
       if (F.acc) {
         var now = Date.now(), e = voixDe('paperReal', pair, now), a = voixDe('sim', pair, now);
         if (!(e > 0 && e >= num(F.LE) - 1e-9)) return null;
         if (F.accA && !(a > 0 && a >= num(F.LA) - 1e-9)) return null;
       }
-      return { ok: true, cle: k, h: F.h, f: F.fm * 60000, L: F.L, netMoyen: F.netMoyen, n: F.n, nouveaux: F.nouveaux, cap: (dernierCap['real|' + pair] || {}).cap || null };
+      return { ok: true, cle: k, sig: signature(F), h: F.h, f: F.fm * 60000, L: F.L, netMoyen: F.netMoyen, n: F.n, nouveaux: F.nouveaux, cap: (dernierCap['real|' + pair] || {}).cap || null };
     } catch (e) { return null; }
   }
-  // Le RE retient : le net réel d'un trade pris par la chaîne (12b juge, net réel Bitvavo) ; FIT_MIN_N trades à net ≤ 0 → erreur retenue
+  // Le RE retient : le net réel d'un trade pris par la chaîne (12b juge, net réel Bitvavo), par clé ET par signature, dans un registre qui SURVIT à la
+  // stratégie (relecture A2) ; FIT_MIN_N trades réels à net ≤ 0 → erreur retenue : ces réglages ne sont plus jamais proposés ni joués pour cette paire · sens
   function retient(pos, net) {
     try {
-      var R = registre(), k = String(pos._chaine || ''), F = R.f.real[k]; if (!F) return;
-      if (!F.re || typeof F.re !== 'object') F.re = { n: 0, net: 0 };
-      F.re.n = num(F.re.n) + 1; F.re.net = num(F.re.net) + num(net); F.re.t = Date.now();
-      var erreur = F.re.n >= minN() && !(F.re.net > 0);
-      journal(num(net) > 0 ? '📗' : '📕', 'Chaîne · RE · ' + F.pair + ' LONG · ' + sg(num(net), 2) + ' % net réel · joué ' + F.re.n + ' fois, ' + sg(F.re.net, 2) + ' % au total'
-        + (erreur ? ' — erreur retenue : stratégie retirée, jamais reproposée' : ''), 'real');
-      if (erreur) { (R.non[k] = R.non[k] || []).push(signature(F)); delete R.f.real[k]; }
+      var R = registre(), k = String(pos._chaine || ''), sig = String(pos._chaineSig || ''); if (!k) return;
+      if (!R.reel || typeof R.reel !== 'object') R.reel = {};
+      var K = R.reel[k] = R.reel[k] || {}, x = K[sig] = K[sig] || { n: 0, net: 0 };
+      x.n = num(x.n) + 1; x.net = num(x.net) + num(net); x.t = Date.now();
+      var F = R.f.real[k], erreur = x.n >= minN() && !(x.net > 0);
+      if (F && signature(F) === sig) F.re = { n: x.n, net: r3(x.net) };
+      journal(num(net) > 0 ? '📗' : '📕', 'Chaîne · RE · ' + k.replace('|', ' ').toUpperCase() + ' · ' + sg(num(net), 2) + ' % net réel · ces réglages joués ' + x.n + ' fois, ' + sg(x.net, 2) + ' % au total'
+        + (erreur ? ' — erreur retenue : jamais reproposés' : ''), 'real');
+      if (erreur) { retenir(R, k, sig); if (F && signature(F) === sig) delete R.f.real[k]; }
     } catch (e) {}
   }
 

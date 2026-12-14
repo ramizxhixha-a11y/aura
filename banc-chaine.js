@@ -29,7 +29,8 @@ function fonction(nom) {
   const j = SRC03.indexOf('\n}\n', i); return SRC03.slice(i + 1, j + 2);
 }
 function ligneConst(motif) { const L = SRC03.split('\n').find(l => l.startsWith(motif)); assert.ok(L, motif + ' introuvable dans 03'); return L; }
-const PRELUDE = [ligneConst('const FIT_WINDOW = 60, FIT_MIN_N'), ligneConst('var TH_MIN_N = '), fonction('_fitProven'), fonction('_thCandle'), fonction('_thWalk')].join('\n');
+const PRELUDE = [ligneConst('const FIT_WINDOW = 60, FIT_MIN_N'), ligneConst('var TH_MIN_N = '), ligneConst('var TH_ALPHA = '), fonction('_thNormInv'), fonction('_thTInv'),
+  ligneConst('var _thCritC = '), ligneConst('function _thCrit('), fonction('_thEval'), fonction('_fitProven'), fonction('_thCandle'), fonction('_thWalk')].join('\n');
 
 const P = 'BTC/USDT', Q = 'ETH/USDT';
 let NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
@@ -120,42 +121,46 @@ function chaine(c, pair, d, t0) {
   return RR;
 }
 
-T('C3 · rejeu comme le RE : une position à la fois (tenue 1 bougie : une entrée sur deux), coût Bitvavo retranché ; preuve = loi de 03 (TÉMOIN : 4 gagnants → non prouvée)', () => {
+T('C3 · rejeu comme le RE : une position à la fois (tenue 1 bougie + la bougie de la vente : une entrée sur trois ; une entrée au résultat inconnu bloque sans compter), coût Bitvavo retranché ; preuve = loi de 03 (TÉMOIN : 4 gagnants → non prouvée)', () => {
   const c = monde({});
-  const L = lignes(NOW, 5, 1, 10, () => ({ c: 200, g: 9000 }));
+  const L = lignes(NOW, 5, 1, 15, () => ({ c: 200, g: 9000 }));
   const o = c._chaine.rejoue(L, 1, { fm: 5, i: 0, L: 0.03 }, 0.5);
-  assert.strictEqual(o.n, 5, 'tenue 1 bougie = jusqu\'à la fin de la bougie suivante : une entrée sur deux');
+  assert.strictEqual(o.n, 5, 'la décision prise à la clôture de la bougie de sortie ne peut pas ouvrir (vente en cours) : 0, 3, 6, 9, 12');
   assert.ok(Math.abs(o.net - 5 * 0.4) < 1e-9, 'net = brut − coût Bitvavo');
   assert.strictEqual(c._chaine.prouvee(o), true);
-  const o4 = c._chaine.rejoue(L.slice(0, 8), 1, { fm: 5, i: 0, L: 0.03 }, 0.5);
+  const o4 = c._chaine.rejoue(L.slice(0, 12), 1, { fm: 5, i: 0, L: 0.03 }, 0.5);
   assert.strictEqual(o4.n, 4); assert.strictEqual(c._chaine.prouvee(o4), false, 'TÉMOIN : moins de FIT_MIN_N (03) → jamais prouvée');
-  const o16 = c._chaine.rejoue(L, 1, { fm: 5, i: 4, L: 0.03 }, 0.5);
-  assert.strictEqual(o16.n, 1, 'tenue 16 bougies : une seule position sur ces 10 décisions');
+  assert.strictEqual(c._chaine.rejoue(L, 1, { fm: 5, i: 4, L: 0.03 }, 0.5).n, 1, 'tenue 16 bougies : une seule position sur ces 15 décisions');
+  const Lx = L.map(r => r.slice()); Lx[0][6] = null;                          // la 1re au résultat inconnu : elle tient la position, ne compte pas
+  assert.strictEqual(c._chaine.rejoue(Lx, 1, { fm: 5, i: 0, L: 0.03 }, 0.5).n, 4);
 });
 
-T('C4 · LA CHAÎNE LONG : AA 📤 → EV 🧬 (avec l\'accord de l\'AA, sa seule ne l\'est pas) → RE 🧬 proposée, refusée tant que pas vérifiée → décisions nouvelles → ✅ → pourRE ; TÉMOINS', () => {
+const nouvelles = (Fr, d, n, g, o) => lignes(Fr.prop + 60000, 5, d, n, () => Object.assign({ c: 200, a: 250 * d, e: 400 * d, g: g }, o || {}));
+T('C4 · LA CHAÎNE LONG : AA 📤 → EV 🧬 (avec l\'accord de l\'AA, sa seule ne l\'est pas) → RE 🧬 en épreuve, refusée → 29 trades nouveaux : toujours refusée → 30 : ✅ (loi du seuil appris, une fois) → pourRE ; TÉMOINS', () => {
   const c = monde({ mode: 'real' }), t0 = NOW - 40 * 86400000;
   const RR = chaine(c, P, 1, t0);
   c._chaine.calcule(NOW);
   const A = RR.s.sim[P + '|long'], Eo = RR.s.paperReal[P + '|long'], Fe = RR.f.paperReal[P + '|long'], Fr = RR.f.real[P + '|long'];
   assert.ok(A && A.prouvee && A.env, 'AA prouvée et envoyée'); assert.strictEqual(A.fm, 60);
   assert.ok(Eo && !Eo.prouvee, 'la stratégie de l\'EV SEULE n\'est pas prouvée (témoin de la fusion)');
-  assert.ok(Fe && Fe.acc === true && Fe.LA === 0.2 && Fe.fm === 1440, 'EV : fusion = la sienne + l\'accord de l\'AA');
-  assert.ok(Fr && Fr.acc === true && Fr.LE === 0.3 && Fr.accA === true && Fr.ver === 0, 'RE : fusion avec l\'accord de l\'EV, proposée, pas encore vérifiée');
+  assert.ok(Fe && Fe.acc === true && Fe.LA === 0.2 && Fe.fm === 1440 && Fe.src === A.env + '|' + c._chaine.signature(A), 'EV : fusion = la sienne + l\'accord de l\'AA, avec la source');
+  assert.ok(Fr && Fr.acc === true && Fr.LE === 0.3 && Fr.accA === true && Fr.ver === 0 && Fr.src === Fe.prop, 'RE : fusion avec l\'accord de l\'EV, en épreuve');
   const J = c.S.chainLog.map(x => x.icon + ' ' + x.desc).join('\n');
-  assert.ok(/📤 Chaîne · AA → EV/.test(J) && /🧬 Chaîne · EV fusionne/.test(J) && /🧬 Chaîne · RE fusionne/.test(J), J);
-  // décisions fraîches de l'EV et de l'AA dans le sens
+  assert.ok(/📤 Chaîne · AA → EV/.test(J) && /🧬 Chaîne · EV fusionne la sienne et celle de l'AA/.test(J) && /🧬 Chaîne · RE fusionne/.test(J) && /en épreuve sur ses 30 prochaines/.test(J), J);
   c.S.walletStore.paperReal.pairStates[P]._bd = { t: NOW, C: 0.4 };
   c.S.walletStore.sim.pairStates[P] = { _pas: '1h', _bd: { t: NOW, C: 0.25 } };
-  assert.strictEqual(c._chaine.pourRE(P, 0.5), null, 'proposée mais PAS vérifiée : aucun trade réel');
-  // décisions NOUVELLES du RE (après la proposition), dans l'accord de l'EV : prouvées → vérifiée
-  RR.e.real[P].r = RR.e.real[P].r.concat(lignes(Fr.prop + 60000, 5, 1, 12, () => ({ c: 200, a: 250, e: 400, g: 12000 })));
+  assert.strictEqual(c._chaine.pourRE(P, 0.5), null, 'en épreuve : aucun trade réel');
+  RR.e.real[P].r = RR.e.real[P].r.concat(nouvelles(Fr, 1, 87, 12000));      // 29 trades nouveaux (une décision sur trois)
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  assert.strictEqual(RR.f.real[P + '|long'].ver, 0); assert.strictEqual(RR.f.real[P + '|long'].nouveaux, 29, 'jamais jugée avant sa taille');
+  RR.e.real[P].r = RR.e.real[P].r.concat(lignes(Fr.prop + 60000 + 87 * 300000, 5, 1, 3, () => ({ c: 200, a: 250, e: 400, g: 12000 })));
   RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
   assert.strictEqual(RR.f.real[P + '|long'].ver, 1);
-  assert.ok(/✅ Chaîne · RE · .*VÉRIFIÉE.*le RE peut trader en réel sur Bitvavo/.test(c.S.chainLog.map(x => x.icon + ' ' + x.desc).join('\n')));
+  assert.ok(/✅ Chaîne · RE · .*VÉRIFIÉE sur ses 30 décisions nouvelles.*le RE peut trader en réel sur Bitvavo/.test(c.S.chainLog.map(x => x.icon + ' ' + x.desc).join('\n')));
   c.S.walletStore.paperReal.pairStates[P]._bd.t = NOW; c.S.walletStore.sim.pairStates[P]._bd.t = NOW;
   const ok = c._chaine.pourRE(P, 0.5);
-  assert.ok(ok && ok.ok && ok.cle === P + '|long' && ok.h === 1 && ok.f === 300000, JSON.stringify(ok));
+  assert.ok(ok && ok.ok && ok.cle === P + '|long' && ok.sig === '5:0:1' && ok.h === 1 && ok.f === 300000, JSON.stringify(ok));
+  assert.ok(c._chaine.pourRE(P, 0.1996), 'même arrondi que le rejeu (0,1996 → 0,2)');
   assert.strictEqual(c._chaine.pourRE(P, 0.1), null, 'TÉMOIN : conviction des bots sous celle de la stratégie (0,2)');
   c.S.walletStore.paperReal.pairStates[P]._bd = { t: NOW, C: 0.01 };
   assert.strictEqual(c._chaine.pourRE(P, 0.5), null, 'TÉMOIN : l\'EV ne dit pas oui');
@@ -165,13 +170,27 @@ T('C4 · LA CHAÎNE LONG : AA 📤 → EV 🧬 (avec l\'accord de l\'AA, sa seul
   assert.strictEqual(c._chaine.seul(), true);
   NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
 });
+T('C4b · épreuve RATÉE (30 trades nouveaux à net nul) → reprise, réglages retenus, jamais reproposés même quand la conviction mini bouge', () => {
+  const c = monde({ mode: 'real' }), t0 = NOW - 40 * 86400000, k = P + '|long';
+  const RR = chaine(c, P, 1, t0); c._chaine.calcule(NOW);
+  const Fr = RR.f.real[k], sig = c._chaine.signature(Fr);
+  RR.e.real[P].r = RR.e.real[P].r.concat(lignes(Fr.prop + 60000, 5, 1, 90, i => ({ c: 200, a: 250, e: 400, g: (i % 6 < 3 ? 15000 : -5000) })));   // +1,0 / −1,0 net : nul
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  assert.ok(!RR.f.real[k] || c._chaine.signature(RR.f.real[k]) !== sig, 'reprise');
+  assert.ok((RR.non[k] || []).indexOf(sig) >= 0, 'réglages retenus');
+  assert.ok(/épreuve ratée sur ses 30 décisions nouvelles/.test(c.S.chainLog.map(x => x.desc).join('\n')));
+  RR.e.real[P].r.forEach((r, i) => { if (i % 2) r[3] = 199; });              // la conviction mini du quantile bouge (0,199) : la signature, elle, ne bouge pas
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  assert.ok(!RR.f.real[k] || c._chaine.signature(RR.f.real[k]) !== sig, 'jamais reproposée');
+  NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
+});
 
 T('C5 · SHORT : la même chaîne en short → ✅ « short PRÊT, non exécuté » ; pourRE ne rend jamais un short (Bitvavo : pas de short par l\'API)', () => {
   const c = monde({ mode: 'real' }), t0 = NOW - 40 * 86400000;
   const RR = chaine(c, Q, -1, t0);
   c._chaine.calcule(NOW);
   const Fr = RR.f.real[Q + '|short']; assert.ok(Fr && Fr.sens === 'short' && Fr.ver === 0);
-  RR.e.real[Q].r = RR.e.real[Q].r.concat(lignes(Fr.prop + 60000, 5, -1, 12, () => ({ c: 200, a: -250, e: -400, g: 12000 })));
+  RR.e.real[Q].r = RR.e.real[Q].r.concat(nouvelles(Fr, -1, 90, 12000));
   RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
   assert.strictEqual(RR.f.real[Q + '|short'].ver, 1);
   assert.ok(/short PRÊT, non exécuté : Bitvavo n'ouvre pas le short par l'API/.test(c.S.chainLog.map(x => x.desc).join('\n')));
@@ -180,23 +199,55 @@ T('C5 · SHORT : la même chaîne en short → ✅ « short PRÊT, non exécuté
   NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
 });
 
-T('C6 · le RE retient : 5 trades réels à net ≤ 0 → 📕 erreur retenue, retirée, jamais reproposée ; l\'AA cesse d\'envoyer → l\'EV puis le RE la reprennent', () => {
+function verifiee(c, RR, pair, d) { const k = pair + '|' + (d > 0 ? 'long' : 'short'), Fr = RR.f.real[k]; RR.e.real[pair].r = RR.e.real[pair].r.concat(nouvelles(Fr, d, 90, 12000)); RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW); return RR.f.real[k]; }
+T('C6 · le RE retient par paire · sens · réglages, dans un registre qui SURVIT à la stratégie : 5 trades réels à net ≤ 0 → 📕 erreur retenue, jamais reproposée, même reprise entre-temps', () => {
   const c = monde({ mode: 'real' }), t0 = NOW - 40 * 86400000, k = P + '|long';
   const RR = chaine(c, P, 1, t0); c._chaine.calcule(NOW);
-  const sig = c._chaine.signature(RR.f.real[k]);
-  c._bdJuge({ pair: P, _chaine: k }, 0, 0.6);                                 // un gagnant : retenu, rien retiré
-  assert.ok(RR.f.real[k] && RR.f.real[k].re.n === 1);
-  for (let i = 0; i < 4; i++) c._bdJuge({ pair: P, _chaine: k }, 0, -0.5);
+  const F = verifiee(c, RR, P, 1); assert.ok(F && F.ver === 1);
+  const sig = c._chaine.signature(F), pos = { pair: P, _chaine: k, _chaineSig: sig };
+  c._bdJuge(pos, 0, 0.6);
+  assert.ok(RR.f.real[k] && RR.reel[k][sig].n === 1 && RR.f.real[k].re.n === 1);
+  for (let i = 0; i < 3; i++) c._bdJuge(pos, 0, -0.5);
+  delete RR.f.real[k];                                                        // reprise par le rejeu entre-temps : le compte réel reste
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  assert.ok(RR.f.real[k] && c._chaine.signature(RR.f.real[k]) === sig && RR.reel[k][sig].n === 4, 'reproposée avec les mêmes réglages : son compte réel est toujours là');
+  c._bdJuge(pos, 0, -0.5);
   assert.ok(!RR.f.real[k], 'retirée'); assert.strictEqual(JSON.stringify(RR.non[k]), JSON.stringify([sig]));
   assert.ok(/📕 Chaîne · RE · .*erreur retenue/.test(c.S.chainLog.map(x => x.icon + ' ' + x.desc).join('\n')));
   RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
   assert.ok(!RR.f.real[k] || c._chaine.signature(RR.f.real[k]) !== sig, 'la même n\'est jamais reproposée');
-  // l'AA cesse de la prouver : l'EV la reprend, le RE aussi (la chaîne ne tient plus)
+  NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
+});
+T('C6b · la chaîne tient avec les MÊMES maillons : l\'EV envoie une autre stratégie → le RE la reprend (pourRE refuse avant même le calcul) ; l\'AA change → 📤 nouvelle, l\'EV reprend ; l\'AA cesse → cascade', () => {
+  const t0 = NOW - 40 * 86400000, k = P + '|long';
+  let c = monde({ mode: 'real' }); let RR = chaine(c, P, 1, t0); c._chaine.calcule(NOW); verifiee(c, RR, P, 1);
+  c.S.walletStore.paperReal.pairStates[P]._bd = { t: NOW, C: 0.4 }; c.S.walletStore.sim.pairStates[P] = { _pas: '1h', _bd: { t: NOW, C: 0.25 } };
+  assert.ok(c._chaine.pourRE(P, 0.5));
+  RR.f.paperReal[k] = Object.assign({}, RR.f.paperReal[k], { prop: NOW + 1 });
+  assert.strictEqual(c._chaine.pourRE(P, 0.5), null, 'pourRE : la source a changé');
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  assert.ok(/RE reprend sa stratégie BTC\/USDT LONG \(l'EV envoie une autre stratégie\)/.test(c.S.chainLog.map(x => x.desc).join('\n')));
+  c = monde({ mode: 'real' }); RR = chaine(c, P, 1, t0); c._chaine.calcule(NOW);
+  assert.ok(RR.f.paperReal[k]);
+  RR.e.sim[P].r = lignes(t0, 60, 1, 24, () => ({ c: 200, g: 0 })).map(r => { r[6] = -30000; r[7] = 40000; return r; });   // l'AA : tenue 2 bougies meilleure
+  RR.dirty = 1; NOW += 3600000; c._chaine.calcule(NOW);
+  const J = c.S.chainLog.map(x => x.icon + ' ' + x.desc).join('\n');
+  assert.ok(/📤 Chaîne · AA → EV : NOUVELLE stratégie/.test(J) && /EV reprend sa stratégie améliorée BTC\/USDT LONG \(l'AA envoie une autre stratégie\)/.test(J), J);
   const c2 = monde({ mode: 'real' }); const R2 = chaine(c2, P, 1, t0); c2._chaine.calcule(NOW);
-  assert.ok(R2.f.paperReal[k] && R2.f.real[k]);
   R2.e.sim[P].r = lignes(t0, 60, 1, 24, () => ({ c: 200, g: -9000 })); R2.dirty = 1; NOW += 3600000; c2._chaine.calcule(NOW);
   assert.ok(!R2.s.sim[k].env && !R2.f.paperReal[k] && !R2.f.real[k], 'AA reprise → EV reprise → RE reprise');
   NOW = Date.UTC(2026, 11, 14, 0, 0, 0);
+});
+T('C6c · les entrées en attente comptent par leurs horizons déjà jugés (l\'EV au jour n\'attend pas 16 jours) ; l\'école sur bougies fabriquées n\'est l\'accord de personne', () => {
+  const c = monde({ mode: 'paperReal' }); c._chaine.calcule(NOW); const R0 = c.S.bdChaine, f = 86400000;
+  R0.e.paperReal[P] = { r: [], p: Array.from({ length: 15 }, (_, i) => ({ p: P, t: NOW - (30 - i) * f, f: f, tf: '1j', px: 100, d: 1, c: 0.3, a: 0, e: 0, cap: 3, n: [9000, null, null, null, null], x: [] })) };
+  const b = c._chaine.meilleure(R0, 'paperReal', P, 1, 0.5);
+  assert.ok(b && b.prouvee && b.n === 5 && b.h === 1, JSON.stringify(b));
+  const c2 = monde({ mode: 'real', aaReelle: false });
+  c2.S.walletStore.sim.pairStates[P] = { _pas: '1h', _bd: { t: NOW, C: 0.3 } };
+  assert.strictEqual(c2._chaine.voixDe('sim', P, NOW), 0);
+  const c3 = monde({ mode: 'real' }); c3.S.walletStore.sim.pairStates[P] = { _pas: '1h', _bd: { t: NOW, C: 0.3 } };
+  assert.strictEqual(c3._chaine.voixDe('sim', P, NOW), 0.3, 'témoin : école réelle → son accord compte');
 });
 
 T('C7 · enveloppes : 12e enveloppe 03 _thNote (sur 12b) et 12b _bdJuge (sur 12d) une fois ; 20 passages de 12b / 12d / 12e → aucune ne s\'empile', () => {
@@ -216,7 +267,8 @@ T('C8 · au texte : 10f n\'ouvre en réel QUE par la chaîne vérifiée (tenue n
   const f10 = rd('js/10f-resolveur-cycle.js'), b1 = rd('js/09b1-build-snapshot.js'), b2 = rd('js/09b2-save-load.js'), html = rd('AURA8_v118.html');
   ["const _reCh = (S.tradingMode === 'real' && !!_dcR && _dcR.mode === 'bots' && Number(_dcR.C) > 0 && finalSignalWithMem > 0",
    'if (effectiveConviction >= 0.40 && !_reChSeul) {', 'if (!_reSolid && !_reChOK) {', 'const _minNetGain    = _reChOK ? -Infinity : 0.0015 * _fiscalSeuilFactor;',
-   "if (_reChOK && np.side === side && side === 'long') {", 'np._chaine = _reCh.cle; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;',
+   "if (_reChOK && np.side === side && side === 'long') {", 'np._chaine = _reCh.cle; np._chaineSig = _reCh.sig; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;',
+   'if (Number(_reCh.cap) > 0) np._capCh = Number(_reCh.cap);', 'if (pos._chaine && Number(pos._capCh) > 0) cap = Number(pos._capCh);',
    'const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE}', "effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)", 'const _convFloor = ((_voieBots ? _VOIX_ECOLE'
   ].forEach(a => assert.strictEqual(f10.split(a).length, 2, a));
   const c9 = rd('js/09c-auto-open.js');

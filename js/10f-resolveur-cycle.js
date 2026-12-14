@@ -669,7 +669,8 @@ function _resolvePairCycleCore(pair, ps) {
   try {
     if (_reChOK && np.side === side && side === 'long') {
       const _t0c = Number(np.openedAt) || Date.now(), _fc = Number(_reCh.f) || 300000;
-      np._chaine = _reCh.cle; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;
+      np._chaine = _reCh.cle; np._chaineSig = _reCh.sig; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;
+      if (Number(_reCh.cap) > 0) np._capCh = Number(_reCh.cap);   // la perte max de l'ENTRÉE qui l'a prouvée (sur le prix payé : frais compris, comme le rejeu les retranche)
       S.chainLog.push({ icon: '🎯', desc: 'RE · chaîne AA → EV → RE · ' + pair + ' LONG · ordre Bitvavo demandé · stratégie vérifiée (' + _reCh.n + ' trades, ' + (Number(_reCh.netMoyen) >= 0 ? '+' : '−') + Math.abs(Number(_reCh.netMoyen) || 0).toFixed(2) + ' %/trade au coût Bitvavo, ' + _reCh.nouveaux + ' décisions nouvelles) · tenue ' + ((typeof _thHzLab === 'function') ? _thHzLab(_reCh.h, _fc) : (_reCh.h + ' bougies')) + ' · bots ' + (Number(_dcR.C) * 100).toFixed(0) + ' %', hash: rndHash(), time: nowStr(), m: 'real' });
       if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
     }
@@ -910,6 +911,7 @@ window._lossCapSweep = function _lossCapSweep() {
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
           var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
           var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
+          if (pos._chaine && Number(pos._capCh) > 0) cap = Number(pos._capCh);   // [GO CHAÎNE · 14/12/2026] la perte max de l'entrée qui l'a prouvée (12e)
           if (pnlPct <= -cap && !(pos._re && pos._re.vente)) {   // [GO RE BOTS · 11/12/2026] RE : vente déjà demandée à Bitvavo (19g) — ni 2e demande, ni ligne de journal à chaque balayage
             try {
               if (S.chainLog) {
