@@ -437,7 +437,7 @@ function autoOpenPosition(pair, side, stakeOverride) {
       // seuil de conviction externe (0.35→0.25) : plus de signaux faibles-mais-présents passent.
       // Toute ouverture rendue possible UNIQUEMENT par FP est tracée « FP » dans le brainLog.
       const externalConvStrong = (tech?.atScore && Math.abs(tech.atScore) >= (_fp ? 0.25 : 0.35));
-      if (!_brainVeto && roster.votes.hold === roster.votes.total && !externalConvStrong) {
+      if (!_brainVeto && !(S.tradingMode === 'real' && typeof window !== 'undefined' && window.__reChaineOK === pair) && roster.votes.hold === roster.votes.total && !externalConvStrong) {   // [GO CHAÎNE · 14/12/2026] l'ordre d'une stratégie VÉRIFIÉE de la chaîne (10f) n'est pas sauté parce que le conseil vote HOLD : seuls les bots votent (Rams 11/12) et la preuve porte sur leurs décisions sans ce filtre ; VETO des gardiens et protections restent
         const _lmsrDist = Math.abs(lmsrP(ps) - 0.5);
         const lmsrNeutral = _lmsrDist < (_fp ? 0.05 : 0.08);
         if (lmsrNeutral) {

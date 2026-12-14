@@ -266,8 +266,19 @@ function _resolvePairCycleCore(pair, ps) {
   // EV et RE : inchangés. Débrancher (réversible) : S.bdRegleAA.ouvre = 0.
   const _ecoleBots = (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true && !!_dcR && _dcR.mode === 'bots' && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0));
   const _VOIX_ECOLE = 0.03;   // 12b VETO
-  const _boost = (_thOn || _ecoleBots) ? 0 : _boostHand;
-  const _gates = _ecoleBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
+  // [GO CHAÎNE · 14/12/2026] Rams (S40, 14/12 01:08) : « 4. Quand cette procédure est prouvée, améliorée et vérifiée, le RE peut alors commencer des trades
+  // réels sur Bitvavo. » En RE, la décision des bots ne devient un ordre Bitvavo QUE par une stratégie VÉRIFIÉE de la chaîne AA → EV → RE (12e _chaine.pourRE :
+  // LONG — Bitvavo au comptant, pas de short par l'API —, conviction des bots ≥ celle de la stratégie, accord de l'EV / de l'AA si elle l'exige, prouvée au
+  // coût Bitvavo puis vérifiée sur les décisions nouvelles du RE). Sa preuve tient lieu du seuil appris, des « bases solides » et du gain estimé : la décision
+  // des bots non muette suffit, comme à l'école ; le capital, l'entonnoir 09c et l'exécuteur 19g (lié, ARMÉ) restent. Sans stratégie vérifiée : le RE
+  // n'ouvre pas (S.bdChaine.seul = 0 rend l'ancienne voie). AA / EV : rien ne change.
+  const _reCh = (S.tradingMode === 'real' && !!_dcR && _dcR.mode === 'bots' && Number(_dcR.C) > 0 && finalSignalWithMem > 0 && typeof window !== 'undefined' && window._chaine && typeof window._chaine.pourRE === 'function')
+    ? window._chaine.pourRE(pair, Number(_dcR.C)) : null;
+  const _reChOK = !!(_reCh && _reCh.ok);
+  const _reChSeul = (S.tradingMode === 'real' && typeof window !== 'undefined' && !!window._chaine && typeof window._chaine.seul === 'function' && window._chaine.seul() === true);
+  const _voieBots = _ecoleBots || _reChOK;
+  const _boost = (_thOn || _voieBots) ? 0 : _boostHand;
+  const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
   // [S3+ · 03/09/2026, NET 06/09/2026] PORTE D'EXPECTANCY PAR PAIRE — le système possédait l'historique
   // de chaque paire sans le consulter à l'ouverture (PEPE : 114 trades, −17,9$, rouvert sans cesse).
   // Les 20 dernières clôtures de LA paire, dans LE mode courant, décident — NETTES de frais (source unique
@@ -393,7 +404,7 @@ function _resolvePairCycleCore(pair, ps) {
     return;
   }
 
-  if(action==='hold' || effectiveConviction < (_ecoleBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette
+  if(action==='hold' || effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)) {   // [ÉTAPE 3] l'école : la décision des bots non muette ; [GO CHAÎNE] le RE par une stratégie vérifiée
     // [P2] la porte par régime a-t-elle fermé À CAUSE du malus éco ? (passe sans, refusé avec)
     if(_ecoMalus > 0 && finalSignalWithMem !== 0 && !convGate && dirGate &&
        effectiveConviction >= (_gates.conv + _expPenalty + _heatDelta + _newsDelta - _corrBonus - _boost)) _ecoMalusTrace(pair, _ecoG);
@@ -444,7 +455,7 @@ function _resolvePairCycleCore(pair, ps) {
   const _gainAfterFees = _tpFrac - _feePct;
   const _gainNet       = _gainAfterFees - Math.max(0, _gainAfterFees) * _taxPct;
   // Seuil de gain net minimum, durci par l'avis du bot fiscal (optimise sans interdire).
-  const _minNetGain    = 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base
+  const _minNetGain    = _reChOK ? -Infinity : 0.0015 * _fiscalSeuilFactor;   // 0.15% net de base ; [GO CHAÎNE · 14/12/2026] stratégie vérifiée : son net MESURÉ au coût Bitvavo remplace le gain estimé
   // ★ AGRESSIVITE (05/07/2026, validee par Rams : "plus de trades") ·
   // Seuil plein 0.40 -> 0.30 avec ZONE EXPLORATOIRE : entre 0.30 et 0.40 le bot
   // trade a MISE REDUITE (50->100% progressif). Justification : les pertes des
@@ -460,12 +471,12 @@ function _resolvePairCycleCore(pair, ps) {
   // avec des bases solides". Moins de 10 clotures apprises = pas de base = pas d'ouverture.
   if (S.tradingMode === 'real') {
     var _reSolid = false;
-    if (effectiveConviction >= 0.40) {
+    if (effectiveConviction >= 0.40 && !_reChSeul) {   // [GO CHAÎNE · 14/12/2026] point 4 de Rams : la chaîne seule mène au réel — hors d'elle, pas de « bases solides »
       var _learnedNet = null;
       try { _learnedNet = _learnedNetUsd(pair); } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
       _reSolid = !!(_learnedNet && _learnedNet.netUsd > 0);
     }
-    if (!_reSolid) {
+    if (!_reSolid && !_reChOK) {   // [GO CHAÎNE] la stratégie vérifiée (prouvée au coût Bitvavo) tient lieu de « bases solides »
       learnFromOutcome('cycle', 0, pair);
       if (!_mktQ) { ps.qYes = Math.max(20, 100 + (ps.qYes - 100) * 0.95); ps.qNo = Math.max(20, 100 + (ps.qNo - 100) * 0.95); }   // [MARCHÉ RÉPARÉ · 30/09/2026] AA seulement
       return;
@@ -496,7 +507,7 @@ function _resolvePairCycleCore(pair, ps) {
     _pairGood  = _pairExp > 0.03;
   }
   window._pairWatchMult = _pairWatch ? 0.25 : (_pairGood ? 1.8 : 1);
-  const _convFloor = ((_ecoleBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
+  const _convFloor = ((_voieBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5)) + (_pairWatch ? 0.12 : 0) - _corrBonus + _ecoMalus + _heatDelta + _newsDelta;
   // [P1] le bonus a-t-il été DÉCISIF ? (le trade passe avec, il n'aurait pas passé sans)
   const _corrDecisive = _corrBonus > 0 && (
     effectiveConviction < (_gates.conv + _expPenalty + _ecoMalus + _heatDelta + _newsDelta - _boost) ||
@@ -630,7 +641,9 @@ function _resolvePairCycleCore(pair, ps) {
   const tpE   =ps.price*(1+(side==='long'?1:-1)*tpPctE/100);
   const slE   =ps.price*(1-(side==='long'?1:-1)*slPctE/100);
 
+  window.__reChaineOK = (_reChOK && side === 'long') ? pair : null;   // [GO CHAÎNE · 14/12/2026] 09c : le conseil HOLD ne saute pas l'ordre d'une stratégie vérifiée (le temps de cet appel)
   autoOpenPosition(pair, side, finalStake);
+  window.__reChaineOK = null;
 
   // [GO RE BOTS · 11/12/2026] en RE, la décision attend l'achat sur Bitvavo (19g) : objectif, stop, votes et horizon sont posés sur ELLE — la position naîtra avec
   const np = S.openPositions.find(p => p.pair===pair && p.auto===true) || ((S.tradingMode === 'real' && window._reBots && typeof window._reBots.enDemande === 'function') ? window._reBots.enDemande(pair) : null);
@@ -650,6 +663,18 @@ function _resolvePairCycleCore(pair, ps) {
     _thP = (_thOn && np.side === side && typeof _thPick === 'function') ? _thPick(Math.abs(finalSignalWithMem)) : null;
     if (_thP && _thP.f > 0) { const _t0 = Number(np.openedAt) || Date.now(); np._thH = _thP.h; np._thX = Math.floor((_t0 + _thP.h * _thP.f) / _thP.f) * _thP.f + _thP.f; }
   } catch(e) { _thP = null; }   // [DÉCISION COMMUNE · 27/09/2026] jugés à la fermeture sur ce qu'ils disaient À L'OUVERTURE
+  // [GO CHAÎNE · 14/12/2026] ordre réel pris par une stratégie vérifiée de la chaîne : tenue jusqu'à la clôture de SA bougie de sortie (np._thX : ni TP / SL,
+  // ni retournement, ni proposition avant — _botExitSweep), sauf perte max (_lossCapSweep : même formule que l'entrée qui l'a prouvée) ; elle porte la clé de
+  // sa stratégie (12e retient le net réel à la fermeture). Seulement si l'ordre part dans le sens de la stratégie (LONG).
+  try {
+    if (_reChOK && np.side === side && side === 'long') {
+      const _t0c = Number(np.openedAt) || Date.now(), _fc = Number(_reCh.f) || 300000;
+      np._chaine = _reCh.cle; np._chaineSig = _reCh.sig; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;
+      if (Number(_reCh.cap) > 0) np._capCh = Number(_reCh.cap);   // la perte max de l'ENTRÉE qui l'a prouvée (sur le prix payé : frais compris, comme le rejeu les retranche)
+      S.chainLog.push({ icon: '🎯', desc: 'RE · chaîne AA → EV → RE · ' + pair + ' LONG · ordre Bitvavo demandé · stratégie vérifiée (' + _reCh.n + ' trades, ' + (Number(_reCh.netMoyen) >= 0 ? '+' : '−') + Math.abs(Number(_reCh.netMoyen) || 0).toFixed(2) + ' %/trade au coût Bitvavo, ' + _reCh.nouveaux + ' décisions nouvelles) · tenue ' + ((typeof _thHzLab === 'function') ? _thHzLab(_reCh.h, _fc) : (_reCh.h + ' bougies')) + ' · bots ' + (Number(_dcR.C) * 100).toFixed(0) + ' %', hash: rndHash(), time: nowStr(), m: 'real' });
+      if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
+    }
+  } catch(e) { try{window._decErr&&window._decErr(e)}catch(_e){} }
   // [P1] trace de diversification : ouverture obtenue grâce au bonus anti-corrélé
   if(_corrDecisive){
     S.chainLog.push({icon:'🔗',
@@ -886,6 +911,7 @@ window._lossCapSweep = function _lossCapSweep() {
           if (pos.sl && Number(pos.sl) > 0) slPct = Math.abs(entry - Number(pos.sl)) / entry * 100;
           var _kc = (typeof _posTfScale === 'function') ? _posTfScale(pos) : 1;   // [GO JOUR · 06/12/2026] pas de la position (18d ; sans pas : 15 min → 1)
           var cap = Math.min(3 * _kc, Math.max(1.5 * _kc, 2 * slPct));
+          if (pos._chaine && Number(pos._capCh) > 0) cap = Number(pos._capCh);   // [GO CHAÎNE · 14/12/2026] la perte max de l'entrée qui l'a prouvée (12e)
           if (pnlPct <= -cap && !(pos._re && pos._re.vente)) {   // [GO RE BOTS · 11/12/2026] RE : vente déjà demandée à Bitvavo (19g) — ni 2e demande, ni ligne de journal à chaque balayage
             try {
               if (S.chainLog) {
