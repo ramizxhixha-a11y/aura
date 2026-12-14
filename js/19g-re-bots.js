@@ -175,7 +175,7 @@
   // la position d'un achat à la main (f = ta fiche, null : position à toi adoptée — état restauré) : à toi, pas aux bots
   function modeleMain(f, b, pair) {
     return { id: String(b.id), pair: pair, side: 'long', auto: false, tp: null, sl: null, conviction: 0, _openAgents: [],
-      _openReason: f ? 'Achat à la main · ordre signé de ta tablette' : 'Achat à la main tenu sur Bitvavo, adopté par le RE',
+      _openReason: f ? 'Achat à la main · ordre signé de ton appareil' : 'Achat à la main tenu sur Bitvavo, adopté par le RE',
       _manOpenedAt: num(b.t) > 0 ? num(b.t) : Date.now(),
       // tes consignes : celles que ton ordre signé porte — celles que la boîte d'envoi t'a montrées —, rien d'autre : aucune valeur de repli posée par le
       // serveur (rien de réel n'est vendu sur une durée ou une perte que tu n'as pas vues). Position adoptée sans fiche (état restauré) : aucune consigne
