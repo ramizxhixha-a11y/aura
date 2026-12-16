@@ -21,7 +21,7 @@ M = [
   ('10g : bougie du flux acceptée', F10G, "    if (!(_ck && _ck._r)) {", "    if (!_ck) {"),
   ('10g : projection non vérifiée', F10G, "    if (!_pk || _pk.ts !== _ck.ts || _pk.o !== _ck.o || _pk.h !== _ck.h || _pk.l !== _ck.l || _pk.c !== _ck.c) {", "    if (false) {"),
   ('10g : mouvement max sans k', F10G, " * ((typeof _tfScale === 'function') ? _tfScale(tf) : 1);", ";"),
-  ('10g : Binance exigé à tout pas', F10G, "  if (tf === '1j') {", "  if (true) {"),
+  ('10g : Binance exigé à tout pas', F10G, "  if (tf === '1j' || tf === '4h') {", "  if (true) {"),   # [GO EV 4 H · 16/12/2026] ancre suivie (10g : le jour ET 4 h)
   ('10e6 : gain visé sans k', F6, "  const s = (isFinite(k) && k > 0) ? k : 1;", "  const s = 1;"),
   ('10i : stop appris sans filtre de pas', F10I, "isFinite(t.path.mae) && ((t && t.tf) || '15m') === tf; })", "isFinite(t.path.mae); })"),
   ('10i : stop appris appliqué à tout pas', F10I, "    if ((pos._tf || '15m') !== ((r && r.tf) || '15m')) return null;   // [GO JOUR · 06/12/2026] règle d'un autre pas : ne s'applique pas\n    var dk", "    var dk"),

@@ -9,7 +9,7 @@
 // passe au RE que ce qui y est PROUVÉ, puis vérifié sur ses décisions nouvelles (03 _thEval) — l'argent réel ne dépend pas de ce changement.
 //
 // 1 · MIGRATION, UNE FOIS (même chemin que 18d) : l'EV passe à « 4h » par le réglage existant (02 setPaperRealTimeframe : horloge de l'EV remise
-//     à zéro → elle décide dès la bougie de 4 h close suivante) ; marque S.paperRealConfig.h4 = '20261216' et l'ancien pas dans h4Avant (sauvés
+//     à zéro → elle décide aussitôt sur la DERNIÈRE bougie de 4 h close, celle de Binance, puis à chaque clôture) ; marque S.paperRealConfig.h4 = '20261216' et l'ancien pas dans h4Avant (sauvés
 //     avec la config). La marque de 18d est posée elle aussi : une sauvegarde d'avant le 06/12 ne repasse jamais par le jour. Une fois marquée,
 //     plus rien n'est forcé : un pas choisi ensuite reste (panneau EV « Timeframe décisions bot », ordre signé « regler » 19b). Le RE ne bouge pas.
 // 2 · Échelle des sorties au pas de 4 h : celle de 18d, MESURÉE (×4,37 ; 16 bougies de 15 min) — rien de neuf. Les règles apprises de l'EV
