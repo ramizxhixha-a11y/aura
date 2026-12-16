@@ -206,7 +206,7 @@ async function scenario(SRC) {
   const T = (n, fn) => { try { fn(); pass++; console.log('  ✅ ' + n); } catch (e) { fail++; console.log('  ❌ ' + n + '\n     ' + String(e && e.message || e).split('\n')[0]); } };
   T('exécuteur : « autoriser » dans la liste fermée des actions signées ; aucun appel de retrait ; version 20261214c', () => {
     delete require.cache[require.resolve(SRC0.reel)];
-    const M = require(SRC0.reel); assert.ok(M.ACTIONS.indexOf('autoriser') >= 0 && M.ACTIONS.length === 9); assert.strictEqual(M.V, '20261214c');
+    const M = require(SRC0.reel); assert.ok(M.ACTIONS.indexOf('autoriser') >= 0 && M.ACTIONS.length === 9); assert.ok(/^\d{8}[a-z]$/.test(M.V) && M.V >= '20261214c', 'version ' + M.V + ' (20261214c ou plus récente : go séances lecture, 20261216b)');
     assert.ok(!/withdraw/i.test(sReel) && !/withdraw/i.test(s19e));
   });
   T('19e : la barre « Argent réel · Bitvavo » porte les appareils (endroit des gestes Bitvavo) ; rien ajouté ailleurs dans la page', () => {

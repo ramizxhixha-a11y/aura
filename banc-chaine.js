@@ -160,6 +160,13 @@ T('C4 · LA CHAÎNE LONG : AA 📤 → EV 🧬 (avec l\'accord de l\'AA, sa seul
   c.S.walletStore.paperReal.pairStates[P]._bd.t = NOW; c.S.walletStore.sim.pairStates[P]._bd.t = NOW;
   const ok = c._chaine.pourRE(P, 0.5);
   assert.ok(ok && ok.ok && ok.cle === P + '|long' && ok.sig === '5:0:1' && ok.h === 1 && ok.f === 300000, JSON.stringify(ok));
+  // [GO SÉANCES LECTURE · 16/12/2026] (relecture C3) la perte max d'entrée = celle de la bougie EN COURS du RE seulement
+  assert.strictEqual(ok.cap, null, 'aucune entrée du RE notée : pas de perte max d\'entrée');
+  { const f5 = 300000, s5 = Math.floor(NOW / f5) * f5; c.S.realCandles[P] = Object.assign(c.S.realCandles[P] || {}, { '5m': serie(f5, s5, 30, 100) }); c.S.walletStore.real.pairStates[P]._bd = { t: NOW, C: 0.5 };
+    c._thNote(P, 0.5, 2.4, 1.9); assert.strictEqual(c._chaine.pourRE(P, 0.5).cap, 2.4, 'entrée de la bougie en cours : sa perte max');
+    const N0 = NOW; NOW = s5 + f5 + 1000; c.S.walletStore.paperReal.pairStates[P]._bd.t = NOW; c.S.walletStore.sim.pairStates[P]._bd.t = NOW;
+    assert.strictEqual(c._chaine.pourRE(P, 0.5).cap, null, 'bougie suivante sans entrée notée : pas la perte max d\'une bougie d\'avant'); NOW = N0;
+    c.S.walletStore.paperReal.pairStates[P]._bd.t = NOW; c.S.walletStore.sim.pairStates[P]._bd.t = NOW; }
   assert.ok(c._chaine.pourRE(P, 0.1996), 'même arrondi que le rejeu (0,1996 → 0,2)');
   assert.strictEqual(c._chaine.pourRE(P, 0.1), null, 'TÉMOIN : conviction des bots sous celle de la stratégie (0,2)');
   c.S.walletStore.paperReal.pairStates[P]._bd = { t: NOW, C: 0.01 };

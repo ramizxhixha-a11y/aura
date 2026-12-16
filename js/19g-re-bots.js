@@ -321,7 +321,9 @@
     Object.keys(E.dem).forEach(function (pair) {
       var d = E.dem[pair]; if (!d) return;
       if (!joue && att[d.m] !== d.id) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' retiré avant l\'envoi : RE en pause ou MANU — aucune position'); return; }
-      if (d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) o.ouvrir.push({ m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) });
+      // [GO SÉANCES LECTURE · 16/12/2026] heure agitée : le facteur de mise de la séance (12f : ÷ agitation, < 1), lu sur la décision VIVANTE (10f le pose sur
+      // np._seance APRÈS 09c → demander — relecture N1) ; l'exécuteur l'applique à la mise envoyée, après la part d'une paire (serveur/reel.js) ; absent = d'avant
+      if (d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) { var _o = { m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) }, _f = (d.pos && d.pos._seance) ? num(d.pos._seance.f) : 0; if (_f > 0 && _f < 1) _o.f = _f; o.ouvrir.push(_o); }
     });
     (w.openPositions || []).forEach(function (p) { if (p && p._re && p._re.vente && p._re.m && p._re.id) o.fermer.push({ m: p._re.m, id: String(p._re.id) }); });
     return o;
