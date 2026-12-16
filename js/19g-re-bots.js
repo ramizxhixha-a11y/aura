@@ -150,6 +150,9 @@
     if (!m || np.side !== 'long' || !pret() || !(mise > 0) || E.dem[np.pair]) { comptes(); return false; }
     np._reDemande = true;
     E.dem[np.pair] = { id: String(np.id), m: m, t: Date.now(), mise: mise, pos: np };
+    // [GO SÉANCES LECTURE · 16/12/2026] heure agitée : le facteur de mise de la séance (10f np._seance.f, 12f : ÷ agitation, < 1) part avec la décision —
+    // l'exécuteur l'applique à la mise réellement envoyée, après la part d'une paire (serveur/reel.js) ; absent = mise d'avant
+    try { var _fs = np._seance ? Number(np._seance.f) : NaN; if (isFinite(_fs) && _fs > 0 && _fs < 1) E.dem[np.pair].f = _fs; } catch (e) {}
     comptes();   // 09c a débité le trading et mis des frais de côté comme pour une position de l'app : les comptes du RE sont relus sur Bitvavo
     journal('📥', 'RE · achat demandé à Bitvavo · ' + np.pair + ' LONG · mise ' + mise.toFixed(2) + ' $ (décision des bots ' + np.id + ')');
     return true;
@@ -321,7 +324,7 @@
     Object.keys(E.dem).forEach(function (pair) {
       var d = E.dem[pair]; if (!d) return;
       if (!joue && att[d.m] !== d.id) { delete E.dem[pair]; journal('🚫', 'RE · achat ' + pair + ' retiré avant l\'envoi : RE en pause ou MANU — aucune position'); return; }
-      if (d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) o.ouvrir.push({ m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) });
+      if (d.m && d.id && num(d.t) > 0 && num(d.mise) > 0) { var _o = { m: d.m, id: String(d.id), t: num(d.t), mise: num(d.mise) }; if (num(d.f) > 0 && num(d.f) < 1) _o.f = num(d.f); o.ouvrir.push(_o); }   // [GO SÉANCES LECTURE] f : facteur de mise de la séance
     });
     (w.openPositions || []).forEach(function (p) { if (p && p._re && p._re.vente && p._re.m && p._re.id) o.fermer.push({ m: p._re.m, id: String(p._re.id) }); });
     return o;

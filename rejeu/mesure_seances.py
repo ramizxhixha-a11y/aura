@@ -75,7 +75,7 @@ def bougies(n):
 def cases(ts, pas):
     d = ((ts - BASE) // 86400000).astype(int)
     us = DST[np.minimum(d, ND - 1)].astype(int)
-    we = (((ts // 86400000) + 4) % 7 >= 5).astype(int)        # 1970-01-01 = jeudi → +4 : lundi = 0 … samedi = 5, dimanche = 6
+    we = (((ts // 86400000) + 3) % 7 >= 5).astype(int)        # 1970-01-01 = jeudi = 3 (lundi = 0) → +3 : samedi = 5, dimanche = 6 [corrigé le 16/12 après la relecture séparée : +4 classait vendredi + samedi]
     mod = (ts % 86400000) // 60000                              # minute UTC du jour
     sl = {'5m': mod // 30, '15m': mod // 30, '1h': mod // 60, '4h': mod // 240, '1j': mod * 0}[pas].astype(int)
     return us, we, sl

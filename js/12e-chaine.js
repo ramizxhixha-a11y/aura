@@ -378,7 +378,10 @@
         if (!(e > 0 && e >= num(F.LE) - 1e-9)) return null;
         if (F.accA && !(a > 0 && a >= num(F.LA) - 1e-9)) return null;
       }
-      return { ok: true, cle: k, sig: signature(F), h: F.h, f: F.fm * 60000, L: F.L, netMoyen: F.netMoyen, n: F.n, nouveaux: F.nouveaux, cap: (dernierCap['real|' + pair] || {}).cap || null };
+      // [GO SÉANCES LECTURE · 16/12/2026] (relecture) la perte max d'entrée de la bougie EN COURS seulement : sans entrée notée à cette bougie (prix vieux, trou),
+      // pas celle d'une bougie d'avant (autre agitation de séance) — 10f garde alors la perte max de CETTE décision (son stop)
+      var dc = dernierCap['real|' + pair], f0 = F.fm * 60000, capC = (dc && f0 > 0 && Math.floor(num(dc.t) / f0) === Math.floor(Date.now() / f0)) ? dc.cap : null;
+      return { ok: true, cle: k, sig: signature(F), h: F.h, f: F.fm * 60000, L: F.L, netMoyen: F.netMoyen, n: F.n, nouveaux: F.nouveaux, cap: capC || null };
     } catch (e) { return null; }
   }
   // Le RE retient : le net réel d'un trade pris par la chaîne (12b juge, net réel Bitvavo), par clé ET par signature, dans un registre qui SURVIT à la

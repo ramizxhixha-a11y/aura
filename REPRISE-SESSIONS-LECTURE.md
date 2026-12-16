@@ -21,7 +21,7 @@ Branche : `travail/sessions-lecture` (worktree `/home/claude/aura-sessions`), ba
       mise (02 `estimateStakes`, Smart Sizer : risque en $ constant → mise ÷ agitation), stop / perte max (10f `slPctE`, `_thCapD`, × agitation,
       dans les bornes × k de 18d), tenue (10i horizons appris : jalons ?). RE : la chaîne (12e) rejoue au coût Bitvavo avec la perte max d'entrée
       — garder la même perte max à l'entrée et au rejeu (sinon la preuve ne vaut plus pour le réel).
-- [~] 4. (banc-seances 7/7, mutations 20/20, retouche « seances-lecture », banc-jour ajusté ; RESTE : relecture séparée) Banc `banc-seances.js` + témoins (sans 12f = comportement d'avant au bit près) ; mutations ; relecture séparée.
+- [x] 4. (relecture séparée : B1 week-end vendredi+samedi → corrigé, mesure refaite ; B2 mise annulée par les plafonds → appliquée après (EV) et par l'exécuteur (RE, reel.js) ; C3 perte max de la bougie en cours (12e) ; banc-seances 8/8, re-bots 116/116, chaîne 11/11, mutations 28/28 ; RESTE : 2e relecture des correctifs) Banc `banc-seances.js` + témoins (sans 12f = comportement d'avant au bit près) ; mutations ; relecture séparée.
 - [ ] 5. ETAT, SUIVI (S38 étape 5, S45), PASSATION ; retouche_enregistre ; banc-all LIVRABLE ; un commit main ; DOC_V raw + Pages ; *app*.
 
 Reprendre : « reprends go sessions lecture » → `git checkout travail/sessions-lecture`, lire cette note.

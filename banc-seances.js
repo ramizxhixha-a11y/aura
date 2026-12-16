@@ -7,9 +7,11 @@
 //   E4  agitation = 1 exactement : lecture coupée (S.bdSeances.on = 0), AA sur bougies fabriquées, pas inconnu ; AA réelle et EV / RE : lue
 //   E5  10f : sans 12f (ou à 1) = les formules d'avant AU BIT PRÈS (témoin) ; avec 12f : objectif, stop, perte max du trade virtuel et des deux
 //       sens (entrées de la chaîne) = formules d'avant sur volCV × agitation ; volFilter et la durée de cycle sur le bruit BRUT ; mise ÷ agitation
-//       au-dessus de 1, × 1 en dessous ; la position garde ce que les bots ont lu
+//       au-dessus de 1 APRÈS les plafonds (AA, EV ; RE : l'exécuteur), × 1 en dessous ; la position garde ce que les bots ont lu
 //   E6  sauvegarde : 09b1 sauve S.bdSeances, 09b2 le relit (v 1), le manifeste le connaît — un interrupteur coupé reste coupé
 //   E7  page : 12f après 10f et 12e, au jeton de la page ; séances nommées (Asie, Europe, Europe + US, US, hors séance, week-end)
+//   E8  la mesure (script Python) et 12f classent pareil : samedi-dimanche, créneaux, ordre des cases, heure d'été (relecture : 1er passage faux)
+//   (la mise réelle × facteur de la séance, par l'exécuteur : banc-re-bots.js ; perte max de la bougie en cours : banc-chaine.js C4)
 'use strict';
 const fs = require('fs'), vm = require('vm'), assert = require('assert'), path = require('path');
 const ROOT = process.env.BANC_ROOT || __dirname, rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -81,7 +83,8 @@ T('E3 agitation = profil de la bougie en cours / moyenne des 20 d\'avant (recalc
   assert.ok(ag('2026-07-15T13:31:00Z', '5m') > 1.1, 'ouverture de New York (été)');
   assert.ok(ag('2026-12-16T00:01:00Z', '5m') > 1.15, 'ouverture de Tokyo');
   assert.ok(ag('2026-12-16T05:01:00Z', '5m') < 1, 'fin de nuit asiatique, calme');
-  for (const iso of ['2026-12-16T10:00:00Z', '2026-12-19T10:00:00Z', '2026-07-05T10:00:00Z']) { const a = ag(iso, '1j'); assert.ok(a > 0.9 && a < 1.12, '1 j ≈ 1 : ' + a); }
+  for (const iso of ['2026-12-16T10:00:00Z', '2026-07-08T10:00:00Z']) { const a = ag(iso, '1j'); assert.ok(a > 0.95 && a < 1.12, '1 j de semaine ≈ 1 : ' + a); }
+  for (const iso of ['2026-12-19T10:00:00Z', '2026-07-05T10:00:00Z']) { const a = ag(iso, '1j'); assert.ok(a < 0.9, '1 j de week-end : plus calme (mesuré) : ' + a); }
 });
 
 T('E4 agitation = 1 exactement : lecture coupée, AA sur bougies fabriquées, pas inconnu ; lue en EV, RE et AA réelle', () => {
@@ -91,6 +94,7 @@ T('E4 agitation = 1 exactement : lecture coupée, AA sur bougies fabriquées, pa
   assert.ok(Math.abs(mk({ tradingMode: 'paperReal' }, '4h', true)._seanceAgit('BTC/USDT', t) - 1) > 0.05, 'EV 4 h : lue');
   assert.ok(mk({ tradingMode: 'sim' }, '5m', true)._seanceAgit('BTC/USDT', t) > 1.1, 'AA réelle : lue');
   assert.strictEqual(mk({ tradingMode: 'sim' }, '5m', false)._seanceAgit('BTC/USDT', t), 1, 'AA sur bougies fabriquées : 1');
+  assert.strictEqual(avec12f({ S: { tradingMode: 'sim' }, _modeTf: () => '5m' })._seanceAgit('BTC/USDT', t), 1, 'AA, 02 absent (_aaReelle illisible) : fabriquées → 1 (relecture C5)');
   assert.strictEqual(mk({ tradingMode: 'real', bdSeances: { v: 1, on: 0 } }, '5m', true)._seanceAgit('BTC/USDT', t), 1, 'lecture coupée : 1');
   assert.ok(mk({ tradingMode: 'real', bdSeances: { v: 1, on: 1 } }, '5m', true)._seanceAgit('BTC/USDT', t) > 1.1, 'on = 1 : lue');
   assert.strictEqual(mk({ tradingMode: 'real' }, '3m', true)._seanceAgit('BTC/USDT', t), 1, 'pas inconnu : 1');
@@ -102,7 +106,7 @@ T('E4 agitation = 1 exactement : lecture coupée, AA sur bougies fabriquées, pa
 // ── E5 : les lignes de 10f, en vm ──
 const L_VOL0 = ligne(F10, 'const volCV0    ='), L_AGS = ligne(F10, 'let _agS = 1;'), L_VOL = ligne(F10, 'const volCV     ='), L_K = ligne(F10, 'const _k = ');
 const L_STMT = ['const _thTp =', 'const _thSl =', 'const _thTpC =', 'const _thSlC =', 'const _thCapD =', 'const volFilter =', 'const tpPctE=', 'const _slNoise =', 'const slPctE', 'const _tpGuess =', 'const _tpFrac', 'const tpPct=', 'const slPct=', 'const _agMise =', 'const stakeRaw   ='].map(d => ligne(F10, d));
-const L_THNOTE = ligne(F10, '_thNote(pair, finalSignalWithMem,'), L_TC = ligne(F10, 'const tc=Math.round('), L_TRACE = ligne(F10, 'if (_agS !== 1) {');
+const L_FINAL = ligne(F10, 'if (_agMise < 1 && S.tradingMode'), L_THNOTE = ligne(F10, '_thNote(pair, finalSignalWithMem,'), L_TC = ligne(F10, 'const tc=Math.round('), L_TRACE = ligne(F10, 'if (_agS !== 1) {');
 const OLD = {
   tpE: (c, v) => Math.max(0.6, c * 3.2 * (1 + v * 9)),
   slE: (c, v) => Math.max(0.45, Math.min((v * 100) * 1.4, OLD.tpE(c, v) / 1.4)),
@@ -115,10 +119,10 @@ const OLD = {
 function f10(conv, v, ag) {
   const notes = [];
   const c = base({ effectiveConviction: conv, conviction: conv, _thTbC: 0, pair: 'BTC/USDT', finalSignalWithMem: 0.4, raw: { stddev: { cv: v } }, _thNote: (...a) => notes.push(a),
-    stakeBase: 10, maxStake: 60, convScale: 0.5, _perfMult: 0.9, _convStakeMult: 1 });
+    stakeBase: 10, maxStake: 60, convScale: 0.5, _perfMult: 0.9, _convStakeMult: 1, S: { tradingMode: 'paperReal' }, finalStake: 40 });
   if (ag !== undefined) { c._seanceAgit = () => ag; c._seanceMise = (a) => a > 1 ? 1 / a : 1; }
   const run = (s) => vm.runInContext(s.replace(/^\s*const /, 'var ').replace(/^\s*let /, 'var '), c);
-  [L_VOL0, L_AGS, L_VOL, L_K].forEach(run); L_STMT.forEach(run); run(L_TC.replace(/^\s*const tc=/, 'var tc='));
+  [L_VOL0, L_AGS, L_VOL, L_K].forEach(run); L_STMT.forEach(run); run(L_TC.replace(/^\s*const tc=/, 'var tc=')); vm.runInContext(L_FINAL, c);
   vm.runInContext(L_THNOTE, c); c.__notes = notes; return c;
 }
 T('E5 10f : sans 12f = formules d\'avant au bit près (témoin) ; avec 12f : objectif, stop, pertes max sur volCV × agitation ; volFilter et cycle sur le bruit brut ; mise ÷ agitation > 1', () => {
@@ -126,7 +130,7 @@ T('E5 10f : sans 12f = formules d\'avant au bit près (témoin) ; avec 12f : obj
   for (const conv of [0.05, 0.3, 0.55, 0.9]) for (const v of [0.002, 0.01, 0.05, 0.12]) {
     for (const ag of [undefined, 1]) {   // sans 12f, ou lecture à 1 : rien ne change
       const c = f10(conv, v, ag);
-      assert.strictEqual(c.volCV, v); assert.strictEqual(c._agS, 1); assert.strictEqual(c._agMise, 1); assert.strictEqual(c.stakeRaw, 30 * 0.9 * 1, 'mise d\'avant');
+      assert.strictEqual(c.volCV, v); assert.strictEqual(c._agS, 1); assert.strictEqual(c._agMise, 1); assert.strictEqual(c.stakeRaw, 30 * 0.9 * 1, 'mise d\'avant'); assert.strictEqual(c.finalStake, 40, 'mise finale d\'avant');
       assert.strictEqual(c.tpPctE, OLD.tpE(conv, v)); assert.strictEqual(c.slPctE, OLD.slE(conv, v)); assert.strictEqual(c._thSl, OLD.slE(conv, v));
       assert.strictEqual(c.tpPct, OLD.tp(conv, v)); assert.strictEqual(c.slPct, OLD.sl(conv, v)); assert.strictEqual(c._tpFrac, OLD.tpE(conv, v) / 100);
       assert.strictEqual(c.volFilter, OLD.vf(v)); assert.strictEqual(c.tc, OLD.tc(conv, v)); assert.strictEqual(c._thCapD, OLD.cap(OLD.slE(conv, v)));
@@ -140,11 +144,15 @@ T('E5 10f : sans 12f = formules d\'avant au bit près (témoin) ; avec 12f : obj
       assert.deepStrictEqual(Array.from(c.__notes[0]).slice(2), [OLD.cap(OLD.slE(conv, w)), OLD.cap(OLD.slE(conv, w))], 'perte max des entrées de la chaîne (12e) : celle de la séance');
       assert.strictEqual(c._thCapD, OLD.cap(OLD.slE(conv, w)));
       assert.strictEqual(c.volFilter, OLD.vf(v), 'volFilter : bruit brut'); assert.strictEqual(c.tc, OLD.tc(conv, v), 'durée du cycle : bruit brut');
-      assert.strictEqual(c._agMise, ag > 1 ? 1 / ag : 1, 'mise ÷ agitation au-dessus de 1 seulement'); assert.strictEqual(c.stakeRaw, 30 * 0.9 * 1 * (ag > 1 ? 1 / ag : 1), 'la mise des bots porte le facteur de la séance');
+      assert.strictEqual(c._agMise, ag > 1 ? 1 / ag : 1, 'mise ÷ agitation au-dessus de 1 seulement'); assert.strictEqual(c.stakeRaw, 30 * 0.9, 'la mise brute ne le porte pas (sinon le plafond de l\'EV l\'annule)');
+      assert.strictEqual(c.finalStake, ag > 1 ? Math.round(40 / ag * 10) / 10 : 40, 'EV : APRÈS son plafond, la mise finale ÷ agitation');
       if (Math.abs(c.slPctE - OLD.slE(conv, v)) > 1e-9) vu++;
     }
   }
   assert.ok(vu >= 16, 'témoin : la séance change le stop (' + vu + ')');
+  for (const [mode, att] of [['sim', 30.8], ['paperReal', 30.8], ['real', 40]]) {   // agitation 1,3 : 40 / 1,3 = 30,77 → 30,8 ; RE : l'exécuteur l'applique, pas 10f
+    const c = base({ _agMise: 1 / 1.3, S: { tradingMode: mode }, finalStake: 40 }); vm.runInContext(L_FINAL, c); assert.strictEqual(c.finalStake, att, mode);
+  }
   // 12f qui lève une erreur ou rend n'importe quoi : 1
   for (const bad of [() => { throw new Error('x'); }, () => NaN, () => -2, () => 'x']) {
     const c = base({ raw: { stddev: { cv: 0.01 } }, pair: 'BTC/USDT', _seanceAgit: bad });
@@ -153,9 +161,9 @@ T('E5 10f : sans 12f = formules d\'avant au bit près (témoin) ; avec 12f : obj
   }
   // la position garde ce que les bots ont lu (seulement quand la séance a compté)
   for (const ag of [1, 1.25]) {
-    const c = base({ _agS: ag, pair: 'BTC/USDT', np: {}, _seance: () => ({ nom: 'US', ouv: 1 }) });
+    const c = base({ _agS: ag, _agMise: ag > 1 ? 1 / ag : 1, pair: 'BTC/USDT', np: {}, _seance: () => ({ nom: 'US', ouv: 1 }) });
     vm.runInContext(L_TRACE, c);
-    if (ag === 1) assert.strictEqual(c.np._seance, undefined); else assert.strictEqual(JSON.stringify(c.np._seance), JSON.stringify({ n: 'US', a: 1.25 }));
+    if (ag === 1) assert.strictEqual(c.np._seance, undefined); else assert.strictEqual(JSON.stringify(c.np._seance), JSON.stringify({ n: 'US', a: 1.25, f: 0.8 }));
   }
 });
 
@@ -180,6 +188,20 @@ T('E7 page : 12f après 10f et 12e, au jeton ; séances nommées', () => {
   assert.strictEqual(nom('2026-12-16T22:00:00Z'), 'hors séance'); assert.strictEqual(nom('2026-12-19T15:00:00Z'), 'week-end');
   assert.strictEqual(nom('2026-07-15T07:30:00Z'), 'Europe', 'été : Londres ouvre à 07:00 UTC');
   assert.strictEqual(c._seance('BTC/USDT', Date.parse('2026-12-16T14:40:00Z')).ouv, 10, 'minutes depuis l\'ouverture de New York');
+});
+
+T('E8 la mesure (script Python) et 12f classent pareil : samedi-dimanche, créneaux, ordre des cases, heure d\'été à midi UTC (relecture du 16/12 : le 1er passage comptait vendredi + samedi)', () => {
+  const PY = rd('rejeu/mesure_seances.py'), c = avec12f(), S = c._seances;
+  const mW = PY.match(/we = \(\(\(ts \/\/ 86400000\) \+ (\d)\) % 7 >= 5\)/); assert.ok(mW, 'week-end du script introuvable');
+  let n = 0;
+  for (let t = Date.UTC(2018, 6, 1); t < Date.UTC(2031, 0, 1); t += JOUR / 4) { const py = ((Math.floor(t / JOUR) + Number(mW[1])) % 7) >= 5; assert.strictEqual(S.weekEnd(t), py, new Date(t).toISOString()); n++; }
+  assert.ok(n > 18000);
+  const mS = PY.match(/sl = \{'5m': mod \/\/ (\d+), '15m': mod \/\/ (\d+), '1h': mod \/\/ (\d+), '4h': mod \/\/ (\d+), '1j': mod \* 0\}/); assert.ok(mS, 'créneaux du script introuvables');
+  assert.strictEqual(JSON.stringify([S.creneau['5m'], S.creneau['15m'], S.creneau['1h'], S.creneau['4h']]), JSON.stringify(mS.slice(1, 5).map(Number)));
+  assert.strictEqual(S.creneau['1j'], 1440, '1 j : un seul créneau');
+  assert.ok(/case = \(us \* 2 \+ we\) \* ns \+ sl/.test(PY), 'ordre des cases du script : (été × 2 + week-end) × créneaux + créneau, celui de 12f');
+  assert.ok(/BASE \+ d \* 86400000 \+ 43200000/.test(PY) && /ZoneInfo\('America\/New_York'\)\)\.utcoffset\(\) == datetime\.timedelta\(hours=-4\)/.test(PY), 'heure d\'été du script : New York, midi UTC');
+  assert.ok(/'5m': 1, '15m': 3, '1h': 12, '4h': 48, '1j': 288/.test(PY) && JSON.stringify(Object.keys(S.pasMs)) === JSON.stringify(['5m', '15m', '1h', '4h', '1j']), 'mêmes pas');
 });
 
 console.log('\n' + (fail ? '❌' : '✅') + ' ' + pass + '/' + (pass + fail) + ' tests passés');

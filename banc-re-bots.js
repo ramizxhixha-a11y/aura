@@ -179,6 +179,18 @@ async function scenario(SRC) {
     ok('A · nouvel achat BTC quelques secondes après la vente (la garde « 6 jours » de la poche ne vaut pas pour les bots) ; mise 500 bornée à la part d\'une paire (argent libre ÷ 11 à l\'armement)',
       achats('BTC-USDC') === 2 && pres(Number(F.ordres[F.ordres.length - 1].amountQuote), partU, 0.001) && partU < 12 && S.openPositions.length === 1);
     W.run('closePosition("bdec0002", true)'); s = await releve();
+    // [GO SÉANCES LECTURE · 16/12/2026] heure agitée : le facteur de mise de la séance (12f ; 10f np._seance.f) part avec la décision ; l'exécuteur l'applique
+    // à la mise ENVOYÉE, après la part d'une paire (jamais sous 8) ; un facteur hors de ]0 ; 1[ est ignoré (mise d'avant)
+    const dS = decision('bseance1', 'BTC/USDT', 500); dS._seance = { n: 'US', a: 1.25, f: 0.8 };
+    ok('B · séance : le facteur de mise part avec la décision', B.demander(dS) === true && B.pourLanceur().ouvrir.some(o => o.id === 'bseance1' && o.f === 0.8));
+    s = await releve();
+    ok('A · séance : mise envoyée = part d\'une paire × 0,8 (≥ 8)', achats('BTC-USDC') === 3 && pres(Number(F.ordres[F.ordres.length - 1].amountQuote), Math.max(8, partU * 0.8), 0.01) && Number(F.ordres[F.ordres.length - 1].amountQuote) < partU - 1);
+    W.run('closePosition("bseance1", true)'); s = await releve();
+    const dX = decision('bseance2', 'BTC/USDT', 500); dX._seance = { n: 'US', a: 0.8, f: 1.5 };
+    ok('B · séance : facteur ≥ 1 jamais transmis', B.demander(dX) === true && B.pourLanceur().ouvrir.every(o => o.f === undefined));
+    s = await releve();
+    ok('A · séance : sans facteur, la mise d\'avant (la part d\'une paire)', achats('BTC-USDC') === 4 && pres(Number(F.ordres[F.ordres.length - 1].amountQuote), partU, 0.001));
+    W.run('closePosition("bseance2", true)'); s = await releve();
     const usdc0 = F.B.USDC; F.B.USDC = 9;   // presque plus d'USDC libres
     B.demander(decision('bdec002b', 'BTC/USDT', 500)); s = await releve();
     const oS = F.ordres[F.ordres.length - 1];

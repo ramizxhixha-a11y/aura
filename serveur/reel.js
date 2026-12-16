@@ -59,7 +59,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261214c';
+const V = '20261216b';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -511,9 +511,12 @@ function creerReel(dep) {
       // la mise : celle des bots (en $ → monnaie du marché), au moins MISE_MIN (revente possible), au plus la part d'UNE paire fixée à l'armement (E.mises :
       // argent libre ÷ 11, ce que Rams a accepté en armant — une seule décision n'engage jamais tout le compte), jamais plus que le solde libre
       const miseDe = () => Math.min(Math.max(d.mise * u, MISE_MIN), (E.mises && num(E.mises[q]) > 0) ? num(E.mises[q]) : Infinity, dispo(q) * MARGE_FRAIS);
+      // [GO SÉANCES LECTURE · 16/12/2026] heure agitée (d.f < 1, relève validée) : la mise ENVOYÉE × f — après la part d'une paire et le solde, jamais sous
+      // MISE_MIN, jamais au-dessus d'avant ; sans f : la mise d'avant au centime près
+      const seance = (b) => (d.f > 0 && d.f < 1) ? Math.min(b, Math.max(MISE_MIN, b * d.f)) : b;
       if (!(miseDe() >= MISE_MIN)) { const mm = 'pas assez de ' + q + ' libre (' + r2(dispo(q)) + ' ; minimum ' + MISE_MIN + ')'; refuser(d, mm); alerte('entree', 'entrée ' + d.m + ' non exécutée : ' + mm); continue; }
       const R = await regles(d.m); await lireSoldes(true);
-      const mise = miseDe();   // solde relu juste avant l'envoi
+      const mise = seance(miseDe());   // solde relu juste avant l'envoi ; × facteur de la séance (12f) à une heure agitée
       // PESSIMISTE, gardé sur disque avant l'envoi (ordre() garde l'état) : un lanceur coupé pendant l'envoi retrouvera l'achat (trancher())
       const T = E.tentes[d.m] = { id: d.id, t0: d.t, n: ESSAIS_MAX, t: now(), avant: dispo(R.base), inconnu: true, cid: crypto.randomUUID(), mise };
       try { const b = await ordre(d.m, 'buy', mise, 'bots : entrée', T.cid); E.pos[d.m] = { base: b.base, avant: T.avant, cout: r2(b.quote), q, t0: d.t, t: now(), id: d.id }; T.inconnu = false; garder(); }
@@ -532,6 +535,9 @@ function creerReel(dep) {
       if (!d || typeof d !== 'object' || !(d.m in MARCHES) || !RE_DEM.test(String(d.id)) || typeof d.t !== 'number' || !isFinite(d.t) || d.t < T0_MIN || d.t > now() + 300000
         || typeof d.mise !== 'number' || !isFinite(d.mise) || !(d.mise > 0) || d.mise > 1e6 || vus[d.m]) return null;
       vus[d.m] = true; o.ouvrir.push({ m: d.m, id: String(d.id), t: d.t, mise: d.mise });
+      // [GO SÉANCES LECTURE · 16/12/2026] facteur de mise de la séance (js/12f : ÷ agitation de l'heure, < 1) : un facteur hors de ]0 ; 1[ est ignoré (mise
+      // d'avant), jamais une raison de refuser la relève ; borné à 0,5 (agitation mesurée au plus ≈ 1,97 : 1,44 / 0,73, table de 12f)
+      if (typeof d.f === 'number' && isFinite(d.f) && d.f > 0 && d.f < 1) o.ouvrir[o.ouvrir.length - 1].f = Math.max(0.5, d.f);
     }
     for (const f of b.fermer) { if (!f || typeof f !== 'object' || !(f.m in MARCHES) || !RE_DEM.test(String(f.id))) return null; o.fermer.push({ m: f.m, id: String(f.id) }); }
     return o;
