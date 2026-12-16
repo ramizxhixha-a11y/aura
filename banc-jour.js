@@ -94,7 +94,7 @@ const OLD = {
   vf: (v) => v > 0.05 ? 0.85 : v < 0.008 ? 1.10 : 1.0,
 };
 function f10(k, conv, volCV) {
-  const c = base({ effectiveConviction: conv, conviction: conv, volCV, _thTbC: 0, _slNoise: (volCV * 100) * 1.4 });
+  const c = base({ effectiveConviction: conv, conviction: conv, volCV, volCV0: volCV, _thTbC: 0, _slNoise: (volCV * 100) * 1.4 });   // [GO SÉANCES LECTURE · 16/12/2026] volFilter lit le bruit brut volCV0 (sans séance : = volCV)
   if (k !== null) c._modeTfScale = () => k;
   vm.runInContext(K_DECL.replace('const ', 'var '), c);
   const get = (d) => vm.runInContext(stmt(F10, d).replace(/^const /, 'var ').replace(/^(\w+)\s*=/, 'var $1 ='), c);

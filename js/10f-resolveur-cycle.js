@@ -184,7 +184,12 @@ function _resolvePairCycleCore(pair, ps) {
   if(!_mktQ && qTotal > 800) { const r = 200/qTotal; ps.qYes = Math.max(10, ps.qYes*r); ps.qNo = Math.max(10, ps.qNo*r); }
 
   const adxVal    = raw?.adx?.adx || 20;
-  const volCV     = raw?.stddev?.cv || 0.015;
+  const volCV0    = raw?.stddev?.cv || 0.015;   // [GO SÉANCES LECTURE · 16/12/2026] le bruit BRUT : 20 dernières bougies du pas (08 calcStdDev)
+  // [GO SÉANCES LECTURE · 16/12/2026] (Rams 16/12, S38 étape 5 : « Lecture pour les bots ») les bots LISENT la séance : 12f rend l'agitation MESURÉE de la bougie
+  // en cours (Asie, Europe, US ; 1 = lecture coupée, S.bdSeances.on = 0) → objectif, stop et perte max (donc les entrées de la chaîne 12e) la suivent ;
+  // la mise plus bas aussi (÷ agitation au-dessus de 1). volFilter et la durée du cycle gardent le bruit brut (sinon la séance compterait deux fois).
+  let _agS = 1; try { if (typeof _seanceAgit === 'function') { const _a = _seanceAgit(pair); if (typeof _a === 'number' && isFinite(_a) && _a > 0) _agS = _a; } } catch(e) { _agS = 1; }
+  const volCV     = volCV0 * _agS;
   // [HORIZONS APPRIS · 27/09/2026] la décision de ce cycle devient un trade virtuel au dernier prix réel, jugé à 15 min, 30 min, 1 h, 2 h et 4 h
   // (tradé ou non), avec la perte max qu'aurait le vrai trade : 2 × stop prévu (même formule que slPctE plus bas), bornée 1,5-3 % (_lossCapSweep)
   // [GO JOUR · 06/12/2026] k = échelle du pas du mode (18d, mesurée ; 15 min = 1) : volCV ramené à 15 min (÷ k), résultat remis à l'échelle (× k) —
@@ -214,7 +219,7 @@ function _resolvePairCycleCore(pair, ps) {
   // gardaient les trois places des semaines (seuls TP / SL / perte max, sur le prix). EV seulement (10g pose __thNoteOnly).
   if (typeof window !== 'undefined' && window.__thNoteOnly && !(S.openPositions || []).some(p => p && p.pair === pair)) return;
   const adxFilter = adxVal<18?0.75:adxVal<25?0.90:1.0;
-  const volFilter = (volCV/_k)>0.05?0.85:(volCV/_k)<0.008?1.10:1.0;   // [GO JOUR · 06/12/2026] volatilité ramenée à 15 min (÷ k) : au jour, volCV > 0,05 presque toujours (mise × 0,85 sinon)
+  const volFilter = (volCV0/_k)>0.05?0.85:(volCV0/_k)<0.008?1.10:1.0;   // [GO JOUR · 06/12/2026] volatilité ramenée à 15 min (÷ k) : au jour, volCV > 0,05 presque toujours (mise × 0,85 sinon)
   const minConv   = 0.48;
 
   if(!ps.userCycleSet) {
@@ -223,7 +228,7 @@ function _resolvePairCycleCore(pair, ps) {
     // le signal (constate dans les donnees). L'effet volatilite est plafonne
     // a x1.6 : la prudence dans le bruit est conservee, mais une conviction
     // haute accelere enfin le rythme (~40-60 s au lieu de 120 constant).
-    const tc=Math.round(Math.max(10,Math.min(300,(1-effectiveConviction*0.65)*Math.min(1.6,1+volCV*28)*55))/10)*10;
+    const tc=Math.round(Math.max(10,Math.min(300,(1-effectiveConviction*0.65)*Math.min(1.6,1+volCV0*28)*55))/10)*10;   // [GO SÉANCES LECTURE] bruit brut
     if(Math.abs(tc-ps.cycleMax)>=10){
       const prevCycle = ps.cycleMax;
       ps.cycleMax=tc; ps.cycleTimer=Math.min(ps.cycleTimer,ps.cycleMax);
@@ -593,7 +598,10 @@ function _resolvePairCycleCore(pair, ps) {
   // Mise progressive de la zone exploratoire : 50% a 0.30, 100% a partir de 0.40.
   const _convStakeMult = effectiveConviction >= 0.40 ? 1.0
     : Math.max(0.5, 0.5 + 0.5 * (effectiveConviction - 0.30) / 0.10);
-  const stakeRaw   = Math.max(stakeBase, maxStake * convScale) * _perfMult * _convStakeMult;
+  // [GO SÉANCES LECTURE · 16/12/2026] mise ÷ agitation de la séance quand elle dépasse 1 (12f : risque en $ constant, le stop s'élargit d'autant) ; jamais plus
+  // que la mise des bots aux heures calmes. Lecture coupée : × 1.
+  const _agMise = (_agS !== 1 && typeof _seanceMise === 'function') ? _seanceMise(_agS) : 1;
+  const stakeRaw   = Math.max(stakeBase, maxStake * convScale) * _perfMult * _convStakeMult * _agMise;
   let   stakeUsdt  = Math.round(stakeRaw*adxFilter*volFilter*10)/10;
   // ★ POLITIQUE DE CAPITAL (edictee par Rams 06/07/2026) ·
   // (A) QUASI-TOTALITE INVESTIE : l'argent du compte trading travaille — on ne
@@ -653,6 +661,7 @@ function _resolvePairCycleCore(pair, ps) {
   if(!np) return;
   np.tp=tpE; np.sl=slE; np._holdCycles=0;
   np._slPct0=slPctE;   // [GO ORGANISATION · étape 2 · 13/12/2026] le stop prévu à l'ouverture, en % : la perte max de la stratégie (12d, formule de _lossCapSweep) — le breakeven déplace pos.sl ensuite
+  if (_agS !== 1) { try { const _sc = (typeof _seance === 'function') ? _seance(pair) : null; np._seance = { n: _sc ? _sc.nom : null, a: Math.round(_agS * 1000) / 1000 }; } catch(e) {} }   // [GO SÉANCES LECTURE · 16/12/2026] ce que les bots ont lu (12f)
   try { const _ntf = (typeof _modeTf === 'function' && typeof _tfKey === 'function') ? _tfKey(_modeTf()) : '15m'; if (_ntf !== '15m') np._tf = _ntf; } catch(e) {}   // [GO JOUR · 06/12/2026] le pas de la position (hors 15 min ; absent = 15 min) : ses sorties restent à l'échelle de SA bougie (18d)
   try { np._votes = Object.assign({}, (ps.roster && ps.roster.votes) || {}); np._comp = composite; np._dcC = _dcR ? _dcR.C : null; np._thL = _thOn ? _thL : null; } catch(e) {}
   // [HORIZONS APPRIS · 27/09/2026] la position est MARQUÉE de l'horizon prouvé que cette conviction atteint (03 _thPick) : tenue jusqu'à la clôture

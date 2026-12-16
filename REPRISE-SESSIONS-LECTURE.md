@@ -11,17 +11,17 @@ PAS de 11e votant, rien de directionnel dans le vote.
 Branche : `travail/sessions-lecture` (worktree `/home/claude/aura-sessions`), base beea0d5 (20261216a).
 
 ## Plan (classe : argent — mise / stop des bots ; changement de la décision → relecture séparée, CLAUDE.md 10b)
-- [ ] 1. Mesure sourcée par heure UTC et par paire (pas une règle neuve : rapport d'étendue vraie 1re heure / heure moyenne, comme la porte
+- [x] 1. (FAIT : rejeu/mesure_seances.py, règles 7282884, résultat rejeu/mesure_seances.json ; données /home/claude/donnees-seances) Mesure sourcée par heure UTC et par paire (pas une règle neuve : rapport d'étendue vraie 1re heure / heure moyenne, comme la porte
       du 21/11) — reprendre `rejeu/porte_sessions.py` / `rejeu/sessions_get.sh` (archives Binance 5 min) ; écrire la table dans le code avec
       sa source ; heures d'été par zoneinfo (Tokyo 09:00 JST, Londres 08:00, New York 09:30 locales).
-- [ ] 2. Module `js/12f-seances.js` (après 12e) : `window._seance(pair, t)` → { nom, minutes depuis l'ouverture, agitation mesurée } ;
+- [x] 2. (FAIT) Module `js/12f-seances.js` (après 12e) : `window._seance(pair, t)` → { nom, minutes depuis l'ouverture, agitation mesurée } ;
       ajouté aux lectures que les bots LISENT (pas `_bdLectures` : celles-ci votent un sens — ici aucune direction).
-- [ ] 3. Leviers, chacun réversible (`S.bdSeances.on = 0`) et lu au pas du mode (une bougie de 4 h ou d'un jour contient déjà la séance :
+- [x] 3. (FAIT : 10f volCV × agitation, mise ÷ agitation > 1, volFilter / cycle sur le bruit brut ; tenue NON FAITE, dit) Leviers, chacun réversible (`S.bdSeances.on = 0`) et lu au pas du mode (une bougie de 4 h ou d'un jour contient déjà la séance :
       agitation ramenée à 1 au-delà de 1 h, à vérifier) :
       mise (02 `estimateStakes`, Smart Sizer : risque en $ constant → mise ÷ agitation), stop / perte max (10f `slPctE`, `_thCapD`, × agitation,
       dans les bornes × k de 18d), tenue (10i horizons appris : jalons ?). RE : la chaîne (12e) rejoue au coût Bitvavo avec la perte max d'entrée
       — garder la même perte max à l'entrée et au rejeu (sinon la preuve ne vaut plus pour le réel).
-- [ ] 4. Banc `banc-seances.js` + témoins (sans 12f = comportement d'avant au bit près) ; mutations ; relecture séparée.
+- [~] 4. (banc-seances 7/7, mutations 20/20, retouche « seances-lecture », banc-jour ajusté ; RESTE : relecture séparée) Banc `banc-seances.js` + témoins (sans 12f = comportement d'avant au bit près) ; mutations ; relecture séparée.
 - [ ] 5. ETAT, SUIVI (S38 étape 5, S45), PASSATION ; retouche_enregistre ; banc-all LIVRABLE ; un commit main ; DOC_V raw + Pages ; *app*.
 
 Reprendre : « reprends go sessions lecture » → `git checkout travail/sessions-lecture`, lire cette note.

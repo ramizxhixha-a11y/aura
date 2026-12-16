@@ -158,6 +158,7 @@ function buildSnapshot() {
       bdRegleAA:      S.bdRegleAA      || null, // [GO AA RÉELLE · 13/12/2026] le registre de l'école sur vraies bougies (12b) : ses leçons se gardent
       bdStrat:        S.bdStrat        || null, // [GO ORGANISATION · étape 2 · 13/12/2026] les stratégies de chaque mode et le vote des bots pour les garder (12d)
       bdChaine:       S.bdChaine       || null, // [GO CHAÎNE · 14/12/2026] la chaîne AA → EV → RE : entrées de chaque mode, meilleures, fusions, vérification (12e)
+      bdSeances:      S.bdSeances      || null, // [GO SÉANCES LECTURE · 16/12/2026] l'interrupteur de la lecture des séances par les bots (12f) : { v: 1, on: 0 } coupe, et reste coupé
       discipleTasks:  S.discipleTasks  || {},   // [15/08] tâche élue de chaque disciple
       discipleAngles: S.discipleAngles || {},   // [15/08] angle mesurable de chaque disciple
       discipleTaskSkill: S.discipleTaskSkill || {},   // [15/08] mérite par tâche (jugé à chaque clôture)
