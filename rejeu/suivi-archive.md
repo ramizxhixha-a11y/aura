@@ -76,3 +76,8 @@ Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourci
   - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » (version, chrono, barre tendance) → **FAIT** · *app* 12/12 12:39 UTC (détail : archive). Le reste : S8b.
 - 14/12 01:25 (go bilan jour, décision du 14/12) — ligne S32 d'avant, en entier :
   - **S32** · 13/12 00:46 · « Go bilan jour » → **EN COURS** · l'EV au jour n'est plus jugée sur ses clôtures de 15 min (20261213a, *test* `banc-bilan-jour.js`). RESTE : la décision du 14/12 00:00 UTC (archive).
+- 17/12 (go recherche 1 h / 4 h) — FAIT déplacés pour tenir sous 12 000 octets :
+  - **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e (archive).
+  - **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f, tout appareil.
+  - **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée.
+  - **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 (archive).

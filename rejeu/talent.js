@@ -30,7 +30,7 @@
 //   l'EV au pas 1j lit dans l'app (08 : ps.candles = bougies du pas du mode) : ps.candles = S.realCandles['1j'] = les 60 derniers jours (le
 //   dernier complet ; avec --encours 1, le jour qui s'ouvre, plat) ; 15 min / 1 h / 4 h et le flux restent ceux de l'instant. Sortie : une ligne
 //   par jour ; FICHIER.json porte `jour: true` et `idx` (indices 15 min des lignes). Sans l'option : rien ne change.
-// usage : node rejeu/talent.js --data DIR --out FICHIER [--from i --to j] [--genome backup.json] [--encours 1] [--carnet DIR] [--figures 1] [--figures-decision 1] [--sans-figures 1] [--atscore-seul 1] [--jour 1]
+// usage : node rejeu/talent.js --data DIR --out FICHIER [--from i --to j] [--genome backup.json] [--encours 1] [--carnet DIR] [--figures 1] [--figures-decision 1] [--sans-figures 1] [--atscore-seul 1] [--jour 1] [--pas 1h|4h]
 'use strict';
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const A = {}; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
@@ -87,12 +87,17 @@ const N = P[0].k.length; P.forEach((d, j) => { if (d.k.length !== N || d.k[N - 1
 const FNG = JSON.parse(fs.readFileSync(path.join(DATA, 'fng.json'), 'utf8'));
 const ENC = A.encours === '1';
 const JOUR = A.jour === '1';   // [GO PREUVE · 07/12/2026]
-const FROM = Math.max(WIN * (JOUR ? 96 : 16) + 1, Number(A.from || 0)), TO = Math.min(N, Number(A.to || N));   // 16 × 60 bougies : 60 bougies 4 h pleines dès le départ
+// [GO RECHERCHE 1 H / 4 H · 17/12/2026] --pas 1h | 4h : comme --jour, au pas de 1 h ou de 4 h (les voix votent à la clôture de chaque bougie du pas et
+//   lisent ps.candles = S.realCandles[pas] = les 60 dernières bougies de ce pas, la dernière complète ; avec --encours 1, celle qui s'ouvre, plate).
+//   --jour 1 = --pas 1j. Sans l'une ni l'autre : rien ne change.
+if (A.pas && ['1h', '4h', '1j'].indexOf(A.pas) < 0) throw new Error('--pas : 1h, 4h ou 1j');
+const PAS = A.pas || (JOUR ? '1j' : null), PAS_MS = PAS ? { '1h': H1, '4h': H4, '1j': D1 }[PAS] : M15;
+const FROM = Math.max(WIN * Math.max(16, PAS_MS / M15) + 1, Number(A.from || 0)), TO = Math.min(N, Number(A.to || N));   // 16 × 60 bougies : 60 bougies 4 h pleines dès le départ
 
 // ── le bac à sable de l'app ──
 let NOW = 0;
 class FDate extends Date { constructor(...a) { if (a.length) super(...a); else super(NOW); } static now() { return NOW; } }
-const S = { pairStates: {}, realCandles: {}, tradingMode: 'paperReal', paperRealTimeframe: JOUR ? '1j' : '15m', genome: {}, pairGenome: null, positioning: {}, flowStats: {},
+const S = { pairStates: {}, realCandles: {}, tradingMode: 'paperReal', paperRealTimeframe: PAS || '15m', genome: {}, pairGenome: null, positioning: {}, flowStats: {},
   adaptiveState: {}, agents: [], mutedAgents: [], resonanceHistory: [], activePair: 'BTC/USDT' };
 if (A.genome) { const b = JSON.parse(fs.readFileSync(A.genome, 'utf8')); const a = b.aura || b; const st = a.state || a; if (st.genome) S.genome = st.genome; if (st.pairGenome) S.pairGenome = st.pairGenome; }
 const ctx = { S, window: {}, Date: FDate, Math, JSON, Number, String, Array, Object, isFinite, isNaN, parseFloat, parseInt, console,
@@ -127,7 +132,7 @@ if (A.carnet) {
   COB = PAIRS.map(p => { const f = path.join(A.carnet, p.split('/')[0] + '.ob.npy'); return fs.existsSync(f) ? readNpy(f) : null; });
 }
 let fi = 0;
-const IDX = []; for (let i = FROM; i < TO; i++) if (!JOUR || (P[0].k[i][0] + M15) % D1 === 0) IDX.push(i);   // [GO PREUVE] --jour : la clôture de chaque jour UTC
+const IDX = []; for (let i = FROM; i < TO; i++) if (!PAS || (P[0].k[i][0] + M15) % PAS_MS === 0) IDX.push(i);   // [GO PREUVE] --jour : la clôture de chaque jour UTC ; [1 H / 4 H] --pas : de chaque bougie du pas
 const nV = VOICES.length, nP = PAIRS.length, rows = IDX.length;
 const buf = new Float32Array(rows * nP * nV);
 const FIG = A.figures === '1', figBuf = FIG ? new Float32Array(rows * nP * 2) : null;
@@ -149,7 +154,8 @@ for (let ri = 0; ri < rows; ri++) {
     if (ENC) { c15.push(flat()); [[a1, H1], [a4, H4]].forEach(([a, tf]) => { if (tc % tf === 0) { a.shift(); a.push(flat()); } }); }
     S.realCandles[p] = { '15m': c15, '1h': a1, '4h': a4 };
     let cs = c15.map(c => Object.assign({}, c));
-    if (JOUR) { const cj = agg(K, i, D1); if (ENC) { cj.shift(); cj.push(flat()); } S.realCandles[p]['1j'] = cj; cs = cj.map(c => Object.assign({}, c)); }   // [GO PREUVE] l'EV au pas du jour
+    if (PAS === '1j') { const cj = agg(K, i, D1); if (ENC) { cj.shift(); cj.push(flat()); } S.realCandles[p]['1j'] = cj; cs = cj.map(c => Object.assign({}, c)); }   // [GO PREUVE] l'EV au pas du jour
+    else if (PAS) cs = S.realCandles[p][PAS].map(c => Object.assign({}, c));   // [1 H / 4 H] l'EV au pas de 1 h / 4 h : les bougies de ce pas (déjà « en cours » avec --encours 1)
     cs._real = true; cs._srcTs = cs[cs.length - 1].ts;
     S.pairStates[p] = { candles: cs, price: K[i][4], qYes: 50, qNo: 50 };
     const fb = Math.floor(NOW / 60000) * 60000;
@@ -174,7 +180,7 @@ for (let ri = 0; ri < rows; ri++) {
       buf[base + v] = isFinite(val) ? val : 0;
     });
   });
-  if (ri % (JOUR ? 100 : 5000) === 0) process.stderr.write(`  ${new Date(NOW).toISOString().slice(0, 10)} · ${ri}/${rows} · ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
+  if (ri % (PAS ? 100 * D1 / PAS_MS : 5000) === 0) process.stderr.write(`  ${new Date(NOW).toISOString().slice(0, 10)} · ${ri}/${rows} · ${((Date.now() - t0) / 1000).toFixed(0)} s\n`);
 }
 if (AT) {
   fs.writeFileSync(A.out + '.at', Buffer.from(atBuf.buffer));
@@ -183,7 +189,7 @@ if (AT) {
 }
 fs.writeFileSync(A.out, Buffer.from(buf.buffer));
 const FD = A['figures-decision'] === '1', SF = A['sans-figures'] === '1';
-fs.writeFileSync(A.out + '.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: VOICES, ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA, jour: JOUR, idx: JOUR ? IDX : undefined }));
+fs.writeFileSync(A.out + '.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: VOICES, ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA, jour: PAS === '1j', pas: PAS, idx: PAS ? IDX : undefined }));
 if (FIG) {
   fs.writeFileSync(A.out + '.fig', Buffer.from(figBuf.buffer));
   fs.writeFileSync(A.out + '.fig.json', JSON.stringify({ token: TOK, from: FROM, to: TO, pairs: PAIRS, voices: ['figures_avant', 'figures_ohlc'], ts0: P[0].k[FROM][0], genome: A.genome ? path.basename(A.genome) : 'départ', encours: ENC, carnet: !!A.carnet, figuresDecision: FD, sansFigures: SF, codeSha: CODE_SHA }));

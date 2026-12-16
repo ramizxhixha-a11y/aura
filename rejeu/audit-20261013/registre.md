@@ -125,3 +125,6 @@ Fermés le 19/10 : n° 21 (doublon `_OUTILS_TABS`), 22 (module 18 démo), 42 (`j
 
 ## Déplacé d'`ETAT-AURA8.md` le 13/12/2026 (carte pastilles : l'état court doit le rester) — défaut toujours OUVERT
 **141** (relecture 12/12, *test*) : dans le texte d'un réveil, un id de position (40 caractères) et le message d'une alerte du lanceur (200) viennent en partie de la page — contenus par le bloc « non fiable » de l'API et la consigne de la tâche (reveil.js `RE_POS`, `anomalie`).
+
+## Déplacé d'`ETAT-AURA8.md` le 17/12/2026 (go recherche 1 h / 4 h : l'état court doit le rester) — défaut toujours OUVERT
+| 79 | Une proposition de bot « fermer » validée À LA MAIN sur une position de la voix (04 executePending, `closePosition(id, false)` sans `{ main }`) est refusée et le toast dit « Position introuvable (déjà fermée ?) » — rare : les propositions visent les positions des bots | 04:1925 | c | S |
