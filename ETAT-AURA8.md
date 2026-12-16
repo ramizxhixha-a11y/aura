@@ -1,21 +1,19 @@
-# ÉTAT-AURA8 — 14/12/2026 (go MAN téléphone) — token `20261214c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 16/12/2026 (go EV 4 h) — token `20261216a` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 14/12 01:59 UTC : serveur en 14c, 76 scripts, 0 erreur ; ARMÉ, 217,05 €, RE = Bitvavo, 0 position ; GSM et tablette 14c)
-- **go chaîne** (14/12, 20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA : sa paire ; EV 1 j ; RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo, prouvée (03 `_fitProven`). AA → 📤 EV → 🧬 fusion (+ accord AA) → RE → 🧬 fusion (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo (10f ; 09c). LONG exécuté ; SHORT gardé « prêt » (pas de short par l'API Bitvavo). `S.bdChaine.on = 0` / `.seul = 0`.
-- **go MAN téléphone** (14/12, 20261214c, S43) : la tablette qui a lié la clé autorise un appareil épinglé (« Argent réel · Bitvavo » › 📱 Autoriser, ordre signé « reel / autoriser ») ; serveur/reel.js `mainAutorisee` : il achète à la main, mêmes gardes.
-- **Affichage GSM** (20261213l, S39) : fichier local perdu au chargement → la page se recharge seule (`#auraGardeChargement`).
-- **go organisation** (S38) : 1 (j) pas de chaque paire de l'AA (02 `_aaPas`) ; 2 (k) stratégie votée (12d `S.bdStrat`) ; 3 (m) l'école ouvre sur la décision des bots (10f `_ecoleBots`), leçons par pas ; 4 RETIRÉE (S41) → go chaîne. Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`, `S.bdStrat.on = 0`.
-- **go AA réelle** (13/12, 20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`), son registre (12b `S.bdRegleAA`) ; pause = leçon ; `S.aaReelle = 0`.
-- **go bilan jour** (20261213a, S32) : un pas se juge sur SES clôtures (10e6). **go réveil** (S26) : `serveur/reveil.js`. **go MAN réel** (S12) : fiche MAN en RE = ordre signé.
-- **Bot Fibonacci** (20261211h, S23) : 10e bot (`js/12c`) ; sans avantage prouvé (21/11).
-- **go disciples** (20261211g) : `js/12b` — seuls les bots votent, paient, remplacent ; `S.bdRegle.on = 0`.
+- **go EV 4 h** (16/12, 20261216a, S44) : `js/18e` — l'EV décide sur la bougie de 4 h (migration unique, marque `paperRealConfig.h4`, échelle 18d ×4,37) ; 10g : bougie de 4 h de Binance (`_r`). 6 décisions / jour / paire pour la chaîne. Revenir : panneau EV → 1j.
+- **go chaîne** (14/12, 20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA : sa paire ; EV 4 h depuis le 16/12 ; RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo, prouvée (03 `_fitProven`). AA → 📤 EV → 🧬 fusion (+ accord AA) → RE → 🧬 fusion (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo (10f ; 09c). LONG exécuté ; SHORT gardé « prêt » (pas de short par l'API Bitvavo). `S.bdChaine.on = 0` / `.seul = 0`.
+- **go MAN téléphone** (20261214c, S43) : la tablette liée autorise un appareil épinglé (« Argent réel · Bitvavo » › 📱 Autoriser) ; serveur/reel.js `mainAutorisee` : achat à la main, mêmes gardes.
+- **go organisation** (S38) : 1 pas par paire de l'AA (02 `_aaPas`) ; 2 stratégie votée (12d `S.bdStrat`) ; 3 l'école ouvre sur la décision des bots (10f `_ecoleBots`) ; 4 RETIRÉE (S41). Débrancher : `S.bdRegleAA.ouvre = 0`, `.parPas = 0`, `S.bdStrat.on = 0`.
+- **go AA réelle** (20261213i, S37) : l'AA sur VRAIES bougies (02 `_aaReelle`), registre 12b `S.bdRegleAA` ; `S.aaReelle = 0`.
+- **go bilan jour** (20261213a, S32) : un pas se juge sur SES clôtures (10e6). **go réveil** (S26) : `serveur/reveil.js`. **go MAN réel** (S12) : fiche MAN en RE = ordre signé. **Affichage GSM** (S39) : fichier perdu → la page se recharge seule.
+- **go disciples** (20261211g) : `js/12b` — seuls les bots votent, paient, remplacent ; `S.bdRegle.on = 0`. **Bot Fibonacci** (S23) : 10e bot (`js/12c`), sans avantage prouvé.
 - **go RE bots** (20261211e) : décisions des bots en RE = VRAIS ordres Bitvavo (`js/19g` ↔ `serveur/reel.js`).
-- **go preuve** (07/12, *test*) : décision des bots au jour (2023–26, coût Bitvavo) : **AUCUN gain prouvé** ; tendance 28 j LONG ou rien **PASSE** (z 2,73).
-- **06–07/12** : lien direct (`serveur/lien.js` ↔ `js/19c`) ; Guardian RÉPARE ; EV au jour (`js/18d`) ; connecteur 1.4.2 (+ copie `aura8-connecteur`).
-- **go serveur** : AURA sur un serveur loué depuis le 05/12 (Hetzner CX23, id 179160738) — `serveur/` ; tablette = ÉCRAN ; ordres SIGNÉS `js/19b`.
-- **Seuil appris** fermé partout (12/11) ; go libérer (21/11).
+- **go preuve** (07/12, *test*) : bots au jour (2023–26, coût Bitvavo) : **AUCUN gain prouvé** ; tendance 28 j LONG ou rien **PASSE** (z 2,73).
+- **06–07/12** : lien direct (`serveur/lien.js` ↔ `js/19c`) ; Guardian RÉPARE ; échelle par pas (`js/18d`) ; connecteur 1.4.2.
+- **go serveur** : AURA sur un serveur loué depuis le 05/12 (Hetzner CX23, id 179160738) — `serveur/` ; tablette = ÉCRAN ; ordres SIGNÉS `js/19b`. Seuil appris fermé partout (12/11) ; go libérer (21/11).
 
 ## 2. Règles de Rams en vigueur (revues le 06/12 à sa demande : « si elles sont trop strictes, modifie-les — elles ont été posées parce que tu ne m'as pas donné de solution concrète »)
 - **LA BASE** (`CLAUDE.md` § 0, 11/12) : des bots qui mènent la danse par consensus, évolution à l'infini, rentable ; **RE = les MÊMES bots avec le vrai argent, sur Bitvavo — aucun virtuel dans le RE**. VRAI dans le code depuis 20261211e (go RE bots). **LE SUIVI** : `SUIVI-RAMS.md` (§ 0b).
@@ -77,7 +75,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 2. **suite disciples / Fibonacci** (S20, S23) : sur le serveur, `ps._bd` (C, `anc`, vote de `fib_bot_v1`), 1res paies ⚖️.
 3. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (il peint déjà les chiffres Bitvavo du serveur : rien ne change à l'écran, n° 131).
 4. **bilan jour, suite** (argent, EV) : le veto volume (n° 151) sur bougies closes au pas du jour ; puis relancer `rejeu/bilan_jour.py` ; ensuite le plancher 0,30 (10f, réglé à 15 min).
-À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (toutes, dont `travail/man-telephone`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
+À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (toutes, dont `travail/ev-4h`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
 
 ## 5. Outils (détail : PASSATION, points numérotés)
 **Argent réel** : `node banc-reel.js`, `node banc-reglages-2.js`. **Réveil de Claude** : `node banc-reveil.js` ; `aura_lire S reveilClaude`. **Lien / ordres** : `banc-lien.js`, `banc-ordres.js`, `rejeu/mutations_ordres.js`, `rejeu/sonde_ordres.js --root . --backup <b>`, `rejeu/pont.js ordres`. **App en direct** : connecteur AURA (aura_etat…), sinon `node rejeu/pont.js etat | journal --heures 24 | backup | lire S <chemin> | guardian | reparer | ecrans | voir` (point 21 ; `aura-pont` rattaché SANS le cloner). **Guardian / écrans / connecteur** : `banc-guardian-serveur.js`, `banc-guardian-repare.js`, `banc-ecran-vivant.js`, `banc-connecteur.js`, `rejeu/mutations_*`, `NODE_USE_ENV_PROXY=1 node connecteur/essai-local.js <outil>`. **Bancs (go méthode)** : jeton et scripts par `banc-fixtures/jeton.js` ; fichier épinglé retouché : `python3 -I rejeu/retouche_enregistre.py <commit d'avant> <mission> <fichiers>` (nom NEUF par mission). **Rejeu** : `rejeu/harness.js`, `rejeu/mesure_jour.py`, `rejeu/tendance_bitvavo.py`. Détail, sondes, portes, fiscal, Android : PASSATION (points 9 à 23 et section de chaque mission).
