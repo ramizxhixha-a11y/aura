@@ -32,21 +32,18 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S9** · 11/12 03:34 · « L'affichage c'est du bricolage de ta part » → **EN COURS** · cause retirée (chiffres du RE = Bitvavo à la source) ; RESTE : `js/19f` repeint l'accueil du RE (n° 131).
 - **S8b** · 11/12 03:34 · « GSM et tablette n'est pas coordonné » (le reste) → **EN COURS** · go écrans miroir (20261213b) : la carte Analyse suit le serveur ; *app* 13/12 : deux écrans, mêmes chiffres d'argent. RESTE : la carte en EV / RE.
 - **S12** · 07/12 · « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes » → **EN COURS** · 20261212a (go MAN réel) : ta fiche MAN en RE = un VRAI achat Bitvavo signé, position À TOI (*test* `banc-man-reel.js`). RESTE : ton 1er achat à la main vu sur Bitvavo.
-- **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; 07/12 (*test*) : aucun gain prouvé des bots après frais Bitvavo au pas du jour ; la tendance longue passe sa porte.
+- **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; 07/12 et 17/12 (*test*) : aucun gain prouvé des bots après frais Bitvavo au jour, à 4 h, à 1 h ; la tendance longue passe sa porte.
 
 ## Ordres faits (preuve)
+- **S46** · 17/12 00:02 · « Fo recherche 1h et 4h » (go preuve aux pas de 1 h et 4 h, proposé le 16/12) → **FAIT** · *test* 2023-26, 12 paires, coût Bitvavo : la décision des bots ne gagne ni à 1 h ni à 4 h (net −0,27 à −0,37 %/trade), 0 voix sur 80 ; la chaîne rejouée n'y vérifie rien (`rejeu/preuve_pas.js`, PASSATION).
 - **S41** · 14/12 00:51 · « Retire go 4 » → **FAIT** · 20261214a ; *app* 16/12 : GSM et tablette en 14c.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … Une pauses de 15 min doit etres une leçons por les bots … de 5 min à 24h » → **FAIT** · 20261213i ; *app* 16/12 : 11 leçons 🎓 de l'école sur vraies bougies (`bdRegleAA.lecons`).
 - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 16:21 UTC : l'EV rouvre (LINK short) ; veto volume : registre n° 151.
 - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 16:21 UTC : position EV ouverte → Claude réveillé 2 s après (`reveilClaude`, ok).
 - **S25** · 12/12 15:11 · « Je veux que tu puisse avoir un accès sans restriction sur aura en direct et le surveille comment on fait » → **FAIT** · surveillance horaire + réveil à chaque trade (S26, *app* 16/12).
 - **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » → **FAIT** · 20261213l : une page à qui il manque un fichier se recharge seule (*test* `rejeu/sonde_chargement.js`) ; 19:40 « c'est revenu bon ».
-- **S16** · 11/12 04:29 · « reprends go RE bots » → **FAIT** · 20261211e (archive).
 - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » → **FAIT** · *app* 12/12 12:39 UTC ; reste : S8b.
-- **S19** · 11/12 06:01 · « desarmer refusé » → **FAIT** · 20261211f, tout appareil.
 - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · photos de Rams (archive).
-- **S2** · 11/12 02:02 · « tu reviens ajouter 222 euro » → **FAIT** · carte à part retirée.
-- **S4** · 11/12 02:39 · « mettre à jour le connecteur aura, le faire évoluer » → **FAIT** · 1.4.0 (archive).
 - **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié » → **FAIT** · `aura8-livraison`, `aura8-mission`.
 - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0.
 - **S7** · 11/12 02:46 · « pourquoi tu poses des questions que tu sais déjà » → **FAIT** · règle permanente (`CLAUDE.md` § 0).

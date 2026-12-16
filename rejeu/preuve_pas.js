@@ -12,7 +12,7 @@
 //   · porte : 03 `_thEval` tel quel (5 niveaux de conviction, créneaux de h + 1 bougies, Student partagé entre 25 essais) — la porte du RE ;
 //   · chaîne (--chaine 1) : 12e tel quel pour `rejoue`, `niveaux`, `prouvee`, `signature`, `epreuve` ; la sélection (meilleure prouvée par le
 //     total net, réglages retenus jamais reproposés) est celle de 12e `fusionne` SANS stratégie amont (un seul mode : le RE jouerait au pas étudié).
-// RÈGLE ÉCRITE ET POUSSÉE AVANT LE CALCUL (17/12/2026 ≈ 00:30 Bruxelles, aucun vote ni résultat 1 h / 4 h regardé) :
+// RÈGLE ÉCRITE ET POUSSÉE AVANT LE CALCUL (commit 0d68e88, 16/12/2026 23:14 UTC, aucun vote ni résultat 1 h / 4 h regardé ; seule l'heure est corrigée ici) :
 //   Q1 · LA DÉCISION. À chaque pas (1 h, 4 h), deux variantes : LONG + SHORT (ce que décide l'app) et LONG seul (Bitvavo au comptant) = 4 essais.
 //     Une variante PASSE si (1) la porte du RE (03 _thEval) PROUVE un horizon sur toute la période ET (2) la même queue (même horizon, même niveau
 //     de conviction) est NETTE > 0 sur chacune des deux moitiés (avant / après le 01/03/2025). « Les bots gagnent au pas X » ⇔ une variante de ce
@@ -26,7 +26,12 @@
 //     Sans stratégie en cours, la meilleure est recherchée toutes les 4 h (l'app : chaque minute) : une proposition peut venir ≤ 3 h plus tard.
 //     On compte les trades joués APRÈS vérification. « La chaîne gagnerait au pas X » ⇔ sur ses trades LONG joués (Bitvavo) : net total > 0 ET
 //     loi de 03 _fitProven (Wilson 95 % sur E = Σ net / Σ |net|, Kish) > 0. Témoins : oracle → doit vérifier et gagner ; hasard → dit tel quel.
-// usage : node rejeu/preuve_pas.js --data DIR_PREP --votes FICHIER_TALENT [--out rapport.json] [--voix 1] [--chaine 1]
+// RÉSULTAT (17/12/2026, données 15/05/2023 → 30/11/2026, 12 paires, token 20261216b) : Q1 · AUCUNE variante ne passe (1 h, 4 h ; LONG + SHORT et
+//   LONG seul) — témoins vus (oracle prouvé, hasard fermé) ; Q2 · 0 voix sur 80 essais (aucune n'ouvre même la porte) ; Q3 · 4 h : 314 propositions,
+//   2 épreuves ratées, 0 vérifiée (oracle : 3 vérifiées sur 71 épreuves, il gagne) ; 1 h : 391 propositions, 0 épreuve, 0 vérifiée (oracle : 0 sur 67 —
+//   à 1 h, la chaîne ne verrait pas même un devin de la bougie suivante). Fidélité : `--jour` rend go preuve à l'identique (325/325) ; 4 000 trades
+//   recalculés sans le code de l'app (rejeu/preuve_pas_verif.py) : 0 écart. Détail : PASSATION « GO RECHERCHE 1 H / 4 H ».
+// usage : node rejeu/preuve_pas.js --data DIR_PREP --votes FICHIER_TALENT [--out rapport.json] [--voix 1] [--chaine 1] [--echantillon f.json]
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const A = {}; for (let i = 2; i < process.argv.length; i += 2) A[process.argv[i].replace(/^--/, '')] = process.argv[i + 1];
@@ -106,6 +111,11 @@ for (let r = 0; r < rows; r++) for (let j = 0; j < nP; j++) {
   }
 }
 process.stderr.write(`  trades virtuels : ${((Date.now() - t0) / 1000).toFixed(0)} s (contrôle tranche = tableau entier : ${controle} trades)\n`);
+// --echantillon FICHIER : 2 000 trades virtuels tirés au sort (graine fixe), pour une vérification refaite sans ce code (rejeu/preuve_pas_verif.py)
+if (A.echantillon) { let g = 4242; const rnd = () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; }; const ech = [];
+  while (ech.length < 2000) { const r = Math.floor(rnd() * rows), j = Math.floor(rnd() * nP), d = rnd() < 0.5 ? 1 : -1, i = Math.floor(rnd() * nH), v = NET[at(r, j, d, i)];
+    if (isFinite(v)) ech.push({ p: PAIRS[j], tc: tClose[r], d, h: HZ[i], net: v, cout: cout(PAIRS[j]) }); }
+  fs.writeFileSync(A.echantillon, JSON.stringify({ pas: PAS, F, cap: CAP, trades: ech })); }
 
 // une variante = une règle de décision → trades virtuels → porte par horizon (comme preuve_jour.js)
 function juger(nom, decide, filtre) {
