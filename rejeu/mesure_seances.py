@@ -1,5 +1,5 @@
 # [GO SESSIONS LECTURE · 16/12/2026] S38 étape 5 — choix de Rams (16/12) : les séances = une LECTURE des bots (mise, stop), pas un votant.
-# RÈGLES, figées AVANT de lire une seule donnée (lignes 1 à 40 ; empreinte sha-256 dans la PASSATION) :
+# RÈGLES, figées AVANT de lire une seule donnée (règles lignes 1 à 25, périodes lignes 26 à 40 ; empreinte sha-256 des lignes 1 à 40 dans la PASSATION) :
 #  1 · Données : archives publiques Binance, bougies spot 5 min des 11 cryptos de l'app (rejeu/sessions_get.sh), 2018-07 → 2026-11.
 #  2 · Pas de l'app : 5m, 15m, 1h, 4h, 1j — bougies refaites à partir du 5 min, alignées comme Binance (multiples du pas depuis 1970, UTC) ;
 #      une bougie n'est gardée que si ses bougies de 5 min sont toutes là.
@@ -22,7 +22,7 @@
 #      et un témoin (agitation tirée d'un profil au hasard, T1) ne doit PAS le faire baisser autant. Rapporté aussi : le taux moyen (un stop
 #      plus large touche moins souvent — ce n'est pas un gain en soi, c'est le bruit égalisé entre les heures).
 # 10 · Rien ici ne dit qu'AURA gagne plus : la mesure dit si le stop et la mise des bots suivent l'agitation réelle des heures.
-# ─────────────────────────────────────────────────────────────── fin des règles (ligne 40) ──────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────── fin des règles (ligne 25) ──────────────────────────────────────────
 import os, sys, json, time, zipfile, datetime
 import numpy as np, pandas as pd
 from zoneinfo import ZoneInfo
@@ -84,7 +84,7 @@ def mois(ts):
     dt = pd.to_datetime(ts, unit='ms', utc=True)
     return (dt.year * 12 + dt.month).to_numpy()
 
-RES = {'regles_lignes': '1-40', 'periodes': {'jugement': '2018-07 → 2024-09', 'controle': '2024-10 → 2026-11'}, 'pas': {}}
+RES = {'regles_lignes': '1-25 (empreinte 1-40)', 'periodes': {'jugement': '2018-07 → 2024-09', 'controle': '2024-10 → 2026-11'}, 'pas': {}}
 rng = np.random.default_rng(20261216)
 TABLE = {}
 for pas, n in PAS.items():
