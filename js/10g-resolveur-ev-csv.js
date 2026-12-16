@@ -60,7 +60,9 @@ function _resolvePaperRealCycle(pair, ps) {
   // Sinon : les vraies bougies sont redemandées (REST, 1 appel / 90 s / paire, 02) et on attend, comme pour une série trouée. Puis la projection
   // que lisent les voix (08 ps.candles) doit porter cette bougie : sinon elle est refaite au passage suivant (08 _projectRealCandles, avant la
   // résolution). Autres pas : rien ne change.
-  if (tf === '1j') {
+  // [GO EV 4 H · 16/12/2026] même règle sur la bougie de 4 h (18e : l'EV y décide) — une coupure d'une heure laisse aussi un faux plus haut / plus bas,
+  // et le volume d'une bougie bâtie par le flux est un compte de messages (02), pas celui de Binance que portent les bougies REST d'à côté.
+  if (tf === '1j' || tf === '4h') {
     const _ck = arr[arr.length - 2];
     if (!(_ck && _ck._r)) {
       if (typeof _fetchAndBootstrapRealCandles === 'function') _fetchAndBootstrapRealCandles(pair, tf);
