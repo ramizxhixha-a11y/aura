@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 16/12 16:23 UTC : serveur en 16a, 77 scripts, 0 erreur ; EV à 4h ; ARMÉ, 218,26 €, 0 position ; GSM et tablette en 14c)
+## 1. L'app (*app* 16/12 17:55 UTC : serveur et exécuteur Bitvavo en 16b, 78 scripts, 0 erreur ; ARMÉ, 218,41 €, 0 position ; 1re lecture : AA DOT, séance US ×0,87 ; GSM 16a, tablette 14c)
 - **go séances lecture** (20261216b, S38 étape 5) : `js/12f` — les bots LISENT la séance (Asie / Europe / US, aucun vote) : agitation MESURÉE (`rejeu/mesure_seances.py`) → 10f volCV × agitation (objectif, stop, perte max, entrées 12e) ; mise ÷ agitation > 1 après les plafonds (EV) / par reel.js (RE). Aucun gain prouvé ; tenue non touchée. `S.bdSeances.on = 0`.
 - **go EV 4 h** (20261216a, S44) : `js/18e` — l'EV décide sur la bougie de 4 h (marque `paperRealConfig.h4`, 18d ×4,37) ; 10g : bougie de Binance (`_r`). Revenir : panneau EV → 1j.
 - **go chaîne** (20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA sa paire, EV 4 h, RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo (03 `_fitProven`). AA → 📤 EV → 🧬 (+ accord AA) → RE → 🧬 (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo. LONG exécuté ; SHORT « prêt » (pas de short par l'API). `S.bdChaine.on = 0` / `.seul = 0`.
