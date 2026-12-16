@@ -167,6 +167,15 @@ T('E5 10f : sans 12f = formules d\'avant au bit près (témoin) ; avec 12f : obj
   }
 });
 
+T('E5b ordre réel de la chaîne : perte max de l\'entrée de la bougie en cours ; sans elle, celle de CETTE décision (formule de l\'entrée), jamais rien (relecture N3)', () => {
+  const L1 = ligne(F10, 'if (Number(_reCh.cap) > 0) np._capCh'), L2 = ligne(F10, 'else np._capCh = ');
+  const run = (cap, sl, k) => { const c = base({ _reCh: { cap }, np: {}, slPctE: sl, _k: k }); vm.runInContext(L1 + '\n' + L2, c); return c.np._capCh; };
+  assert.strictEqual(run(2.0, 1.2, 1), 2.0, 'entrée de la bougie en cours : sa perte max');
+  assert.strictEqual(run(null, 1.2, 1), 2.4, 'sans entrée : 2 × stop de la décision');
+  assert.strictEqual(run(null, 0.5, 1), 1.5, 'bornée en bas (1,5 k)'); assert.strictEqual(run(null, 2.5, 1), 3, 'bornée en haut (3 k)');
+  assert.ok(Math.abs(run(null, 4, 4.37) - 8) < 1e-12 && Math.abs(run(null, 3, 4.37) - 1.5 * 4.37) < 1e-12, 'à l\'échelle du pas (4 h : k = 4,37)');
+});
+
 T('E6 sauvegarde : 09b1 sauve S.bdSeances, 09b2 le relit (v 1), le manifeste le connaît', () => {
   const l1 = ligne(B1, 'bdSeances:'); assert.ok(/bdSeances:\s+S\.bdSeances\s+\|\| null,/.test(l1), l1);
   const l2 = ligne(B2, 'if (snap.bdSeances');

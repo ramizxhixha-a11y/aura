@@ -25,11 +25,12 @@
 //   20 dernières bougies du flux, celle en cours comprise : décalage d'une bougie, ≈ 2 % sur l'agitation — relecture du 16/12, dit)
 //   → 10f : volCV × agitation dans l'objectif, le stop et la perte max — donc aussi dans les entrées de la chaîne (12e, perte max d'entrée
 //     notée à la décision : la même au rejeu et à l'ordre réel du RE, prise sur la bougie EN COURS seulement) ;
-//   → la MISE ÷ agitation quand l'agitation dépasse 1 (risque en $ constant : le stop s'élargit d'autant), appliquée APRÈS les plafonds — AA et EV
-//     dans 10f (après le plafond de l'EV, 02 _checkPaperRealStakeLimit) ; RE : par l'exécuteur Bitvavo (serveur/reel.js), sur la mise RÉELLEMENT
-//     envoyée (après la part d'une paire fixée à l'armement), jamais sous le minimum de revente (8) ; aux heures calmes, jamais plus.
+//   → la MISE ÷ agitation quand l'agitation dépasse 1 (risque en $ constant : le stop s'élargit d'autant) ; aux heures calmes, jamais plus.
+//     RE : par l'exécuteur Bitvavo (serveur/reel.js), sur la mise RÉELLEMENT envoyée (après la part d'une paire fixée à l'armement), jamais sous
+//     le minimum de revente (8). AA / EV : dans 10f, après le plafond de l'EV ; 09c garde ensuite son PLANCHER (5 % du trading, 26/07) comme pour
+//     toutes ses réductions : une mise déjà au plancher ne baisse pas (*app* 16/12 : les mises AA et EV y sont — registre n° 155, dit à Rams).
 //   Le filtre de mise par la volatilité (volFilter) et la durée du cycle restent sur le volCV BRUT (sinon la séance compterait deux fois).
-//   La position garde ce qu'elle a lu : pos._seance = { n: nom, a: agitation, f: facteur de mise }.
+//   La position garde ce qu'elle a lu : pos._seance = { n: nom, a: agitation, f: facteur de mise DEMANDÉ (RE : appliqué par l'exécuteur) }.
 // Agitation = 1 (rien ne change, au bit près) : S.bdSeances.on = 0 (sauvé, 09b1) ; AA sur bougies fabriquées (S.aaReelle = 0, ou 02 absent) ;
 //   pas inconnu.
 // Heure d'été — New York : loi américaine (Energy Policy Act 2005, depuis 2007 : 2e dimanche de mars 07:00 UTC → 1er dimanche de novembre

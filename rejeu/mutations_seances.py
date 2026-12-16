@@ -26,12 +26,14 @@ M=[(F,"for (var k = 1; k <= 20; k++)","for (var k = 1; k <= 19; k++)"),
    ('AURA8_v118.html','<script src="js/12f-seances.js','<script src="js/12f-seances-x.js'),
    ('rejeu/mesure_seances.py',"+ 3) % 7 >= 5)","+ 4) % 7 >= 5)"),
    (G,"if (_agMise < 1 && S.tradingMode !== 'real') finalStake","if (_agMise < 1) finalStake"),
-   ('js/19g-re-bots.js',"if (isFinite(_fs) && _fs > 0 && _fs < 1) E.dem[np.pair].f = _fs;","",'banc-re-bots.js'),   # (« < 1 » est redit à la relève : le retirer seul ne change rien)
-   ('js/19g-re-bots.js',"if (num(d.f) > 0 && num(d.f) < 1) _o.f = num(d.f); o.ouvrir.push(_o);","o.ouvrir.push(_o);",'banc-re-bots.js'),
+   ('js/19g-re-bots.js',"_f = (d.pos && d.pos._seance) ? num(d.pos._seance.f) : 0;","_f = num(d.f);",'banc-re-bots.js'),   # la copie figée à demander : vide dans l'ordre réel (relecture N1)
+   ('js/19g-re-bots.js',"if (_f > 0 && _f < 1) _o.f = _f; o.ouvrir.push(_o);","if (_f > 0) _o.f = _f; o.ouvrir.push(_o);",'banc-re-bots.js'),
+   ('serveur/reel.js',"Math.min(b, Math.max(MISE_MIN, b * d.f)) : b;","Math.min(b, b * d.f) : b;",'banc-re-bots.js'),
    ('serveur/reel.js',"o.ouvrir[o.ouvrir.length - 1].f = Math.max(0.5, d.f);","o.ouvrir[o.ouvrir.length - 1].f = 1;",'banc-re-bots.js'),
    ('serveur/reel.js',"const mise = seance(miseDe());","const mise = miseDe();",'banc-re-bots.js'),
-   ('serveur/reel.js',"const seance = (b) => (d.f > 0 && d.f < 1) ?","const seance = (b) => (d.f > 0 && d.f < 0.5) ?",'banc-re-bots.js'),   # (Math.min(b, …) : garde du solde relu, redondante avec le refus d'avant)
+   ('serveur/reel.js',"const seance = (b) => (d.f > 0 && d.f < 1) ?","const seance = (b) => (d.f > 0 && d.f < 0.5) ?",'banc-re-bots.js'),   # (Math.min(b, …) : garde du solde RELU juste avant l'envoi — utile, aucun banc ne la tient : solde qui baisse entre deux lectures)
    ('js/12e-chaine.js',"nouveaux: F.nouveaux, cap: capC || null };","nouveaux: F.nouveaux, cap: (dc || {}).cap || null };",'banc-chaine.js'),
+   (G,"      else np._capCh = Math.min(3 * _k, Math.max(1.5 * _k, 2 * slPctE));","      else np._capCh = null;"),
 ]
 tot=tue=0
 for x in M:

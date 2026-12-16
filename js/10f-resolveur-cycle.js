@@ -635,9 +635,10 @@ function _resolvePairCycleCore(pair, ps) {
   if (S.tradingMode === 'paperReal' && typeof _checkPaperRealStakeLimit === 'function') {
     finalStake = _checkPaperRealStakeLimit(stakeUsdt, pair, side);
   }
-  // [GO SÉANCES LECTURE · 16/12/2026] mise ÷ agitation de la séance quand elle dépasse 1 (12f : risque en $ constant, le stop s'élargit d'autant), APRÈS les
-  // plafonds (sinon le plafond de l'EV l'annule — relecture du 16/12) ; jamais plus aux heures calmes. RE : l'exécuteur Bitvavo l'applique à la mise
-  // réellement envoyée (après la part d'une paire, serveur/reel.js) — pas ici, sinon deux fois. Lecture coupée : × 1.
+  // [GO SÉANCES LECTURE · 16/12/2026] mise ÷ agitation de la séance quand elle dépasse 1 (12f : risque en $ constant, le stop s'élargit d'autant), APRÈS le
+  // plafond de l'EV (sinon il l'annule — relecture du 16/12) ; jamais plus aux heures calmes. AA / EV : 09c garde ensuite son plancher (5 % du trading,
+  // 26/07) comme pour toutes ses réductions — une mise déjà au plancher ne baisse pas (dit, registre n° 155). RE : l'exécuteur Bitvavo applique le
+  // facteur à la mise réellement envoyée (après la part d'une paire, jamais sous 8, serveur/reel.js) — pas ici, sinon deux fois. Lecture coupée : × 1.
   const _agMise = (_agS !== 1 && typeof _seanceMise === 'function') ? _seanceMise(_agS) : 1;
   if (_agMise < 1 && S.tradingMode !== 'real') finalStake = Math.round(finalStake * _agMise * 10) / 10;
 
@@ -682,6 +683,7 @@ function _resolvePairCycleCore(pair, ps) {
       const _t0c = Number(np.openedAt) || Date.now(), _fc = Number(_reCh.f) || 300000;
       np._chaine = _reCh.cle; np._chaineSig = _reCh.sig; np._thH = _reCh.h; np._thX = Math.floor((_t0c + _reCh.h * _fc) / _fc) * _fc + _fc;
       if (Number(_reCh.cap) > 0) np._capCh = Number(_reCh.cap);   // la perte max de l'ENTRÉE qui l'a prouvée (sur le prix payé : frais compris, comme le rejeu les retranche)
+      else np._capCh = Math.min(3 * _k, Math.max(1.5 * _k, 2 * slPctE));   // [GO SÉANCES LECTURE · 16/12/2026] (relecture N3) entrée de la bougie en cours non notée (12e) : la perte max de CETTE décision, formule de l'entrée (_thCapD), pas pos.sl (prix payé, frais compris)
       S.chainLog.push({ icon: '🎯', desc: 'RE · chaîne AA → EV → RE · ' + pair + ' LONG · ordre Bitvavo demandé · stratégie vérifiée (' + _reCh.n + ' trades, ' + (Number(_reCh.netMoyen) >= 0 ? '+' : '−') + Math.abs(Number(_reCh.netMoyen) || 0).toFixed(2) + ' %/trade au coût Bitvavo, ' + _reCh.nouveaux + ' décisions nouvelles) · tenue ' + ((typeof _thHzLab === 'function') ? _thHzLab(_reCh.h, _fc) : (_reCh.h + ' bougies')) + ' · bots ' + (Number(_dcR.C) * 100).toFixed(0) + ' %', hash: rndHash(), time: nowStr(), m: 'real' });
       if (S.chainLog.length > 100) S.chainLog.splice(0, S.chainLog.length - 100);
     }
