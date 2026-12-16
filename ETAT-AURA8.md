@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 14/12 01:59 UTC : serveur en 14c, 76 scripts, 0 erreur ; ARMÉ, 217,05 €, RE = Bitvavo, 0 position ; GSM et tablette 14c)
+## 1. L'app (*app* 16/12 16:23 UTC : serveur en 16a, 77 scripts, 0 erreur ; EV à 4h ; ARMÉ, 218,26 €, 0 position ; GSM et tablette en 14c)
 - **go EV 4 h** (16/12, 20261216a, S44) : `js/18e` — l'EV décide sur la bougie de 4 h (migration unique, marque `paperRealConfig.h4`, échelle 18d ×4,37) ; 10g : bougie de 4 h de Binance (`_r`). 6 décisions / jour / paire pour la chaîne. Revenir : panneau EV → 1j.
 - **go chaîne** (14/12, 20261214b, S40) : `js/12e` — chaque mode invente sur SON pas (AA : sa paire ; EV 4 h depuis le 16/12 ; RE 5 min), décisions des bots jugées par 03 `_thWalk` ; stratégie (paire · sens · pas · tenue · conviction) rejouée une position à la fois au coût Bitvavo, prouvée (03 `_fitProven`). AA → 📤 EV → 🧬 fusion (+ accord AA) → RE → 🧬 fusion (+ accord EV) → ✅ UNE épreuve (03 `_thEval`, 30 décisions NOUVELLES) → seul chemin du RE vers Bitvavo (10f ; 09c). LONG exécuté ; SHORT gardé « prêt » (pas de short par l'API Bitvavo). `S.bdChaine.on = 0` / `.seul = 0`.
 - **go MAN téléphone** (20261214c, S43) : la tablette liée autorise un appareil épinglé (« Argent réel · Bitvavo » › 📱 Autoriser) ; serveur/reel.js `mainAutorisee` : achat à la main, mêmes gardes.

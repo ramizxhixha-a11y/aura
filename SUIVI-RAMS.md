@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
-- **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **EN COURS** · 20261216a (`js/18e`, 10g) : l'EV décide sur la bougie de 4 h ; *test* `banc-ev-4h.js` 6/6. RESTE : *app* EV à 4h, ses 1res entrées de 4 h dans la chaîne ; tablette et GSM en 16a.
+- **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **EN COURS** · 20261216a (`js/18e`, 10g) : l'EV décide sur la bougie de 4 h ; *test* `banc-ev-4h.js` 6/6. *app* 16:22 UTC : serveur en 16a, EV à 4h, 11 entrées de 4 h dans la chaîne (bougie 12:00–16:00). RESTE : tablette et GSM en 16a.
 - **S43** · 14/12 02:39 · « Mais j'aimerais faire la meme choses avec mon GSM comme la tablette » → **EN COURS** · 20261214c (go MAN téléphone) : ta tablette AUTORISE ton téléphone dans « Argent réel · Bitvavo » › 📱 Autoriser ; il achète alors à la main en RE, mêmes gardes (*test* 57/57). RESTE pour FAIT : l'autorisation et 1er achat du GSM vus sur Bitvavo.
 - **S42** · 14/12 01:08 · « Faudrais zusdi voir le point pour short et long, dur bitvavo pk pas les deux » → **NON FAIT** · short RÉEL : Bitvavo n'ouvre pas la marge / le short par l'API (aide Bitvavo, maj 16/11/2026) ; 20261214b : les 3 modes prouvent long ET short, un short ✅ en RE est gardé « prêt ». Débloque : Bitvavo ouvre la marge à l'API.
 - **S41** · 14/12 00:51 · « Retire go 4 » → **EN COURS** · 20261214a : étape 4 retirée (code = m), données gardées ; *app* 00:02 UTC : serveur en 14a. RESTE : GSM, tablette.
