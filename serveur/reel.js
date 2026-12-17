@@ -1,3 +1,17 @@
+// [GO PLAN · 17/12/2026] VERSION 20261217a · LE RE SUIT LE BOT TENDANCE (Rams 17/12 02:11 « Ok go plan » ; plan proposé le 17/12 : « RE = ce qui est
+//   prouvé »). Rejeu rejeu/plan_tendance.py (règle poussée avant le calcul, commit 87172ba) : la tendance 28 j LONG ou rien sur BTC, ETH, SOL, XRP en USDC (les
+//   marchés les moins chers de Bitvavo, 10e6) PASSE au coût Bitvavo (z 2,55 ; 2018-24 +408 % ; contrôle 2024-26 +88 %) ; mise au risque (1 / σ28) ADOPTÉE
+//   (pire baisse −41 % au lieu de −44 %) ; les bots en conseillers : NON (ils ne touchent pas au moment des trades). Mode « tendance » :
+//   • BASCULE : la 1re relève qui porte `tendance` (19e : la poche js/15 sur les 4 marchés, part du capital de chaque entrée) fait passer l'exécuteur en
+//     mode « tendance » (gardé sur disque) et le DÉSARME : Rams ré-arme depuis sa tablette (armerT : tout l'argent libre passe en USDC, capital Kq).
+//   • ACHAT (suivreT) : seulement ARMÉ, en AUTO et RE en play (`joue`) ; une entrée de la poche (marché, t0) postérieure à l'armement, achetée UNE fois
+//     (vendue à ton geste : pas rachetée avant l'entrée suivante) ; mise = part q × Kq (q = 1 / σ28 normalisé, js/15), jamais plus que ce que laissent
+//     les autres positions du Bot Tendance ((1 − Σ q) × Kq), jamais plus que le solde libre ; 3 essais au plus, 14 achats / jour, 6 jours entre deux entrées.
+//   • VENTE : quand la poche ne tient plus l'entrée (sortie de la tendance), armé ou non (réduire le risque) ; ton ✕ / « Tout vendre » : toujours.
+//   • ARRÊT (règle fixée avec Rams avant, 17/12) : le compte sous (1 − 49 %) de sa valeur à l'armement — la pire baisse jamais mesurée de la tendance
+//     (porte du 07/12, rejeu/tendance_bitvavo.py) — plus aucun achat, alerte ; les sorties continuent ; levé seulement en ré-armant. La référence est le
+//     compte entier : un retrait de Rams peut le déclencher (prudent : il le dit, ré-armer le lève) ; un dépôt l'éloigne (ré-armer après un dépôt).
+//   • LES BOTS : leurs achats sont refusés (dit) tant qu'ils n'ont rien prouvé ; une position tenue continue de suivre ses fermetures nommées.
 // [GO MAN TÉLÉPHONE · 14/12/2026] VERSION 20261214c · TON TÉLÉPHONE ACHÈTE À LA MAIN COMME TA TABLETTE (Rams 14/12 02:39 : « j'aimerais faire la même chose
 //   avec mon GSM comme la tablette » ; ETAT n° 139). Action signée « autoriser » { k : code de l'appareil, oui : vrai / faux } — de la tablette qui a lié la
 //   clé, ELLE SEULE (la garde d'agir le fait déjà) : l'appareil nommé doit être un appareil épinglé de Rams (serveur/cerveau.json), autre que cette tablette.
@@ -59,7 +73,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261216b';
+const V = '20261217a';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -72,6 +86,9 @@ const K_MIN = 88;                          // 11 × 8 : en dessous, armer est re
 const MARGE_FRAIS = 0.995;                 // un achat laisse 0,5 % du solde libre : si Bitvavo ajoute les frais (≤ 0,25 %) au montant, l'ordre passe quand même
 const ACTIONS = ['cle', 'lire', 'essai', 'armer', 'desarmer', 'vendre_tout', 'oublier', 'acheter', 'autoriser'];   // [GO MAN TÉLÉPHONE] + autoriser
 const ORDRE_AGE_MAX = 900000, ORDRE_FUTUR_MAX = 300000, FAITS_MAX = 300, JOURNAL_MAX = 40, VENTES_MAX = 200;   // ventes : 14 achats / jour au plus → ≥ 14 jours gardés
+// [GO PLAN · 17/12/2026] le Bot Tendance : les 4 marchés du plan (aller-retour ≤ 0,17 %, 10e6 COUT_RE_BITVAVO ; rejeu/plan_tendance.py) ; ARRÊT à la pire
+// baisse jamais mesurée de la tendance (porte du 07/12, rejeu/tendance_bitvavo.py : −49 % du capital), règle fixée avec Rams avant de jouer (17/12)
+const PLAN = Object.freeze(['BTC-USDC', 'ETH-USDC', 'SOL-USDC', 'XRP-USDC']), ARRET_BAISSE = 0.49;
 const ENTREE_ECART_MS = 6 * 86400000, MAX_ACHATS_JOUR = 14, ESSAIS_MAX = 3, ESSAI_ECART_MS = 600000, PAR_TIC = 2;
 // [GO RE BOTS] une décision des bots de plus de 2 min n'est plus achetée : même règle que le dernier prix réel accepté par la page (03 / 08 : refusé après 120 s)
 const DEMANDE_MAX_MS = 120000, REFUS_MAX = 40, RE_DEM = /^[A-Za-z0-9_-]{4,32}$/;
@@ -120,7 +137,7 @@ function dechiffrer(priv, blob, kid) {
 function creerReel(dep) {
   const now = dep.now || (() => Date.now());
   const DOS = path.join(dep.ETAT, 'reel'), F = path.join(DOS, 'etat.json');
-  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null, bilan: {}, ventes: [], mode: null, refus: {}, mains: [] });
+  const vide = () => ({ v: 1, cle: null, empreinte: null, arme: false, armeAt: 0, poche: null, mises: null, K: null, pos: {}, tentes: {}, entrees: {}, journal: [], faits: [], jour: { d: '', ordres: 0, achats: 0 }, err: null, essai: null, bilan: {}, ventes: [], mode: null, refus: {}, mains: [], td: {}, Kq: null, arret: null });
   let E = vide();
   try { const j = JSON.parse(fs.readFileSync(F, 'utf8')); if (j && j.v === 1) E = Object.assign(vide(), j); } catch (e) {}
   let prixBv = null, prixAt = 0, rateReseau = 0, soldes = null, soldesAt = 0, marches = null, marchesAt = 0, vuAuto = null, vuPoche = null, ip = ipv4(), decal = 0, decalAt = 0, enCours = Promise.resolve();
@@ -235,8 +252,8 @@ function creerReel(dep) {
         await lireSoldes(true); base = dispo(R.base) - (num(T.avant) || 0); cout = T.mise || 0;
         if (!(base >= Math.max(R.minB * 0.5, 1e-12))) base = 0;
       }
-      if (base > 0) { E.pos[m] = { base, avant: num(T.avant) || 0, cout: r2(cout), q: MARCHES[m], t0: T.t0, t: now(), retrouve: true }; if (T.id) E.pos[m].id = T.id; else if (E.mode === 'bots') E.pos[m].id = 'p' + T.t0; if (T.main) E.pos[m].main = true; E.entrees[m] = T.t; T.n = ESSAIS_MAX; noter({ quoi: 'achat à l\'issue inconnue : retrouvé', m, ok: true, base }); }
-      else { noter({ quoi: 'achat à l\'issue inconnue : jamais passé', m, ok: true }); if (T.id) refuser({ id: T.id, m }, 'achat jamais passé chez Bitvavo (issue tranchée)', T.main === true); }
+      if (base > 0) { E.pos[m] = { base, avant: num(T.avant) || 0, cout: r2(cout), q: MARCHES[m], t0: T.t0, t: now(), retrouve: true }; if (T.id) E.pos[m].id = T.id; else if (E.mode === 'bots') E.pos[m].id = 'p' + T.t0; if (T.main) E.pos[m].main = true; if (T.tendance) { E.pos[m].tendance = true; E.pos[m].w = num(T.w) || 0; if (!E.td || typeof E.td !== 'object') E.td = {}; E.td[m] = T.t0; } E.entrees[m] = T.t; T.n = ESSAIS_MAX; noter({ quoi: 'achat à l\'issue inconnue : retrouvé', m, ok: true, base }); }   // [GO PLAN] l'achat du Bot Tendance reste le sien
+      else { noter({ quoi: 'achat à l\'issue inconnue : jamais passé', m, ok: true }); if (T.id && !T.tendance) refuser({ id: T.id, m }, 'achat jamais passé chez Bitvavo (issue tranchée)', T.main === true); }   // [GO PLAN] le Bot Tendance réessaie lui-même (suivreT)
       T.inconnu = false; garder();
     }
   }
@@ -324,6 +341,7 @@ function creerReel(dep) {
   }
   async function armer() {
     if (!E.cle) return erreur('armer : lie d\'abord ta clé Bitvavo');
+    if (E.mode === 'tendance') return armerT();   // [GO PLAN · 17/12/2026]
     const bots = E.mode === 'bots';   // [GO RE BOTS] en mode bots, l'armement ne dépend plus de la poche tendance
     if (!bots && vuPoche === null) return erreur('armer : la poche tendance n\'est pas lisible sur la page du serveur');
     if (!bots) if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur('armer : la poche tendance a été remise à zéro et ' + Object.keys(E.pos).join(', ') + ' reste(nt) acheté(s) — « Tout vendre » d\'abord (sinon la nouvelle poche les revendrait)');
@@ -340,6 +358,25 @@ function creerReel(dep) {
       try { await lirePrix(); } catch (e) {}
       E.K = { eur: r2(K), val: valeurEur(), t: now() }; E.arme = true; E.armeAt = now(); E.poche = bots ? null : vuPoche; E.err = null;   // val : tout le compte à l'armement, positions comprises (relecture I3)
       noter({ quoi: 'armé', ok: true, K: r2(K), mises: { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } }); garder(); return true;
+    } catch (e) { return erreur('armer : ' + e.message); }
+  }
+  // [GO PLAN · 17/12/2026] armer pour le Bot Tendance : ses 4 marchés sont en USDC — tout l'argent libre y passe (euros → USDC) ; capital Kq = USDC libres
+  // (moins la marge des frais) + ce que coûtent les positions du Bot Tendance déjà tenues ; l'arrêt est levé (nouvelle référence : le compte à l'armement)
+  async function armerT() {
+    try {
+      await lireSoldes(true);
+      const px = await prix(CONV);
+      const K = dispo('EUR') + dispo('USDC') * px;
+      if (K < K_MIN) return erreur('armer : ' + r2(K) + ' € libres — il faut au moins ' + K_MIN + ' €');
+      if (dispo('EUR') >= 5) { await ordre(CONV, 'buy', dispo('EUR') * MARGE_FRAIS, 'armer : euros → USDC (Bot Tendance)'); await lireSoldes(true); }
+      let tenu = 0; Object.keys(E.pos).forEach(m => { if (E.pos[m].tendance && MARCHES[m] === 'USDC') tenu += num(E.pos[m].cout) || 0; });
+      E.Kq = dispo('USDC') * MARGE_FRAIS + tenu;
+      E.mises = { USDC: E.Kq / PLAN.length, EUR: 0 };
+      try { await lirePrix(); } catch (e) {}
+      if (valeurEur() === null) return erreur('armer : prix Bitvavo illisibles — la valeur du compte (référence de l\'arrêt) est inconnue : réessaie dans une minute');
+      // le chiffre de la semaine (plan, point 4) : le compte depuis l'armement contre « acheter du BTC et le garder » — prix BTC-EUR de Bitvavo à l'armement
+      E.K = { eur: r2(K), val: valeurEur(), t: now(), btcEur: prixBv && num(prixBv['BTC-EUR']) > 0 ? num(prixBv['BTC-EUR']) : null }; E.arme = true; E.armeAt = now(); E.poche = null; E.err = null; E.arret = null;
+      noter({ quoi: 'armé pour le Bot Tendance', ok: true, K: r2(K), Kq: r2(E.Kq) }); garder(); return true;
     } catch (e) { return erreur('armer : ' + e.message); }
   }
   // Ce qu'AURA peut vendre d'un marché = ce qu'il a acheté, et jamais plus que (solde − ce que Rams détenait juste avant l'achat, « avant ») :
@@ -445,6 +482,51 @@ function creerReel(dep) {
       catch (e) { if (!e.inconnu) T.inconnu = false; else alerte('inconnu', 'achat ' + m + ' à l\'issue inconnue : ' + e.message + ' (tranché par Bitvavo au tic suivant)'); garder(); erreur('entrée ' + m + ' : ' + e.message); }
     }
   }
+  // ── [GO PLAN · 17/12/2026] suivre le BOT TENDANCE (voir l'en-tête) : TD = { voulu : marché → t0, poids : marché → q, joue } ──
+  async function suivreT(TD, entrees) {
+    let n = 0;
+    if (!E.td || typeof E.td !== 'object') E.td = {};
+    for (const m of Object.keys(E.pos)) {   // sorties d'abord (elles libèrent l'argent) ; seulement les positions du Bot Tendance
+      if (n >= PAR_TIC) return;
+      const p = E.pos[m]; if (!p || p.tendance !== true) continue;
+      if (TD.voulu[m] === p.t0) continue;
+      if (p.venteAt && now() - p.venteAt < VENTE_ECART_MS) continue;
+      n++; try { await vendre(m, 'tendance : sortie'); } catch (e) { erreur('sortie ' + m + ' : ' + e.message, e.inconnu ? 'reseau' : null); alerte('sortie', 'sortie ' + m + ' échouée : ' + e.message); }
+    }
+    if (!entrees) return;
+    // la valeur du compte se lit sur un solde RELU après le dernier ordre (une vente juste faite : l'ancien solde, sans la position, ferait une fausse
+    // baisse — vu au banc) et des prix de moins d'une minute ; valeur illisible : aucun achat ce tic (l'arrêt ne peut pas être vérifié)
+    await lireSoldes(false);
+    if (!prixBv || now() - prixAt > SOLDE_MS) { try { await lirePrix(); } catch (e) {} }
+    const v = valeurEur(), ref = E.K && num(E.K.val) > 0 ? num(E.K.val) : NaN;
+    if (v === null) return;
+    if (!E.arret && v !== null && ref > 0 && v < ref * (1 - ARRET_BAISSE)) {
+      E.arret = { t: now(), val: v, ref };
+      const mm = 'ARRÊT du Bot Tendance : le compte vaut ' + v + ' € pour ' + ref + ' € à l\'armement (plus de −' + Math.round(ARRET_BAISSE * 100) + ' %, la pire baisse jamais mesurée) — plus aucun achat, à réexaminer ; les sorties continuent';
+      noter({ quoi: mm, ok: false }); erreur(mm); alerte('arret', mm); garder();
+    }
+    if (E.arret) return;
+    for (const m of PLAN) {
+      if (n >= PAR_TIC) return;
+      const t0 = TD.voulu[m]; if (typeof t0 !== 'number') continue;
+      if (E.pos[m] || t0 < E.armeAt || E.td[m] === t0) continue;   // une entrée de la poche n'est achetée qu'UNE fois
+      const T0 = E.tentes[m]; if (T0 && T0.inconnu) continue;     // un achat encore à trancher n'est jamais doublé
+      const T = (T0 && T0.tendance === true && T0.t0 === t0) ? T0 : (E.tentes[m] = { t0, n: 0, t: 0, tendance: true });
+      if (T.n >= ESSAIS_MAX || now() - T.t < ESSAI_ECART_MS) continue;
+      if (E.entrees[m] && now() < E.entrees[m] + ENTREE_ECART_MS) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' refusée : déjà une entrée il y a moins de 6 jours (la tendance décide une fois par semaine)'); garder(); continue; }
+      const q = num(TD.poids[m]), Kq = num(E.Kq);
+      let pris = 0; Object.keys(E.pos).forEach(k => { if (E.pos[k].tendance === true) pris += num(E.pos[k].w) || 0; });
+      await lireSoldes(false);
+      const mise = Math.min(q * Kq, Math.max(0, 1 - pris) * Kq, dispo('USDC') * MARGE_FRAIS);
+      T.n++; T.t = now(); n++;
+      if (!(q > 0 && q <= 1) || !(Kq > 0) || !(mise >= MISE_MIN)) { T.n = ESSAIS_MAX; const mm = 'entrée ' + m + ' ABANDONNÉE : mise ' + r2(isFinite(mise) ? mise : 0) + ' USDC (part ' + r2(q * 100) + ' % du capital ' + r2(Kq) + ', libre ' + r2(dispo('USDC')) + ') sous le minimum de ' + MISE_MIN; erreur(mm); noter({ quoi: mm, m, ok: false }); alerte('entree', mm); garder(); continue; }
+      const R = await regles(m); await lireSoldes(true);
+      const mise2 = Math.min(mise, dispo('USDC') * MARGE_FRAIS);
+      T.inconnu = true; T.avant = dispo(R.base); T.cid = crypto.randomUUID(); T.mise = mise2; T.id = 'td' + m.split('-')[0] + t0; T.w = Math.min(q, mise2 / Kq);   // w = la part RÉELLEMENT engagée (bornée), celle que comptent les entrées suivantes   // PESSIMISTE, gardé sur disque avant l'envoi (ordre())
+      try { const b = await ordre(m, 'buy', mise2, 'tendance : entrée', T.cid); E.pos[m] = { base: b.base, avant: T.avant, cout: r2(b.quote), q: MARCHES[m], t0, t: now(), id: T.id, tendance: true, w: Math.min(q, mise2 / Kq) }; E.entrees[m] = now(); E.td[m] = t0; T.inconnu = false; T.n = ESSAIS_MAX; garder(); }
+      catch (e) { if (e.inconnu) alerte('inconnu', 'achat ' + m + ' à l\'issue inconnue : ' + e.message + ' (tranché par Bitvavo au tic suivant)'); else T.inconnu = false; garder(); erreur('entrée ' + m + ' : ' + e.message, e.inconnu ? 'reseau' : null); }
+    }
+  }
   // ── [GO RE BOTS · 11/12/2026] suivre les BOTS du RE (voir l'en-tête) ──
   function refuser(d, pourquoi, main) {
     if (!E.refus || typeof E.refus !== 'object') E.refus = {};
@@ -460,7 +542,7 @@ function creerReel(dep) {
     if (!(d.m in MARCHES)) return non('marché hors de la liste permise');
     if (!E.cle) return non('aucune clé Bitvavo liée');
     if (qui !== E.cle.kid && !mainAutorisee(qui)) return non('seule la tablette qui a lié la clé (' + E.cle.kid + ') achète à la main avec ton vrai argent, ou un appareil qu\'elle a autorisé (Argent réel · Bitvavo › 📱 Autoriser)');   // [GO MAN TÉLÉPHONE]
-    if (E.mode !== 'bots') return non('le RE du serveur ne suit pas encore les bots : aucun achat à la main');
+    if (E.mode !== 'bots' && E.mode !== 'tendance') return non('le RE du serveur ne suit pas encore les bots : aucun achat à la main');   // [GO PLAN] ni le Bot Tendance
     const mise$ = typeof a.mise === 'number' ? a.mise : NaN;
     if (!(mise$ > 0) || !(mise$ <= 1e6)) return non('mise hors forme');
     if (!(typeof o.t === 'number') || now() - o.t > DEMANDE_MAX_MS) return non('ordre de plus de 2 min : le prix a pu changer');
@@ -492,12 +574,13 @@ function creerReel(dep) {
       if (n >= PAR_TIC) return;
       const p = E.pos[f.m]; if (!p || p.id !== f.id) continue;
       if (p.venteAt && now() - p.venteAt < VENTE_ECART_MS) continue;
-      n++; try { await vendre(f.m, p.main ? 'à la main : sortie' : 'bots : sortie'); } catch (e) { erreur('sortie ' + f.m + ' : ' + e.message, e.inconnu ? 'reseau' : null); alerte('sortie', 'sortie ' + f.m + ' échouée : ' + e.message); }
+      n++; try { await vendre(f.m, p.main ? 'à la main : sortie' : p.tendance ? 'tendance : ton geste' : 'bots : sortie'); } catch (e) { erreur('sortie ' + f.m + ' : ' + e.message, e.inconnu ? 'reseau' : null); alerte('sortie', 'sortie ' + f.m + ' échouée : ' + e.message); }
     }
     for (const d of B.ouvrir) {
       if (n >= PAR_TIC) return;
       const q = MARCHES[d.m], T0 = E.tentes[d.m];
       if (E.refus && E.refus[d.id]) continue;   // déjà rendue à la page
+      if (E.mode === 'tendance') { refuser(d, 'le RE suit le Bot Tendance (go plan, 17/12) : les bots n\'achètent plus en réel tant qu\'ils n\'ont rien prouvé'); continue; }
       if (E.pos[d.m]) { if (E.pos[d.m].id !== d.id) refuser(d, 'une position ' + d.m + ' est déjà tenue sur Bitvavo'); continue; }
       if (T0 && T0.inconnu) continue;   // un achat encore à trancher (trancher()) : jamais un 2e achat sur ce marché
       if (T0 && T0.id === d.id) { refuser(d, 'achat déjà tenté pour cette décision : jamais deux fois'); continue; }
@@ -542,6 +625,18 @@ function creerReel(dep) {
     for (const f of b.fermer) { if (!f || typeof f !== 'object' || !(f.m in MARCHES) || !RE_DEM.test(String(f.id))) return null; o.fermer.push({ m: f.m, id: String(f.id) }); }
     return o;
   }
+  // [GO PLAN · 17/12/2026] la relève du Bot Tendance : marchés du PLAN seulement, t0 daté, part du capital q dans ]0 ; 1], joue booléen
+  function tendValide(x) {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || !x.voulu || typeof x.voulu !== 'object' || Array.isArray(x.voulu) || !x.poids || typeof x.poids !== 'object' || Array.isArray(x.poids)) return null;
+    const o = { voulu: {}, poids: {}, joue: x.joue === true }, ks = Object.keys(x.voulu);
+    if (ks.length > PLAN.length) return null;
+    for (const m of ks) {
+      const t = x.voulu[m], q = x.poids[m];
+      if (PLAN.indexOf(m) < 0 || typeof t !== 'number' || !isFinite(t) || t < T0_MIN || t > now() + 300000 || typeof q !== 'number' || !isFinite(q) || !(q > 0) || q > 1) return null;
+      o.voulu[m] = t; o.poids[m] = q;
+    }
+    return o;
+  }
   function voulValide(v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
     const o = {}, ks = Object.keys(v); if (ks.length > Object.keys(MARCHES).length) return null;
@@ -552,15 +647,19 @@ function creerReel(dep) {
     const s = {};
     if (soldes) ['EUR', 'USDC'].concat(Object.keys(E.pos).map(m => m.split('-')[0])).forEach(k => { if (soldes[k]) s[k] = soldes[k].dispo; });
     const pos = {}; Object.keys(E.pos).forEach(m => { const p = E.pos[m]; pos[m] = { base: p.base, cout: p.cout, q: p.q, t0: p.t0, t: p.t, id: p.id || null }; if (p.main) pos[m].main = true; });
+    Object.keys(E.pos).forEach(m => { const p = E.pos[m]; if (p.tendance === true) { pos[m].tendance = true; pos[m].w = num(p.w) || 0; } });   // [GO PLAN] position du Bot Tendance
     const attente = {}; Object.keys(E.tentes).forEach(m => { const T = E.tentes[m]; if (T && T.inconnu && T.id) attente[m] = T.id; });   // [GO RE BOTS] achats à l'issue encore inconnue
     // [GO RÉEL BRIQUES · 11/12/2026] prix (5 min au plus, comme valeurEur) : USDC-EUR et les marchés tenus ; bilan et 30 dernières ventes pour « Mes paires »
     const frais = !!prixBv && now() - prixAt <= 300000, prix = {};
     if (frais) Object.keys(E.pos).forEach(m => { if (prixBv[m] > 0) prix[m] = prixBv[m]; });
-    return { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
+    const o = { v: V, t: now(), lie: !!E.cle, empreinte: E.empreinte, arme: E.arme, armeAt: E.armeAt, K: E.K, mises: E.mises ? { USDC: r2(E.mises.USDC), EUR: r2(E.mises.EUR) } : null,
       soldes: soldes ? s : null, soldesAt, valeur: valeurEur(), pos, journal: E.journal.slice(-15), err: E.err, errReseau: E.errReseau || null, essai: E.essai, jour: E.jour, auto: vuAuto, ip, kMin: K_MIN, essaiEur: ESSAI_EUR,
       usdcEur: frais && prixBv[CONV] > 0 ? prixBv[CONV] : null, prix, prixAt: frais ? prixAt : 0, bilan: E.bilan || {}, bilanMain: (E.bilanMain && typeof E.bilanMain === 'object') ? E.bilanMain : {}, ventes: (Array.isArray(E.ventes) ? E.ventes : []).slice(-30),
       mode: E.mode === 'bots' ? 'bots' : 'poche', refus: (E.refus && typeof E.refus === 'object') ? E.refus : {}, attente, miseMin: MISE_MIN,
       lieePar: E.cle && E.cle.kid ? E.cle.kid : null, mains: E.cle && Array.isArray(E.mains) ? E.mains.filter(epingleeSure) : [] };   // [GO MAN TÉLÉPHONE] qui a lié la clé, qui peut acheter à la main
+    if (E.mode === 'tendance') o.mode = 'tendance';   // [GO PLAN] le Bot Tendance : son capital, l'arrêt, ses marchés
+    o.Kq = num(E.Kq) > 0 ? r2(E.Kq) : null; o.arret = E.arret || null; o.plan = PLAN; o.btcEur = frais && num(prixBv['BTC-EUR']) > 0 ? num(prixBv['BTC-EUR']) : null;
+    return o;
   }
   // entree (lue dans la page) : { pret, auto, poche, voulu, ordres: [{ id, texte }] } — ou null (page pas prête)
   function tic(entree) { const p = enCours.then(() => tic1(entree)); enCours = p.catch(() => {}); return p; }   // jamais deux tics à la fois
@@ -575,12 +674,22 @@ function creerReel(dep) {
     }
     // [GO RE BOTS · 11/12/2026] la 1re relève qui porte « bots » fait passer l'exécuteur en mode bots, pour toujours : la poche ne commande plus rien
     const B = (e && e.pret === true && e.bots !== undefined && e.bots !== null) ? botsValide(e.bots) : null;
-    if (B && E.mode !== 'bots') {
+    if (B && E.mode !== 'bots' && E.mode !== 'tendance') {   // [GO PLAN] le Bot Tendance ne repasse jamais aux bots par une relève
       E.mode = 'bots'; E.poche = null;
       Object.keys(E.pos).forEach(m => { if (!E.pos[m].id) E.pos[m].id = 'p' + E.pos[m].t0; });   // une position achetée pour la poche reste tenue : la page l'adopte, les bots décident de sa sortie
       noter({ quoi: 'le RE suit désormais les BOTS d\'AURA (la poche tendance ne commande plus aucun ordre)', ok: true }); garder();
     }
-    const bots = E.mode === 'bots';
+    // [GO PLAN · 17/12/2026] la 1re relève qui porte « tendance » fait passer l'exécuteur au Bot Tendance, pour toujours, et le DÉSARME (Rams ré-arme : tout en USDC)
+    const TD = (e && e.pret === true && e.tendance !== undefined && e.tendance !== null) ? tendValide(e.tendance) : null;
+    if (TD && E.mode !== 'tendance') {
+      const etaitArme = E.arme; E.mode = 'tendance'; E.poche = null; E.arme = false;
+      noter({ quoi: 'le RE suit désormais le BOT TENDANCE (go plan) : BTC, ETH, SOL, XRP en USDC' + (etaitArme ? ' — DÉSARMÉ : ré-arme depuis ta tablette (tout l\'argent libre passe en USDC)' : ''), ok: true }); garder();
+    }
+    const tend = E.mode === 'tendance';
+    if (tend && e && e.pret === true && e.tendance && !TD && E.cle) { erreur('Bot Tendance illisible (marché hors du plan, date ou part hors forme) : ni entrée ni sortie'); alerte('tendance', 'Bot Tendance illisible : sorties gelées'); }
+    // la page ne remet plus le Bot Tendance (plan remis à 0, module absent) alors qu'il tient des positions : leurs sorties ne sont plus suivies — dit, jamais en silence
+    if (tend && e && e.pret === true && !e.tendance && E.cle && Object.keys(E.pos).some(m => E.pos[m] && E.pos[m].tendance === true)) { erreur('la page ne remet plus le Bot Tendance : ses positions (' + Object.keys(E.pos).filter(m => E.pos[m].tendance === true).join(', ') + ') ne suivent plus la tendance — ton ✕ ou « Tout vendre » les vendent'); alerte('tendanceAbsente', 'Bot Tendance absent de la page : sorties gelées'); }
+    const bots = E.mode === 'bots' || tend;
     if (bots && e && e.pret === true && e.bots && !B && E.cle) { erreur('décisions des bots illisibles (marché hors liste, id ou mise hors forme) : rien n\'est suivi, ni entrée ni sortie'); alerte('bots', 'décisions des bots illisibles : sorties gelées'); }
     if (!bots) if (E.arme && E.poche !== null && vuPoche !== null && vuPoche !== E.poche) { E.arme = false; noter({ quoi: 'désarmé : la poche tendance a été remise à zéro (rien n\'est vendu)', ok: false }); erreur('poche tendance remise à zéro : désarmé, rien vendu'); garder(); }
     const voulu = !bots && e && e.pret === true ? voulValide(e.voulu) : null;
@@ -588,6 +697,7 @@ function creerReel(dep) {
     if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message, x.inconnu ? 'reseau' : null); } }
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
     if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
+    if (tend && E.cle && TD) { try { await suivreT(TD, E.arme && vuAuto === true && TD.joue === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
     if (bots && E.cle && B) { try { await suivreBots(B, E.arme && vuAuto === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
     if (E.cle && now() - soldesAt >= SOLDE_MS) {
       try { await lireSoldes(true); rateReseau = 0; if (E.errReseau) { E.errReseau = null; garder(); } try { await lirePrix(); } catch (e) {} }
@@ -598,4 +708,4 @@ function creerReel(dep) {
   return { tic, statut, V, occupe: () => enCours };
 }
 
-module.exports = { creerReel, dechiffrer, signature, kid, tronque, MARCHES, CONV, ESSAI_MARCHE, ACTIONS, INFO, V, K_MIN, MISE_MIN, DEMANDE_MAX_MS };
+module.exports = { creerReel, dechiffrer, signature, kid, tronque, MARCHES, CONV, ESSAI_MARCHE, ACTIONS, INFO, V, K_MIN, MISE_MIN, DEMANDE_MAX_MS, PLAN, ARRET_BAISSE };
