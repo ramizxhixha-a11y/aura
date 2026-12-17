@@ -1,3 +1,7 @@
+// [GO PLAN · 17/12/2026] VERSION 20261217a · le RE suit le BOT TENDANCE (Rams 17/12 « Ok go plan ») : pourLanceur remet aussi « tendance » — ce que la poche
+//   js/15 tient en LONG sur les 4 marchés du plan (marché → t0), la part du capital de chaque entrée (q = 1 / σ28 normalisé), et si le RE joue (AUTO et RE en
+//   play : sinon aucun achat, les sorties restent suivies). Dès que l'exécuteur la reçoit, il passe en mode « tendance » (serveur/reel.js) et se désarme :
+//   les textes d'« ARMER » / « désarmer » et le statut disent alors ce que fait le Bot Tendance (même barre « Argent réel · Bitvavo », rien d'ajouté ailleurs).
 // [GO MAN TÉLÉPHONE · 14/12/2026] VERSION 20261214c · ton TÉLÉPHONE achète à la main comme ta tablette (Rams 14/12 02:39). Dans « Argent réel · Bitvavo »
 //   (l'endroit de tous les gestes Bitvavo), la tablette qui a lié la clé voit tes appareils épinglés (serveur/cerveau.json) avec « 📱 Autoriser » / « Retirer » :
 //   un ordre SIGNÉ « reel / autoriser » { k, oui }, revérifié par le lanceur (serveur/reel.js). Les autres appareils lisent s'ils sont autorisés ; la fiche
@@ -25,10 +29,11 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraReel) return;
-  var V = '20261214c', INFO = 'aura8-bitvavo-cle-1';
+  var V = '20261217a', INFO = 'aura8-bitvavo-cle-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   var file = [], FILE_MAX = 8;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
+  var pcs = function (x) { return (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(1).replace('.', ',') + ' %'; };   // [GO PLAN]
   var txt = function (x, n) { return String(x === undefined || x === null ? '' : x).replace(/\s+/g, ' ').slice(0, n || 200); };
   function marche(pair) { try { var c = (typeof COUT_RE_BITVAVO !== 'undefined') ? COUT_RE_BITVAVO[pair] : null; return (c && c[0] !== 'USDC-EUR') ? c[0] : null; } catch (e) { return null; } }
 
@@ -53,6 +58,15 @@
     var o = {}; Object.keys(t.pos).forEach(function (p) { var q = t.pos[p], m = marche(p); if (m && q && q.side === 'long' && isFinite(num(q.t0))) o[m] = num(q.t0); });
     return o;
   }
+  // [GO PLAN · 17/12/2026] le Bot Tendance : les entrées LONG de la poche sur les marchés du plan, leur part du capital ; joue = AUTO et RE en play
+  function tendance(t) {
+    var L = (window._tl && Array.isArray(window._tl.PLAN)) ? window._tl.PLAN : null;
+    if (!L || !t || t.plan !== 1 || !t.pos || typeof t.pos !== 'object') return null;   // plan = 1 : posé par js/18f
+    var o = { voulu: {}, poids: {}, joue: false };
+    L.forEach(function (p) { var q = t.pos[p], m = marche(p); if (m && q && q.side === 'long' && isFinite(num(q.t0)) && num(q.q) > 0 && num(q.q) <= 1) { o.voulu[m] = num(q.t0); o.poids[m] = num(q.q); } });
+    try { o.joue = S.botAutoMode !== false && (typeof _isModeRunning !== 'function' || !!_isModeRunning('real')); } catch (e) { o.joue = false; }
+    return o;
+  }
   function pourLanceur() {
     var t = null; try { t = S.tendance; } catch (e) {}
     var ok = window._stateReady === true && !!t && typeof t === 'object' && t.v === 1 && !!t.pos && typeof t.pos === 'object' && isFinite(num(t.depuis));
@@ -60,6 +74,7 @@
     var o = { v: V, pret: ok, auto: auto, poche: ok ? num(t.depuis) : null, voulu: ok ? voulu(t) : null, ordres: file.splice(0, FILE_MAX) };
     // [GO RE BOTS · 11/12/2026] les décisions des bots du RE (19g) ; l'exécuteur qui les reçoit ne suit plus « poche » ni « voulu »
     try { var b = (window._reBots && typeof window._reBots.pourLanceur === 'function') ? window._reBots.pourLanceur() : null; if (b) { o.bots = b; o.pret = window._stateReady === true; } } catch (e) {}
+    try { if (ok) { var td = tendance(t); if (td) o.tendance = td; } } catch (e) {}   // [GO PLAN]
     return o;
   }
   function statut(st) {
@@ -176,10 +191,11 @@
     essai: function () { var s = st(); envoyer({ action: 'essai' }, 'Bitvavo : essai ' + ((s && s.essaiEur) || 6) + ' €', 'VRAI ORDRE : achat de ' + ((s && s.essaiEur) || 6) + ' € de BTC (marché BTC-EUR) sur ton compte Bitvavo, puis revente aussitôt.\nCoût attendu : quelques centimes (frais 0,25 % × 2 + écart).'); },
     armer: function () {
       var s = st();
-      if (s && s.mode === 'bots') envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo, décidés par les BOTS du RE :\n• ACHAT quand le consensus des bots ouvre un LONG en RE (seuil appris, après les frais Bitvavo de la paire), VENTE quand ils ferment ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = celle des bots, entre ' + ((s && s.miseMin) || 8) + ' et la part d\'une paire (argent libre ÷ 11 à l\'armement), jamais plus que le solde libre ;\n• seulement les décisions APRÈS l\'armement ; 14 achats par jour au plus ;\n• achats seulement en AUTO et RE en play ; ventes décidées par les bots tant que le RE est en play (ton ✕ et « Tout vendre » : toujours) ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
+      if (s && s.mode === 'tendance') envoyer({ action: 'armer', mode: 'tendance' }, 'Bitvavo : ARMER le Bot Tendance', 'VRAIS ordres sur ton compte Bitvavo, décidés par le BOT TENDANCE (go plan) :\n• BTC, ETH, SOL, XRP en USDC : ACHAT quand leur tendance 28 j monte (décidée le lundi), VENTE quand elle se retourne — positions tenues des semaines ;\n• tous tes euros libres sont changés en USDC à l\'armement ;\n• mise = part du risque de la paire (1 / agitation des 28 derniers jours) × le capital, jamais plus que le solde ; une part sous ' + ((s && s.miseMin) || 8) + ' USDC n\'est pas achetée ;\n• seulement les entrées APRÈS l\'armement ; achats seulement en AUTO et RE en play ; sorties suivies chaque semaine, modes en play ou non ;\n• ARRÊT des achats si ton compte Bitvavo tombe sous 51 % de sa valeur à l\'armement (−49 % : la pire baisse jamais mesurée ; un retrait compte aussi : ré-arme après un retrait ou un dépôt) ;\n• les bots n\'achètent plus en réel tant qu\'ils n\'ont rien prouvé ; ne touche pas à tes autres cryptos.\nRejeu 2018-2026 au coût Bitvavo : +408 % (2018-24), pire baisse −41 % ; une année à −27 %. Pas un conseil financier : ta décision.');
+      else if (s && s.mode === 'bots') envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo, décidés par les BOTS du RE :\n• ACHAT quand le consensus des bots ouvre un LONG en RE (seuil appris, après les frais Bitvavo de la paire), VENTE quand ils ferment ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = celle des bots, entre ' + ((s && s.miseMin) || 8) + ' et la part d\'une paire (argent libre ÷ 11 à l\'armement), jamais plus que le solde libre ;\n• seulement les décisions APRÈS l\'armement ; 14 achats par jour au plus ;\n• achats seulement en AUTO et RE en play ; ventes décidées par les bots tant que le RE est en play (ton ✕ et « Tout vendre » : toujours) ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
       else envoyer({ action: 'armer' }, 'Bitvavo : ARMER', 'VRAIS ordres sur ton compte Bitvavo :\n• ACHAT quand la poche tendance entre (LONG), VENTE quand elle sort ;\n• tous les euros et USDC libres (au moins ' + ((s && s.kMin) || 88) + ' €), une part changée en USDC ;\n• mise = argent libre ÷ 11, jamais plus que le solde ;\n• seulement les entrées APRÈS l\'armement, une par paire et par semaine ;\n• achats seulement en AUTO ; sorties suivies TANT QUE l\'EV est en play ;\n• ne touche pas à la main aux cryptos qu\'AURA tient.');
     },
-    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', (st() && st().mode === 'bots') ? 'Plus aucun achat. Les positions déjà achetées restent ; les bots du RE continuent de décider leur vente (RE en play).' : 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
+    desarmer: function () { envoyer({ action: 'desarmer' }, 'Bitvavo : désarmer', (st() && st().mode === 'tendance') ? 'Plus aucun achat. Les positions du Bot Tendance restent ; leur vente suit la tendance (sortie au retournement), ton ✕ et « Tout vendre » : toujours.' : (st() && st().mode === 'bots') ? 'Plus aucun achat. Les positions déjà achetées restent ; les bots du RE continuent de décider leur vente (RE en play).' : 'Plus aucun achat. Les positions déjà achetées restent ; leurs sorties restent suivies tant que l\'EV est en play (la poche tendance ne décide qu\'alors).'); },
     vendre_tout: function () {
       var s = st(), L = s && s.pos ? Object.keys(s.pos) : [];
       envoyer({ action: 'vendre_tout' }, 'Bitvavo : TOUT VENDRE', 'VRAIS ORDRES : vente au marché de tout ce qu\'AURA a acheté, tes achats à la main passés par AURA compris (' + (L.length ? L.join(', ') : 'rien pour l\'instant') + '), puis désarmé.\nTes autres cryptos ne sont pas touchées. Les USDC changés à l\'armement restent en USDC (à revendre en euros dans l\'appli si tu veux).');
@@ -220,8 +236,11 @@
     else {
       ligne(g, s.lie ? '🔑 Clé liée (' + txt(s.empreinte, 8) + '…) · ' + (s.arme ? 'ARMÉ depuis le ' + dt(s.armeAt) + (s.auto === false ? ' · MANU : achats suspendus' : '') : 'désarmé') : '🔑 Aucune clé liée.', s.arme ? 'var(--up)' : '');
       if (s.soldes) ligne(g, '💶 Solde libre : ' + Object.keys(s.soldes).map(function (k) { return k + ' ' + n2(s.soldes[k]); }).join(' · ') + ' (lu le ' + dt(s.soldesAt) + ')');
-      if (s.K) ligne(g, '🎯 Armé avec ' + n2(s.K.eur) + ' € · ' + (s.mode === 'bots' ? 'les BOTS du RE décident achats et ventes · mise par paire : de ' + n2(s.miseMin || 8) + ' à ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—') : 'mise par paire : ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—')));
-      Object.keys(s.pos || {}).forEach(function (m) { var p = s.pos[m]; ligne(g, (p.main === true ? '🎛️ à la main · ' : '📈 bots · ') + m + ' : ' + txt(p.base, 20) + ' achetés ' + n2(p.cout) + ' ' + txt(p.q, 5) + ' le ' + dt(p.t)); });
+      if (s.mode === 'tendance') ligne(g, '📈 Le RE suit le BOT TENDANCE (go plan) : BTC, ETH, SOL, XRP — achat au lundi où la tendance 28 j monte, vente au retournement' + (num(s.Kq) > 0 ? ' · capital ' + n2(s.Kq) + ' USDC' : ' · ré-arme pour lui donner le capital'), 'var(--up)');
+      if (s.mode === 'tendance' && s.K && num(s.K.val) > 0 && num(s.valeur) > 0 && num(s.K.btcEur) > 0 && num(s.btcEur) > 0) ligne(g, '📊 Depuis l\'armement : ton compte ' + pcs(num(s.valeur) / num(s.K.val) - 1) + ' · BTC gardé ' + pcs(num(s.btcEur) / num(s.K.btcEur) - 1) + ' (le chiffre de la semaine du plan)');
+      if (s.arret) ligne(g, '⛔ ARRÊT des achats le ' + dt(s.arret.t) + ' : compte ' + n2(s.arret.val) + ' € pour ' + n2(s.arret.ref) + ' € à l\'armement (plus de −49 %) — à réexaminer ; ré-armer le lève', 'var(--down)');
+      if (s.K) ligne(g, '🎯 Armé avec ' + n2(s.K.eur) + ' € · ' + (s.mode === 'tendance' ? 'part par paire = 1 / agitation 28 j × le capital' : s.mode === 'bots' ? 'les BOTS du RE décident achats et ventes · mise par paire : de ' + n2(s.miseMin || 8) + ' à ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—') : 'mise par paire : ' + (s.mises ? n2(s.mises.USDC) + ' USDC / ' + n2(s.mises.EUR) + ' €' : '—')));
+      Object.keys(s.pos || {}).forEach(function (m) { var p = s.pos[m]; ligne(g, (p.main === true ? '🎛️ à la main · ' : p.tendance === true ? '📈 Bot Tendance · ' : '🤖 bots · ') + m + ' : ' + txt(p.base, 20) + ' achetés ' + n2(p.cout) + ' ' + txt(p.q, 5) + ' le ' + dt(p.t)); });
       if (s.essai) ligne(g, s.essai.ok ? '🧪 Essai du ' + dt(s.essai.t) + ' : acheté ' + n2(s.essai.achat) + ' €, revendu ' + n2(s.essai.revente) + ' € (coût ' + n2(s.essai.cout) + ' €)' : '🧪 Essai raté : ' + txt(s.essai.err, 160), s.essai.ok ? 'var(--up)' : 'var(--down)');
       if (s.err) ligne(g, '⚠ ' + dt(s.err.t) + ' : ' + txt(s.err.m, 240), 'var(--down)');
       if (s.errReseau) ligne(g, '⏳ passager, ' + dt(s.errReseau.t) + ' : ' + txt(s.errReseau.m, 160) + ' (s\'efface au prochain appel réussi)', 'var(--text-muted,#999)');

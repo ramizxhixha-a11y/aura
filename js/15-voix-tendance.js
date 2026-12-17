@@ -1,3 +1,13 @@
+// [GO PLAN · 17/12/2026] VERSION 20261217a · LA POCHE DEVIENT LE BOT TENDANCE DU RE (Rams 17/12 « Ok go plan »). Rejeu rejeu/plan_tendance.py (règle poussée avant
+//   le calcul) : sur BTC, ETH, SOL, XRP (les marchés USDC les moins chers de Bitvavo, 10e6) la tendance 28 j LONG ou rien PASSE (z 2,55 ; 2018-24 +408 % ;
+//   2024-26 +88 %) ; la mise au risque est ADOPTÉE (pire baisse −41 % au lieu de −44 %). Avec S.tendance.plan = 1 (posé une fois par js/18f sur le serveur) :
+//   • univers = PLAN (les 4 paires), quelles que soient les paires de l'EV ; une position hors du plan est fermée à la décision de la semaine ;
+//   • part de chaque entrée q = (n / 4) × (1 / σ) / Σ (1 / σ), σ = écart-type des 28 rendements journaliers (log) avant le lundi (bougies 1 j de Binance,
+//     ouverture = P_d de la porte), n = paires mesurées ; paire sans mesure : 1 / 4 — la règle B du rejeu ; q est gardée sur la position (pos.q) et sert au
+//     résultat de la poche (net × q) et à l'achat réel (serveur/reel.js : q × capital) ;
+//   • décide chaque semaine, modes en play ou non (le RE suit la poche : 19e la remet à l'exécuteur avec les parts ; il n'ACHÈTE que si le RE joue) ;
+//   • la poche reste aussi le JUMEAU de contrôle : même règle sur les mêmes paires, aux prix Binance ; le RE doit faire le même résultat, frais réels en moins.
+//   S.tendance.plan = 0 : la poche d'avant (paires de l'EV, 1 / n) ; les bancs de la poche d'avant la jouent ainsi.
 // [GO TENDANCE RÉELLE 2 · 07/12/2026] VERSION 20261207f · Rams (20:31 « Go tendance réel ») : rebranchée en EV (poche à part, comme avant), sous la forme que le RE pourra jouer au comptant chez Bitvavo — LONG OU RIEN (tendance en baisse → à plat, plus de SHORT) et coût d'un côté = ½ aller-retour Bitvavo de la paire (10e6 _coutRePct). Porte rejeu/tendance_bitvavo.py (07/12) : PASSE. 15b (le compte EV qui suit la poche) reste débranché : l'EV reste aux bots.
 // ═══ [VOIX TENDANCE LONGUE · 07/10/2026] VERSION 20261007a · « Go voix tendance longue » (Rams, 06/10 23:48) ═══
 // POURQUOI : la porte TENDANCE LONGUE (06/10, rejeu/tendance_longue.py, règles figées avant les données) est la première idée qui
@@ -39,7 +49,9 @@
   'use strict';
   if (typeof window === 'undefined' || window._tl) return;
 
-  var TL_V = '20261207f';
+  var TL_V = '20261217a';
+  // [GO PLAN · 17/12/2026] les 4 paires du Bot Tendance (rejeu/plan_tendance.py : marchés USDC de Bitvavo à l'aller-retour ≤ 0,17 %, 10e6 COUT_RE_BITVAVO)
+  var PLAN = ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'XRP/USDT'];
   var DAY = 86400000, WEEK = 7 * DAY, HOUR = 3600000;
   var MON0 = 4 * DAY;                  // lundi 05/01/1970 00:00 UTC
   var LOOK = 28 * DAY;                 // recul figé par la porte (en-tête de rejeu/tendance_longue.py)
@@ -71,7 +83,9 @@
     if (!t.tot || typeof t.tot !== 'object') t.tot = { net: 0, netL: 0, n: 0, win: 0, liq: 0 };
     return t;
   }
+  function planOn(t) { try { t = t || ((typeof S !== 'undefined' && S) ? S.tendance : null); } catch (e) { t = null; } return !!t && t.plan === 1; }   // posé par js/18f (migration unique du serveur)
   function universe() {
+    if (planOn()) return PLAN.slice();   // [GO PLAN] le Bot Tendance : ses 4 paires
     var a = (typeof S !== 'undefined' && S && S.paperRealActivePairs && typeof S.paperRealActivePairs === 'object') ? S.paperRealActivePairs : {};
     return Object.keys(a).filter(function (p) {
       if (!a[p]) return false;
@@ -141,8 +155,9 @@
   }
 
   // ── positions de la poche ──
-  function openPos(t, pair, side, px, w, pW, pL, n) {
+  function openPos(t, pair, side, px, w, pW, pL, n, q) {
     t.pos[pair] = { side: side, w: w, pW: pW, pL: pL, x0: px, t0: now(), n: n, cIn: sideCost(pair), liqChk: Math.ceil(now() / HOUR) * HOUR };
+    if (q > 0 && q <= 1) t.pos[pair].q = q;   // [GO PLAN] part du capital de cette entrée (1 / σ28)
     journal(side === 'long' ? '📈' : '📉', 'Tendance longue · ' + pair + ' ' + side.toUpperCase() + ' ouvert @' + fpx(px) +
       ' · 28 j : ' + pc(pW / pL - 1) + ' · tenu jusqu\'au retournement (poche à part, EV)');
   }
@@ -152,10 +167,11 @@
     var r = liq ? -1 : Math.max(-1, d * (px / p.x0 - 1));
     var c = liq ? 0 : (Number(p.cIn) || 0) + sideCost(pair);
     var net = Math.max(-1, r - c);
-    var n = Math.max(1, Number(p.n) || 1);
+    var n = Math.max(1, Number(p.n) || 1), q = (Number(p.q) > 0 && Number(p.q) <= 1) ? Number(p.q) : 1 / n;   // [GO PLAN] la part de l'entrée, sinon 1 / n
     var h = { p: pair, s: d, w0: p.w, t0: p.t0, x0: p.x0, t1: ts, x1: px, r: r, c: c, net: net, n: n, why: why };
+    if (Number(p.q) > 0) h.q = q;
     t.hist.push(h); if (t.hist.length > HIST_MAX) t.hist.splice(0, t.hist.length - HIST_MAX);
-    t.tot.net += net / n; if (d > 0) t.tot.netL += net / n;
+    t.tot.net += net * q; if (d > 0) t.tot.netL += net * q;
     t.tot.n += 1; if (net > 0) t.tot.win += 1; if (liq) t.tot.liq += 1;
     delete t.pos[pair];
     journal(liq ? '💥' : (net > 0 ? '✅' : '↩'), 'Tendance longue · ' + pair + ' ' + (d > 0 ? 'LONG' : 'SHORT') + ' fermé (' + why + ') @' + fpx(px) +
@@ -192,6 +208,36 @@
   }
   function lastClosed(t, pair) { for (var i = t.hist.length - 1; i >= 0; i--) if (t.hist[i].p === pair) return t.hist[i]; return null; }
 
+  // ── [GO PLAN · 17/12/2026] parts de la semaine : σ28 de chaque paire du plan (29 ouvertures journalières de Binance, w − 28 j → w) ──
+  // Panne réseau : rejetée (la semaine attend, comme les prix) ; série incomplète (paire trop jeune, trou) : σ absente → part 1 / 4 (règle B du rejeu).
+  function sigma(pair, w) {
+    return getJ(API + 'klines?symbol=' + sym(pair) + '&interval=1d&startTime=' + (w - LOOK) + '&limit=29').then(function (a) {
+      if (!Array.isArray(a)) throw new Error('réponse Binance illisible');
+      // la bougie du lundi pas encore chez Binance (1er battement juste après 00:00) : nouvel essai, jamais 1/4 pour toute la semaine (relecture n° 6)
+      if (a.length && Number(a[0][0]) === w - LOOK && Number(a[a.length - 1][0]) < w) throw new Error('bougie 1 j du ' + new Date(w).toISOString().slice(0, 10) + ' pas encore chez Binance');
+      if (a.length !== 29 || Number(a[0][0]) !== w - LOOK || Number(a[28][0]) !== w) return null;   // paire trop jeune, trou : part 1/4
+      var r = [];
+      for (var i = 1; i < 29; i++) { var o0 = parseFloat(a[i - 1][1]), o1 = parseFloat(a[i][1]); if (!(o0 > 0 && o1 > 0)) return null; r.push(Math.log(o1 / o0)); }
+      var m = 0; r.forEach(function (x) { m += x; }); m /= r.length;
+      var v = 0; r.forEach(function (x) { v += (x - m) * (x - m); }); v /= (r.length - 1);
+      var sg = Math.sqrt(v); return (isFinite(sg) && sg > 0) ? sg : null;
+    });
+  }
+  function sigmas(t, w, g) {
+    var o = {}, ch = Promise.resolve();
+    PLAN.forEach(function (p) { ch = ch.then(function () { return sigma(p, w).then(function (x) { o[p] = x; }, function (e) { if (e && e.data) { o[p] = null; return; } throw e; }); }); });
+    return ch.then(function () { if (alive(t, g)) t.sig = { w: w, s: o, at: now() }; });
+  }
+  // part q de la paire pour la semaine w (null : parts pas encore mesurées)
+  function partDe(t, pair, w) {
+    var G = t && t.sig; if (!G || G.w !== w || !G.s) return null;
+    var NP = PLAN.length, inv = 0, nOk = 0;
+    PLAN.forEach(function (p) { var x = Number(G.s[p]); if (x > 0) { inv += 1 / x; nOk++; } });
+    var me = Number(G.s[pair]);
+    if (!(me > 0) || !(inv > 0)) return 1 / NP;
+    return (nOk / NP) * (1 / me) / inv;
+  }
+
   // ── décision de la semaine pour une paire ──
   function decide(t, pair, w, n, g) {
     var pre = (t.pos[pair] && t.pos[pair].side === 'short') ? liqHist(t, pair, g) : Promise.resolve(false);
@@ -223,13 +269,14 @@
       return pxNow(pair).then(function (px) {
         if (!alive(t, g) || t.pos[pair] !== cur) return;   // changé pendant l'attente (liquidation, restauration) : décision reprise au battement suivant
         if (cur) closePos(t, pair, px, now(), want ? 'retournement' : bas);
-        if (want) openPos(t, pair, want, px, w, pW, pL, n);
+        if (want) openPos(t, pair, want, px, w, pW, pL, n, planOn(t) ? partDe(t, pair, w) : null);
         t.dec[pair] = { w: w, s: s, pW: pW, pL: pL, at: now(), px: px, why: cur ? (want ? 'retournement' : bas) : 'ouverture' };
       });
     });
   }
 
   function evRunning() { try { return (typeof _isModeRunning === 'function') ? !!_isModeRunning('paperReal') : false; } catch (e) { return false; } }
+  function reRunning() { try { return (typeof _isModeRunning === 'function') ? !!_isModeRunning('real') : false; } catch (e) { return false; } }   // [GO PLAN] le RE suit la poche
 
   function tick() {
     if (busy && (now() - st.tick) > STALE) { busy = false; gen++; st.err = 'battement abandonné après ' + Math.round(STALE / 60000) + ' min'; st.errAt = now(); }
@@ -246,7 +293,7 @@
       }
     });
     // 2. décision de la semaine (EV en play seulement)
-    st.running = evRunning();
+    st.running = evRunning() || planOn(t);   // [GO PLAN] le Bot Tendance décide TOUJOURS (ses sorties réduisent le risque ; l'exécuteur n'achète que si le RE joue)
     var w = mondayOf(now()), wMax = 0;
     Object.keys(t.dec).forEach(function (p) { if (t.dec[p] && t.dec[p].w > wMax) wMax = t.dec[p].w; });
     if (st.running && w < wMax) { st.err = 'horloge de la tablette avant la semaine déjà décidée : rien de décidé'; st.errAt = now(); }
@@ -257,12 +304,17 @@
         if (t.dec[pair] && t.dec[pair].w === w) return;
         if ((nextTry[pair] || 0) > now()) return;
         chain = chain.then(function () {
-          return pxNow(pair).then(function (px) { if (!alive(t, g)) return; if (t.pos[pair]) closePos(t, pair, px, now(), 'paire retirée de l\'EV'); t.dec[pair] = { w: w, s: null, at: now(), why: 'paire retirée de l\'EV' }; });
+          var hors = planOn(t) ? 'hors des 4 paires du plan' : 'paire retirée de l\'EV';   // [GO PLAN]
+          return pxNow(pair).then(function (px) { if (!alive(t, g)) return; if (t.pos[pair]) closePos(t, pair, px, now(), hors); t.dec[pair] = { w: w, s: null, at: now(), why: hors }; });
         }).catch(function (e) { nextTry[pair] = now() + RETRY; st.err = pair + ' : ' + ((e && e.message) || e); st.errAt = now(); });
       });
+      if (planOn(t) && !(t.sig && t.sig.w === w) && !((nextTry.__sig || 0) > now())) {   // [GO PLAN] les parts de la semaine d'abord
+        chain = chain.then(function () { return sigmas(t, w, g); }).catch(function (e) { nextTry.__sig = now() + RETRY; st.err = 'parts (σ28) : ' + ((e && e.message) || e); st.errAt = now(); });
+      }
       U.forEach(function (pair) {
         chain = chain.then(function () {
           if (t.dec[pair] && t.dec[pair].w === w) return;
+          if (planOn(t) && !t.pos[pair] && !(t.sig && t.sig.w === w)) return;   // [GO PLAN] pas d'OUVERTURE sans les parts de la semaine ; une sortie n'attend pas (relecture n° 7)
           if ((nextTry[pair] || 0) > now()) return;
           if (!alive(t, g)) return;
           return decide(t, pair, w, n, g).catch(function (e) {
@@ -287,7 +339,8 @@
       if (p && px > 0) {
         var d = p.side === 'long' ? 1 : -1;
         var r = Math.max(-1, Math.max(-1, d * (px / p.x0 - 1)) - (Number(p.cIn) || 0) - c1);
-        row.r = r; lat += r / Math.max(1, p.n); if (d > 0) latL += r / Math.max(1, p.n);
+        var q = (Number(p.q) > 0 && Number(p.q) <= 1) ? Number(p.q) : 1 / Math.max(1, p.n);   // [GO PLAN]
+        row.r = r; lat += r * q; if (d > 0) latL += r * q;
       }
       rows.push(row);
     });
@@ -349,7 +402,8 @@
     }
     h += '<div style="padding:4px 14px 10px;font-size:var(--fs-10);color:var(--t3);line-height:1.45">Règle figée par la porte TENDANCE LONGUE (06/10) : ' +
       'signe du prix du lundi 00:00 UTC contre 28 jours avant, tenu jusqu\'au retournement ; pas de stop, pas d\'objectif ; un SHORT est liquidé si le prix double. ' +
-      'Une mise = 1/' + (s.nU || '—') + ' de la poche, non composée : c\'est la mesure de la porte. Depuis le 07/12 : LONG ou rien, au coût Bitvavo de chaque paire (porte du 07/12 : passée, pire baisse −49 %) ; aucune position de ton compte EV ne la suit. Preuve fragile : sans 2020-21, la porte ne passait plus.</div>';   // [GO TENDANCE RÉELLE 2 · 07/12/2026]
+      (planOn() ? 'GO PLAN (17/12) : c\'est le BOT TENDANCE du RE — BTC, ETH, SOL, XRP ; part de chaque entrée = 1 / agitation des 28 jours (rejeu/plan_tendance.py : passé, pire baisse −41 %) ; ton RE l\'achète sur Bitvavo, cette poche est son jumeau de contrôle. ' : '') +
+      (planOn() ? '' : 'Une mise = 1/' + (s.nU || '—') + ' de la poche, non composée : c\'est la mesure de la porte. ') + 'Depuis le 07/12 : LONG ou rien, au coût Bitvavo de chaque paire (porte du 07/12 : passée, pire baisse −49 %) ; aucune position de ton compte EV ne la suit. Preuve fragile : sans 2020-21, la porte ne passait plus.</div>';   // [GO TENDANCE RÉELLE 2 · 07/12/2026]
     if (lastHtml !== h || !g.firstChild) { g.innerHTML = h; lastHtml = h; }
   }
   function toggle() {
@@ -361,7 +415,7 @@
 
   window._tlStatus = st;
   window._tl = { V: TL_V, mondayOf: mondayOf, universe: universe, pxAt: pxAt, pxNow: pxNow, decide: decide, tick: tick, summary: summary,
-    render: render, toggle: toggle, state: T, LOOK: LOOK, WEEK: WEEK };
+    render: render, toggle: toggle, state: T, LOOK: LOOK, WEEK: WEEK, PLAN: PLAN.slice(), sigma: sigma, sigmas: sigmas, partDe: partDe, planOn: planOn };
   window._tlToggle = toggle;
   setInterval(function () { try { tick(); } catch (e) {} }, 60000);
   // [GO ÉCRANS COORDONNÉS · 11/12/2026] barre FERMÉE comprise : ses compteurs (« 0 tenue · +24,2 % ») restaient « — · — » sur le téléphone (*app* 11/12), peints
