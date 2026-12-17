@@ -289,13 +289,13 @@ async function scenario(SRC) {
     F.B.USDC += 100; s = await releve(null, 61000);
     ok('A · jusqu\'au bout, armé compris : la poche tendance (« voulu » SOL) n\'a jamais rien acheté', achats('SOL-USDC') === 0);
     ok('B · dépôt de 100 USDC : le portefeuille monte, les repères du P&L montent du même montant (pas un gain), dit au journal', pres(S.portfolio, pf0 + 100, 1e-6) && pres(S._startPortfolio, st0 + 100, 1e-6) && pres(S.pnlPeriod.todayStartPortfolio, jour0 + 100, 1e-6) && jr(/dépôt sur ton compte Bitvavo/));
-    // désarmer marche de TOUS les appareils de Rams (11/12 06:00 : refusé depuis son téléphone) ; armer, lui, reste à la tablette qui a lié la clé
+    // désarmer marche de TOUS les appareils de Rams (11/12 06:00 : refusé depuis son téléphone) ; armer aussi depuis le 17/12 (go armer partout 2)
     s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })]);
     const armeAvant = s.arme === true;
     s = await releve([await signe(tel, { action: 'desarmer' }, { t: NOW })]);
     ok('A · « Désarmer » depuis le TÉLÉPHONE (autre appareil épinglé) : obéi, plus aucun achat', armeAvant && s.arme === false && !/refusé/.test((s.err && s.err.m) || ''));
     s = await releve([await signe(tel, { action: 'armer' }, { t: NOW }), await signe(tel, { action: 'vendre_tout' }, { t: NOW })]);
-    ok('A · armer ou tout vendre depuis le téléphone : toujours refusés (seule la tablette qui a lié la clé)', s.arme === false && /seule la tablette/.test(s.err.m));
+    ok('A · [GO ARMER PARTOUT 2 · 17/12] armer depuis le téléphone : obéi ; tout vendre : toujours à la tablette qui a lié la clé', s.arme === true && /^vendre_tout refusé : seule la tablette/.test(s.err.m));
     S._re.dem['ETH/USDT'] = { id: 'bmuet0001', m: 'ETH-USDC', t: NOW, mise: 10, pos: decision('bmuet0001', 'ETH/USDT', 10) };
     W.setT(NOW + 250000); B.statut(Object.assign({}, s, { t: NOW + 250000 }));
     ok('B · décision restée sans réponse (ni achat, ni refus) : retirée après 4 min — elle ne bloque pas le RE pour toujours', B.enAttente() === 0 && jr(/sans réponse de l'exécuteur/));

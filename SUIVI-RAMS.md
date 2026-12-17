@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261217b`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261217c`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,7 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
-- **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **EN COURS** · 20261217b : armer obéit aussi aux appareils autorisés par ta tablette (tes 2 GSM le sont) ; *test* 87/87. RESTE : ton ARMER vu sur l'app.
+- **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **EN COURS** · 04:01 « tout appareil que j'utilise peut le faire, point » : 17c : armer de tous tes appareils ; *test* 87/87. RESTE : ton ARMER vu.
 - **S47** · 17/12 02:11 · « Ok go plan » (plan du 17/12 : argent réel = tendance 28 j BTC/ETH/SOL/XRP) → **EN COURS** · étape 1 FAIT (*test* `rejeu/plan_tendance.py` : tendance PASSE, mise 1/σ28 ADOPTÉE, bots conseillers NON). Étape 2 livrée 20261217a (reel.js mode tendance, js/15, 19e/19g, js/18f : EV au jour, EUR/USDT retirée ; relecture : 9 points corrigés). *app* 02:15 UTC : serveur et GSM en 17a, exécuteur « tendance » désarmé. RESTE : tablette 17a, ton ARMER, 1er achat ; fiscal : comptable.
 - **S45** · 16/12 17:32 · « Des ordres encore ouverts. C'est possible de les gérer un par un, étape par étape. » → **EN COURS** · faits : S41, S37, S32, S26, S25, S38 étape 5 ; restent S20 / S23, écrans S9, S8b, S31 ; ton geste : S43, S12, S3, S1b ; bloqués : S42, S30, S21.
 - **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **FAIT** · 20261216a, *app* 16/12 : EV à 4 h ; remplacé le 17/12 par ton « go plan » (S47) : EV au jour (`js/18f`).

@@ -63,11 +63,11 @@ async function scenario(SRC) {
     s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })], 61000);
     ok('A · une tablette d\'avant (ordre « armer » sans le mode du Bot Tendance) : REFUSÉ, recharger l\'app', s.arme === false && s.err && /ancien texte d'armement/.test(s.err.m));
     // [GO ARMER PARTOUT · 17/12] Rams : « je veux pouvoir armer depuis tout appareil que je veux » — ta tablette autorise ton téléphone, il arme
+    // [GO ARMER PARTOUT 2 · 17/12 04:01] Rams : « tout appareil que j'utilise peut le faire, point » — sans autorisation de la tablette
     s = await releve([await signe(tel2, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
-    ok('A · un appareil épinglé NON autorisé par ta tablette ne peut pas armer', s.arme === false && /seule la tablette/.test(s.err.m));
-    s = await releve([await signe(tab, { action: 'autoriser', k: tel.id, oui: true }, { t: NOW })]);
-    s = await releve([await signe(tel, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
-    ok('A · ton TÉLÉPHONE autorisé arme le Bot Tendance', s.arme === true && s.mode === 'tendance');
+    ok('A · ton TÉLÉPHONE (épinglé, jamais autorisé par la tablette) arme le Bot Tendance', s.arme === true && s.mode === 'tendance');
+    s = await releve([await signe(tel, { action: 'vendre_tout' }, { t: NOW })]);
+    ok('A · « Tout vendre » reste à la tablette qui a lié la clé', s.arme === true && /seule la tablette/.test(s.err.m));
     const conv = F.ordres.filter(o => o.market === 'USDC-EUR').pop();
     ok('A · armer le Bot Tendance : tous les euros changés en USDC, capital Kq = USDC libres × 0,995', s.arme === true && F.B.EUR < 1 && conv && pres(s.Kq, F.B.USDC * 0.995, 0.02) && s.mises.EUR === 0);
     ok('A · une décision des bots en mode tendance : REFUSÉE (aucun achat), rendue à la page', achats('ETH-USDC').length === 0 && !S._re.dem['ETH/USDT'] && jr(/NON exécuté.*Bot Tendance/));
@@ -297,7 +297,7 @@ async function partiePoche(S15, S18f, S19e) {
     ['reel', 'pas d\'arrêt sous −49 %', 'if (E.arret) return;', ''],
     ['reel', 'l\'arrêt bloque aussi les sorties', "    let n = 0;\n    if (!E.td || typeof E.td !== 'object') E.td = {};", "    let n = 0;\n    if (E.arret) return;\n    if (!E.td || typeof E.td !== 'object') E.td = {};"],
     ['reel', 'ré-armer ne lève pas l\'arrêt', 'E.pocheDite = null; E.err = null; E.arret = null;', 'E.pocheDite = null; E.err = null;'],
-    ['reel', 'téléphone autorisé : armer refusé (seule la tablette)', " && !(a.action === 'armer' && mainAutorisee(qui))) {", ") {"],
+    ['reel', 'téléphone : armer refusé (seule la tablette)', " && !(a.action === 'armer' && epingleeSure(E.cle.kid))) {", ") {"],
     ['reel', 'tablette d\'avant : armer accepté sans le mode', "if (!a || a.mode !== 'tendance') return erreur(", "if (false) return erreur("],
     ['reel', 'entrée abandonnée après 6 jours (au lieu d\'attendre)', "if (!T.ecart) { T.ecart = true;", "T.n = ESSAIS_MAX; if (!T.ecart) { T.ecart = true;"],
     ['reel', 'poche remise à zéro : la nouvelle poche vend en réel', "if (tend && E.cle && TD && !autreT) {", "if (tend && E.cle && TD) {"],
