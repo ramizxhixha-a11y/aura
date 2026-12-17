@@ -212,7 +212,10 @@
   // Panne réseau : rejetée (la semaine attend, comme les prix) ; série incomplète (paire trop jeune, trou) : σ absente → part 1 / 4 (règle B du rejeu).
   function sigma(pair, w) {
     return getJ(API + 'klines?symbol=' + sym(pair) + '&interval=1d&startTime=' + (w - LOOK) + '&limit=29').then(function (a) {
-      if (!Array.isArray(a) || a.length !== 29 || Number(a[0][0]) !== w - LOOK || Number(a[28][0]) !== w) return null;
+      if (!Array.isArray(a)) throw new Error('réponse Binance illisible');
+      // la bougie du lundi pas encore chez Binance (1er battement juste après 00:00) : nouvel essai, jamais 1/4 pour toute la semaine (relecture n° 6)
+      if (a.length && Number(a[0][0]) === w - LOOK && Number(a[a.length - 1][0]) < w) throw new Error('bougie 1 j du ' + new Date(w).toISOString().slice(0, 10) + ' pas encore chez Binance');
+      if (a.length !== 29 || Number(a[0][0]) !== w - LOOK || Number(a[28][0]) !== w) return null;   // paire trop jeune, trou : part 1/4
       var r = [];
       for (var i = 1; i < 29; i++) { var o0 = parseFloat(a[i - 1][1]), o1 = parseFloat(a[i][1]); if (!(o0 > 0 && o1 > 0)) return null; r.push(Math.log(o1 / o0)); }
       var m = 0; r.forEach(function (x) { m += x; }); m /= r.length;
@@ -311,7 +314,7 @@
       U.forEach(function (pair) {
         chain = chain.then(function () {
           if (t.dec[pair] && t.dec[pair].w === w) return;
-          if (planOn(t) && !(t.sig && t.sig.w === w)) return;   // [GO PLAN] pas de décision sans les parts de la semaine
+          if (planOn(t) && !t.pos[pair] && !(t.sig && t.sig.w === w)) return;   // [GO PLAN] pas d'OUVERTURE sans les parts de la semaine ; une sortie n'attend pas (relecture n° 7)
           if ((nextTry[pair] || 0) > now()) return;
           if (!alive(t, g)) return;
           return decide(t, pair, w, n, g).catch(function (e) {

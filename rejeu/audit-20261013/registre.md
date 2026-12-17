@@ -128,3 +128,11 @@ Fermés le 19/10 : n° 21 (doublon `_OUTILS_TABS`), 22 (module 18 démo), 42 (`j
 
 ## Déplacé d'`ETAT-AURA8.md` le 17/12/2026 (go recherche 1 h / 4 h : l'état court doit le rester) — défaut toujours OUVERT
 | 79 | Une proposition de bot « fermer » validée À LA MAIN sur une position de la voix (04 executePending, `closePosition(id, false)` sans `{ main }`) est refusée et le toast dit « Position introuvable (déjà fermée ?) » — rare : les propositions visent les positions des bots | 04:1925 | c | S |
+
+## Annexe — déplacés de l'ETAT le 17/12/2026 (go plan)
+- **147** (*app* 13/12 12:50 UTC, AA, fiches à 1 s) : cartes paires — MISE $0 / $30, Cycle 50s / 2m, FRAIS EST. différents entre téléphone et tablette (07) ; cause non nommée.
+- **148** (*code*, go cartes AA) : carte paire, le libellé HOLD / BUY / SELL et « Bot suggère … LMSR » lisent la probabilité LMSR (seuils 0,4 / 0,6 à la main, 07:4064), pas la décision des bots (`ps._bd.C`).
+- **149** (*code*, go AA réelle) : AA réelle sans EV ni RE en play → pas de flux Binance, bougies du pas du RE périmées : l'AA garde ses dernières (02 `_bgPairsToWatch`) ; `S.aaReelle = 0` n'est pas sauvé ; bases solides du RE (10e6) : encore les clôtures AA fabriquées d'avant (≤ 20 / paire, ≈ 1 semaine) ; les réelles portent `aaR`.
+- **150** (pas de l'AA) : 15 min sans REST (02 CTX_TFS) → choix biaisé vers 1 h ; 03 `_botAtrPct`, 10h lisent le pas du mode.
+- **153** (relecture, go séances) : stratégies de la chaîne prouvées avant 16b sur des pertes max sans séance (renouvelées avec la fenêtre, EV ≈ 85 j).
+- **154** : agitation (20 bougies closes, 12f) et volCV (08, bougie en cours comprise) décalées d'une bougie (≈ 2 %).

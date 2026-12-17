@@ -339,9 +339,9 @@ function creerReel(dep) {
     }
     return false;
   }
-  async function armer() {
+  async function armer(a) {
     if (!E.cle) return erreur('armer : lie d\'abord ta clé Bitvavo');
-    if (E.mode === 'tendance') return armerT();   // [GO PLAN · 17/12/2026]
+    if (E.mode === 'tendance') return armerT(a);   // [GO PLAN · 17/12/2026]
     const bots = E.mode === 'bots';   // [GO RE BOTS] en mode bots, l'armement ne dépend plus de la poche tendance
     if (!bots && vuPoche === null) return erreur('armer : la poche tendance n\'est pas lisible sur la page du serveur');
     if (!bots) if (E.poche !== null && E.poche !== vuPoche && Object.keys(E.pos).length) return erreur('armer : la poche tendance a été remise à zéro et ' + Object.keys(E.pos).join(', ') + ' reste(nt) acheté(s) — « Tout vendre » d\'abord (sinon la nouvelle poche les revendrait)');
@@ -362,7 +362,10 @@ function creerReel(dep) {
   }
   // [GO PLAN · 17/12/2026] armer pour le Bot Tendance : ses 4 marchés sont en USDC — tout l'argent libre y passe (euros → USDC) ; capital Kq = USDC libres
   // (moins la marge des frais) + ce que coûtent les positions du Bot Tendance déjà tenues ; l'arrêt est levé (nouvelle référence : le compte à l'armement)
-  async function armerT() {
+  async function armerT(a) {
+    // l'ordre signé dit ce que la tablette a montré : une tablette d'avant 20261217a montre le texte de la poche (÷ 11, une part en USDC) — refusé (relecture n° 8)
+    if (!a || a.mode !== 'tendance') return erreur('armer refusé : ta tablette montre encore l\'ancien texte d\'armement — recharge l\'app (version 20261217a), puis ARMER le Bot Tendance');
+    if (vuPoche === null) return erreur('armer : la poche du Bot Tendance n\'est pas lisible sur la page du serveur');
     try {
       await lireSoldes(true);
       const px = await prix(CONV);
@@ -375,7 +378,7 @@ function creerReel(dep) {
       try { await lirePrix(); } catch (e) {}
       if (valeurEur() === null) return erreur('armer : prix Bitvavo illisibles — la valeur du compte (référence de l\'arrêt) est inconnue : réessaie dans une minute');
       // le chiffre de la semaine (plan, point 4) : le compte depuis l'armement contre « acheter du BTC et le garder » — prix BTC-EUR de Bitvavo à l'armement
-      E.K = { eur: r2(K), val: valeurEur(), t: now(), btcEur: prixBv && num(prixBv['BTC-EUR']) > 0 ? num(prixBv['BTC-EUR']) : null }; E.arme = true; E.armeAt = now(); E.poche = null; E.err = null; E.arret = null;
+      E.K = { eur: r2(K), val: valeurEur(), t: now(), btcEur: prixBv && num(prixBv['BTC-EUR']) > 0 ? num(prixBv['BTC-EUR']) : null }; E.arme = true; E.armeAt = now(); E.poche = vuPoche; E.pocheDite = null; E.err = null; E.arret = null;   // E.poche : la poche de l'armement (garde « poche remise à zéro »)
       noter({ quoi: 'armé pour le Bot Tendance', ok: true, K: r2(K), Kq: r2(E.Kq) }); garder(); return true;
     } catch (e) { return erreur('armer : ' + e.message); }
   }
@@ -499,7 +502,7 @@ function creerReel(dep) {
     await lireSoldes(false);
     if (!prixBv || now() - prixAt > SOLDE_MS) { try { await lirePrix(); } catch (e) {} }
     const v = valeurEur(), ref = E.K && num(E.K.val) > 0 ? num(E.K.val) : NaN;
-    if (v === null) return;
+    if (v === null) { if (PLAN.some(m => typeof TD.voulu[m] === 'number' && !E.pos[m])) erreur('valeur du compte illisible (prix Bitvavo) : aucun achat du Bot Tendance tant qu\'elle ne l\'est pas', 'reseau'); return; }
     if (!E.arret && v !== null && ref > 0 && v < ref * (1 - ARRET_BAISSE)) {
       E.arret = { t: now(), val: v, ref };
       const mm = 'ARRÊT du Bot Tendance : le compte vaut ' + v + ' € pour ' + ref + ' € à l\'armement (plus de −' + Math.round(ARRET_BAISSE * 100) + ' %, la pire baisse jamais mesurée) — plus aucun achat, à réexaminer ; les sorties continuent';
@@ -513,7 +516,7 @@ function creerReel(dep) {
       const T0 = E.tentes[m]; if (T0 && T0.inconnu) continue;     // un achat encore à trancher n'est jamais doublé
       const T = (T0 && T0.tendance === true && T0.t0 === t0) ? T0 : (E.tentes[m] = { t0, n: 0, t: 0, tendance: true });
       if (T.n >= ESSAIS_MAX || now() - T.t < ESSAI_ECART_MS) continue;
-      if (E.entrees[m] && now() < E.entrees[m] + ENTREE_ECART_MS) { T.n = ESSAIS_MAX; erreur('entrée ' + m + ' refusée : déjà une entrée il y a moins de 6 jours (la tendance décide une fois par semaine)'); garder(); continue; }
+      if (E.entrees[m] && now() < E.entrees[m] + ENTREE_ECART_MS) { if (!T.ecart) { T.ecart = true; erreur('entrée ' + m + ' en attente : un achat il y a moins de 6 jours (la tendance décide une fois par semaine) — achetée quand les 6 jours seront passés'); garder(); } continue; }   // attend, n'abandonne pas (relecture n° 3)
       const q = num(TD.poids[m]), Kq = num(E.Kq);
       let pris = 0; Object.keys(E.pos).forEach(k => { if (E.pos[k].tendance === true) pris += num(E.pos[k].w) || 0; });
       await lireSoldes(false);
@@ -697,7 +700,11 @@ function creerReel(dep) {
     if (E.cle && Object.keys(E.tentes).some(m => E.tentes[m] && E.tentes[m].inconnu)) { try { await trancher(); } catch (x) { erreur('issue inconnue : ' + x.message, x.inconnu ? 'reseau' : null); } }
     const memePoche = E.poche !== null && vuPoche !== null && vuPoche === E.poche;   // poche remise à zéro (ou jamais armé) : aucune vente automatique
     if (E.cle && voulu && memePoche) { try { await suivre(voulu, E.arme && vuAuto === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
-    if (tend && E.cle && TD) { try { await suivreT(TD, E.arme && vuAuto === true && TD.joue === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
+    // [GO PLAN] la poche n'est plus celle de l'armement (sauvegarde restaurée, poche refaite) : désarmé, RIEN vendu ni acheté — ses positions attendent ton ✕ ou
+    // « Tout vendre », ou un nouvel armement (relecture n° 1 : sinon la nouvelle poche vendrait en réel ce qu'elle ne tient pas)
+    const autreT = tend && E.poche !== null && vuPoche !== null && vuPoche !== E.poche;
+    if (autreT && E.cle && (E.arme || Object.keys(E.pos).some(m => E.pos[m] && E.pos[m].tendance === true)) && !E.pocheDite) { E.arme = false; E.pocheDite = vuPoche; noter({ quoi: 'Bot Tendance : la poche a été remise à zéro — désarmé, rien vendu (ton ✕, « Tout vendre » ou ré-armer)', ok: false }); erreur('poche du Bot Tendance remise à zéro : désarmé, rien vendu'); alerte('tendancePoche', 'poche du Bot Tendance remise à zéro : désarmé, sorties gelées'); garder(); }
+    if (tend && E.cle && TD && !autreT) { try { await suivreT(TD, E.arme && vuAuto === true && TD.joue === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
     if (bots && E.cle && B) { try { await suivreBots(B, E.arme && vuAuto === true); } catch (x) { erreur(x.message, x.inconnu ? 'reseau' : null); } }
     if (E.cle && now() - soldesAt >= SOLDE_MS) {
       try { await lireSoldes(true); rateReseau = 0; if (E.errReseau) { E.errReseau = null; garder(); } try { await lirePrix(); } catch (e) {} }

@@ -43,7 +43,8 @@ async function scenario(SRC) {
     const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: (n, m) => alertes.push(m), http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
     const W = monde(SRC, NOW), B = W.B, S = W.S;
     const jr = re => S.chainLog.some(l => re.test(l.desc));
-    const releve = async (ordres, dt) => { NOW += dt || 5000; W.setT(NOW); const o = { pret: true, auto, poche: 1, voulu: {}, bots: B.pourLanceur(), ordres: ordres || [] }; if (tdP) o.tendance = tdP; const st = await R.tic(o); S.reelBitvavo = st; B.statut(st); return st; };
+    let poche = 1;
+    const releve = async (ordres, dt) => { NOW += dt || 5000; W.setT(NOW); const o = { pret: true, auto, poche, voulu: {}, bots: B.pourLanceur(), ordres: ordres || [] }; if (tdP) o.tendance = tdP; const st = await R.tic(o); S.reelBitvavo = st; B.statut(st); return st; };
     const achats = m => F.ordres.filter(o => o.market === m && o.side === 'buy'), ventes = m => F.ordres.filter(o => o.market === m && o.side === 'sell');
     const P19 = page19e('ecran', {});
     // mise en route : clé liée, armé en mode bots (l'état du serveur au 17/12)
@@ -60,6 +61,8 @@ async function scenario(SRC) {
     const dF = { id: 'bforce01', pair: 'ETH/USDT', side: 'long', entryPrice: 3000, openedAt: 1, amount: 1, stakeUsdt: 20, levBorrowed: 0, _levCash: 0, totalExposure: 20, auto: true, tp: null, sl: null, _reservedAmount: 0, conviction: 0.6, _openReason: 'x', _openAgents: [], _votes: {} };
     S._re.dem['ETH/USDT'] = { id: 'bforce01', m: 'ETH-USDC', t: NOW, mise: 20, pos: dF };   // une décision des bots forcée (page fautive)
     s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })], 61000);
+    ok('A · une tablette d\'avant (ordre « armer » sans le mode du Bot Tendance) : REFUSÉ, recharger l\'app', s.arme === false && s.err && /ancien texte d'armement/.test(s.err.m));
+    s = await releve([await signe(tab, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
     const conv = F.ordres.filter(o => o.market === 'USDC-EUR').pop();
     ok('A · armer le Bot Tendance : tous les euros changés en USDC, capital Kq = USDC libres × 0,995', s.arme === true && F.B.EUR < 1 && conv && pres(s.Kq, F.B.USDC * 0.995, 0.02) && s.mises.EUR === 0);
     ok('A · une décision des bots en mode tendance : REFUSÉE (aucun achat), rendue à la page', achats('ETH-USDC').length === 0 && !S._re.dem['ETH/USDT'] && jr(/NON exécuté.*Bot Tendance/));
@@ -134,11 +137,24 @@ async function scenario(SRC) {
     s = await releve(); s = await releve(null, 61000);
     ok('A · ARRÊT : les sorties continuent (XRP vendu à la sortie de sa tendance)', ventes('XRP-USDC').length === 1 && !s.pos['XRP-USDC']);
     F.B.USDC += 100;
-    s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })], 61000);
+    s = await releve([await signe(tab, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
     ok('A · ré-armer lève l\'arrêt (nouvelle référence)', s.arme === true && !s.arret);
     tdP = { voulu: { 'SOL-USDC': NOW + 1000 }, poids: { 'SOL-USDC': 0.2 }, joue: true };
     s = await releve(null, 2000);
     ok('A · après ré-armement : la nouvelle entrée est achetée', achats('SOL-USDC').length === 1 && s.pos['SOL-USDC'] && s.pos['SOL-USDC'].tendance === true);
+    // 6 jours : une nouvelle entrée moins de 6 jours après un achat ATTEND, puis est achetée (jamais abandonnée)
+    const nS = achats('SOL-USDC').length;
+    tdP = { voulu: {}, poids: {}, joue: true }; s = await releve(); s = await releve(null, 61000);
+    const t4 = NOW + 1000; tdP = { voulu: { 'SOL-USDC': t4 }, poids: { 'SOL-USDC': 0.2 }, joue: true };
+    s = await releve(null, 2000);
+    ok('A · nouvelle entrée SOL moins de 6 jours après l\'achat précédent : en attente (dit), pas achetée', achats('SOL-USDC').length === nS && s.err && /en attente/.test(s.err.m));
+    s = await releve(null, 6 * 86400000);
+    ok('A · … puis achetée quand les 6 jours sont passés (jamais abandonnée)', achats('SOL-USDC').length === nS + 1 && s.pos['SOL-USDC'] && s.pos['SOL-USDC'].tendance === true);
+    // poche remise à zéro (sauvegarde restaurée) : désarmé, rien vendu
+    const vSOL = ventes('SOL-USDC').length;
+    poche = 2; tdP = { voulu: {}, poids: {}, joue: true };
+    s = await releve(); s = await releve(null, 61000);
+    ok('A · poche remise à zéro : désarmé, la position SOL n\'est PAS vendue, dit', s.arme === false && ventes('SOL-USDC').length === vSOL && s.pos['SOL-USDC'] && s.journal.some(j => /poche a été remise à zéro/.test(j.quoi)));
     ok('A · les 0,01 BTC de Rams jamais touchés', F.B.BTC >= 0.01 - 1e-8);
   } finally { try { fs.rmSync(ETAT, { recursive: true, force: true }); } catch (e) {} Object.assign(PX, PX0); }
   return C;
@@ -177,6 +193,12 @@ async function partiePoche(S15, S18f, S19e) {
     for (const p of Object.keys(L.q)) { const q = c2._tl.partDe(S2.tendance, p, L.w); ecart = Math.max(ecart, Math.abs(q - L.q[p])); if (!(Math.abs(q - L.q[p]) < 1e-9)) toutes = false; }
   }
   ok('C · parts de la poche = règle B du rejeu sur ' + FX.lundis.length + ' lundis réels (paire pas encore cotée : 1/4 ; écart max ' + ecart.toExponential(1) + ')', toutes);
+  {   // la bougie du lundi pas encore chez Binance : erreur (nouvel essai), jamais 1/4 pour la semaine
+    const L = FX.lundis[2], S2 = { tendance: { v: 1, plan: 1, pos: {}, dec: {}, hist: [], tot: null } };
+    const c2 = poche(S15, S2, {}, url => { const u = new URL(url), pair = u.searchParams.get('symbol').replace('USDT', '/USDT'), st = +u.searchParams.get('startTime'); return L.opens[pair].slice(0, 28).map((x, i) => [st + i * 86400000, String(x), '0', '0', '0', '0']); });
+    let err = null; try { await c2._tl.sigmas(S2.tendance, L.w, 0); } catch (e) { err = e; }
+    ok('C · la bougie 1 j du lundi absente chez Binance : la semaine réessaie (aucune part posée), pas 1/4 en silence', !!err && /pas encore chez Binance/.test(err.message) && !S2.tendance.sig);
+  }
   const S3 = { tendance: { v: 1, plan: 1, pos: {}, dec: {}, hist: [], tot: null } };
   const c3 = poche(S15, S3, {}, () => []);
   ok('C · parts pas encore mesurées pour la semaine : aucune (la semaine attend)', c3._tl.partDe(S3.tendance, 'BTC/USDT', FX.lundis[0].w) === null);
@@ -269,7 +291,11 @@ async function partiePoche(S15, S18f, S19e) {
     ['reel', 'issue inconnue : la position perd sa marque', "if (T.tendance) { E.pos[m].tendance = true; E.pos[m].w = num(T.w) || 0;", "if (false) { E.pos[m].tendance = true; E.pos[m].w = num(T.w) || 0;"],
     ['reel', 'pas d\'arrêt sous −49 %', 'if (E.arret) return;', ''],
     ['reel', 'l\'arrêt bloque aussi les sorties', "    let n = 0;\n    if (!E.td || typeof E.td !== 'object') E.td = {};", "    let n = 0;\n    if (E.arret) return;\n    if (!E.td || typeof E.td !== 'object') E.td = {};"],
-    ['reel', 'ré-armer ne lève pas l\'arrêt', 'E.poche = null; E.err = null; E.arret = null;', 'E.poche = null; E.err = null;'],
+    ['reel', 'ré-armer ne lève pas l\'arrêt', 'E.pocheDite = null; E.err = null; E.arret = null;', 'E.pocheDite = null; E.err = null;'],
+    ['reel', 'tablette d\'avant : armer accepté sans le mode', "if (!a || a.mode !== 'tendance') return erreur(", "if (false) return erreur("],
+    ['reel', 'entrée abandonnée après 6 jours (au lieu d\'attendre)', "if (!T.ecart) { T.ecart = true;", "T.n = ESSAIS_MAX; if (!T.ecart) { T.ecart = true;"],
+    ['reel', 'poche remise à zéro : la nouvelle poche vend en réel', "if (tend && E.cle && TD && !autreT) {", "if (tend && E.cle && TD) {"],
+    ['15', 'bougie du lundi manquante : 1/4 pour la semaine', "if (a.length && Number(a[0][0]) === w - LOOK && Number(a[a.length - 1][0]) < w) throw new Error(", "if (false) throw new Error("],
     ['reel', 'page muette sur le Bot Tendance : rien dit', "if (tend && e && e.pret === true && !e.tendance && E.cle && Object.keys(E.pos)", "if (false && e && e.pret === true && !e.tendance && E.cle && Object.keys(E.pos)"],
     ['19g', 'une protection vend la position du Bot Tendance', "if (pos._voix === 'tendance' && !(x3.voix === true || x3.urgence === true || x3.solvabilite === true || x3.main === true)) return true;", ''],
     ['19g', 'position du Bot Tendance née comme une position des bots', "if (tend) { p.auto = false; p._voix = 'tendance'; p._votes = {}; }", '', "return { id: String(b.id), pair: pair, side: 'long', auto: false, tp: null, sl: null, conviction: 0, _openAgents: [], _votes: {}, _voix: 'tendance',", "return { id: String(b.id), pair: pair, side: 'long', auto: true, tp: null, sl: null, conviction: 0, _openAgents: [], _votes: { x: 1 }, _voixX: 'tendance',"],

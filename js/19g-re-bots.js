@@ -2,7 +2,8 @@
 //   (serveur/reel.js) : les bots n'achètent plus en réel (peutOuvrir le dit, aucune demande) ; une position achetée par le Bot Tendance (statut.pos[m].tendance)
 //   naît dans le RE comme une position de la voix tendance (_voix 'tendance', auto:false, comme 15b) : ni TP, ni SL, ni perte max, ni trailing, ni sortie des
 //   bots — 02 closePosition et vendre() ci-dessous la leur refusent ; la ferment : sa sortie de tendance (vendue par l'exécuteur, close ici { voix } au net
-//   RÉEL, sans juge), ton ✕ / « tout fermer » ({ main }), l'Urgence ({ urgence }), « jamais sous zéro » ({ solvabilite }). Fiscal : spéculatif (16, la voix).
+//   RÉEL, sans juge), ton ✕ / « tout fermer » ({ main }), l'Urgence et le Bunker s'il est réglé pour fermer ({ urgence }, comme 15b), « jamais sous zéro »
+//   ({ solvabilite }). Fiscal : spéculatif (16, la voix).
 // [GO MAN RÉEL · 12/12/2026] VERSION 20261212a · TON ACHAT À LA MAIN EN RE = UN VRAI ORDRE BITVAVO, SÉPARÉ DES ACHATS D'AURA (Rams 07/12 : « les achats AUTO
 //   d'AURA et mes achats manuels sont deux choses différentes » ; 12/12 « go MAN réel »). La fiche MAN de ta tablette envoie un ordre SIGNÉ « reel / acheter »
 //   (19e) ; sur la page du serveur, demanderMain() note ta fiche (mise, objectif, stop, consignes) dans w._re.main — JAMAIS dans les décisions des bots remises
