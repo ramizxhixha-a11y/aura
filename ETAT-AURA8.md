@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 17/12 01:08 UTC, avant go plan : serveur et exécuteur en 16b, 0 erreur ; RE ARMÉ en mode bots, 218,34 €, 0 position ; poche tendance 0 position ; GSM 16b, tablette 14c)
+## 1. L'app (*app* 17/12 02:15 UTC : serveur, exécuteur et GSM en 17a, 79 scripts ; exécuteur mode « tendance », DÉSARMÉ (à ré-armer), 218 € ; EV au jour ; plan = 1 ; tablette 14c)
 - **go plan** (20261217a, S47) : le RE suit le **Bot Tendance**. `serveur/reel.js` mode « tendance » : bascule = DÉSARMÉ ; ARMER (ordre signé avec `mode: 'tendance'`, tablette 17a) = tout en USDC, capital Kq ; achat armé + AUTO + RE en play, entrée de la poche après l'armement, une fois ; mise q × Kq (q = 1/σ28 normalisé, ≤ ce que laissent les autres) ; vente à la sortie de tendance ; ARRÊT des achats sous 51 % de la valeur à l'armement ; poche remise à zéro → désarmé, rien vendu ; achats des bots refusés. `js/15` : poche sur BTC/ETH/SOL/XRP (`S.tendance.plan = 1`, posé par `js/18f`), décide chaque semaine, jumeau de contrôle. 19e : relève `tendance` ; 19g : positions `_voix` (ni bots ni protections ne vendent ; ✕, Urgence, Bunker oui). `js/18f` : EV au jour, EUR/USDT retirée de l'EV et du RE. *test* `banc-plan.js` 84/84 ; rejeu `rejeu/plan_tendance.py` (A PASSE z 2,55, B ADOPTÉE, C NON). Revenir : `S.tendance.plan = 0` après « Tout vendre ».
 - **go séances lecture** (20261216b, S38) : `js/12f` — agitation de la séance → objectif, stop, perte max, mise. Aucun gain prouvé. `S.bdSeances.on = 0`.
 - **go EV 4 h** (20261216a, S44) : `js/18e` — remplacé par go plan (`js/18f` : EV au jour).
