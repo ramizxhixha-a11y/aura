@@ -35,12 +35,12 @@ async function scenario(SRC) {
   delete require.cache[require.resolve(SRC.reel)];
   const M = require(SRC.reel), C = [], ok = (n, v) => C.push([n, !!v]);
   const ETAT = fs.mkdtempSync(path.join(os.tmpdir(), 'plan-')), CLE = 'a1b2c3' + 'd'.repeat(58), SECRET = 'e'.repeat(128);
-  const srv = await clesServeur(), tab = await tablette();
+  const srv = await clesServeur(), tab = await tablette(), tel = await tablette(), tel2 = await tablette();   // tel : ton téléphone (autorisé), tel2 : un autre appareil épinglé (pas autorisé)
   const F = fauxBitvavo(CLE, SECRET, { EUR: 110, BTC: 0.01 });   // 0,01 BTC à Rams AVANT AURA : jamais touchés
   let NOW = Date.UTC(2026, 11, 21, 0, 10, 0), auto = true, tdP = null;
   const alertes = [];
   try {
-    const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: (n, m) => alertes.push(m), http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }] });
+    const R = M.creerReel({ ETAT, CODE: ROOT, now: () => NOW, journal: () => {}, signaler: (n, m) => alertes.push(m), http: F.http, clePrivee: () => srv.priv, cles: () => [{ id: tab.id, jwk: tab.jwk }, { id: tel.id, jwk: tel.jwk }, { id: tel2.id, jwk: tel2.jwk }] });
     const W = monde(SRC, NOW), B = W.B, S = W.S;
     const jr = re => S.chainLog.some(l => re.test(l.desc));
     let poche = 1;
@@ -62,7 +62,12 @@ async function scenario(SRC) {
     S._re.dem['ETH/USDT'] = { id: 'bforce01', m: 'ETH-USDC', t: NOW, mise: 20, pos: dF };   // une décision des bots forcée (page fautive)
     s = await releve([await signe(tab, { action: 'armer' }, { t: NOW })], 61000);
     ok('A · une tablette d\'avant (ordre « armer » sans le mode du Bot Tendance) : REFUSÉ, recharger l\'app', s.arme === false && s.err && /ancien texte d'armement/.test(s.err.m));
-    s = await releve([await signe(tab, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
+    // [GO ARMER PARTOUT · 17/12] Rams : « je veux pouvoir armer depuis tout appareil que je veux » — ta tablette autorise ton téléphone, il arme
+    s = await releve([await signe(tel2, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
+    ok('A · un appareil épinglé NON autorisé par ta tablette ne peut pas armer', s.arme === false && /seule la tablette/.test(s.err.m));
+    s = await releve([await signe(tab, { action: 'autoriser', k: tel.id, oui: true }, { t: NOW })]);
+    s = await releve([await signe(tel, { action: 'armer', mode: 'tendance' }, { t: NOW })], 61000);
+    ok('A · ton TÉLÉPHONE autorisé arme le Bot Tendance', s.arme === true && s.mode === 'tendance');
     const conv = F.ordres.filter(o => o.market === 'USDC-EUR').pop();
     ok('A · armer le Bot Tendance : tous les euros changés en USDC, capital Kq = USDC libres × 0,995', s.arme === true && F.B.EUR < 1 && conv && pres(s.Kq, F.B.USDC * 0.995, 0.02) && s.mises.EUR === 0);
     ok('A · une décision des bots en mode tendance : REFUSÉE (aucun achat), rendue à la page', achats('ETH-USDC').length === 0 && !S._re.dem['ETH/USDT'] && jr(/NON exécuté.*Bot Tendance/));
@@ -292,6 +297,7 @@ async function partiePoche(S15, S18f, S19e) {
     ['reel', 'pas d\'arrêt sous −49 %', 'if (E.arret) return;', ''],
     ['reel', 'l\'arrêt bloque aussi les sorties', "    let n = 0;\n    if (!E.td || typeof E.td !== 'object') E.td = {};", "    let n = 0;\n    if (E.arret) return;\n    if (!E.td || typeof E.td !== 'object') E.td = {};"],
     ['reel', 'ré-armer ne lève pas l\'arrêt', 'E.pocheDite = null; E.err = null; E.arret = null;', 'E.pocheDite = null; E.err = null;'],
+    ['reel', 'téléphone autorisé : armer refusé (seule la tablette)', " && !(a.action === 'armer' && mainAutorisee(qui))) {", ") {"],
     ['reel', 'tablette d\'avant : armer accepté sans le mode', "if (!a || a.mode !== 'tendance') return erreur(", "if (false) return erreur("],
     ['reel', 'entrée abandonnée après 6 jours (au lieu d\'attendre)', "if (!T.ecart) { T.ecart = true;", "T.n = ESSAIS_MAX; if (!T.ecart) { T.ecart = true;"],
     ['reel', 'poche remise à zéro : la nouvelle poche vend en réel', "if (tend && E.cle && TD && !autreT) {", "if (tend && E.cle && TD) {"],
