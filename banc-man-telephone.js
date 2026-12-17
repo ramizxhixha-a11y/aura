@@ -116,9 +116,10 @@ async function scenario(SRC) {
     ok('A · l\'AUTRE téléphone (pas autorisé) n\'achète toujours pas', F.ordres.length === n0 && /seule la tablette/.test(s.refus[x.id].pourquoi));
     for (const act of ['essai', 'vendre_tout', 'oublier']) { s = (await ordre(tel, { action: act })).s; }
     ok('A · autorisé : essai, tout vendre, oublier restent refusés au téléphone', F.ordres.length === n0 && s.lie === true && s.pos['BTC-USDC'] && /seule la tablette/.test(s.err.m));
-    { const aTel2 = (await ordre(tel2, { action: 'armer' })).s; ok('A · [GO ARMER PARTOUT] un téléphone NON autorisé ne peut pas armer', aTel2.arme === false && /seule la tablette/.test(aTel2.err.m)); }
+    s = (await ordre(tel2, { action: 'armer' })).s;
+    ok('A · [GO ARMER PARTOUT 2, Rams 17/12 04:01 « tout appareil que j\'utilise peut le faire, point »] un téléphone épinglé NON autorisé arme', s.arme === true && s.journal.some(j => j.quoi === 'armé'));
     s = (await ordre(tel, { action: 'armer' })).s;
-    ok('A · [GO ARMER PARTOUT 17/12, Rams « je veux pouvoir armer depuis tout appareil que je veux »] le téléphone AUTORISÉ arme', s.arme === true && s.journal.some(j => j.quoi === 'armé'));
+    ok('A · le téléphone autorisé arme aussi', s.arme === true);
     s = (await ordre(tel, { action: 'desarmer' })).s;
     ok('A · désarmer marche toujours de tous tes appareils (rien changé)', s.journal.some(j => j.quoi === 'désarmé'));
 

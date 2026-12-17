@@ -1,4 +1,4 @@
-// [GO ARMER PARTOUT · 17/12/2026] VERSION 20261217b · un appareil autorisé par ta tablette (📱 Autoriser) peut aussi ARMER (Rams 17/12 03:27) : textes dits.
+// [GO ARMER PARTOUT 2 · 17/12/2026] VERSION 20261217c · ARMER et désarmer : de TOUS tes appareils (Rams 17/12 04:01) ; 📱 Autoriser ne concerne que les achats à la main.
 // [GO PLAN · 17/12/2026] VERSION 20261217a · le RE suit le BOT TENDANCE (Rams 17/12 « Ok go plan ») : pourLanceur remet aussi « tendance » — ce que la poche
 //   js/15 tient en LONG sur les 4 marchés du plan (marché → t0), la part du capital de chaque entrée (q = 1 / σ28 normalisé), et si le RE joue (AUTO et RE en
 //   play : sinon aucun achat, les sorties restent suivies). Dès que l'exécuteur la reçoit, il passe en mode « tendance » (serveur/reel.js) et se désarme :
@@ -30,7 +30,7 @@
 (function () {
   'use strict';
   if (typeof window === 'undefined' || window._auraReel) return;
-  var V = '20261217b', INFO = 'aura8-bitvavo-cle-1';
+  var V = '20261217c', INFO = 'aura8-bitvavo-cle-1';
   var role = (window.__AURA_ROLE === 'serveur') ? 'serveur' : 'ecran';
   var file = [], FILE_MAX = 8;
   var num = function (x) { var v = typeof x === 'number' ? x : parseFloat(x); return isFinite(v) ? v : NaN; };
@@ -183,7 +183,7 @@
   function autoriser(k, oui, nom) {
     if (!/^[0-9a-f]{16}$/.test(String(k)) || typeof oui !== 'boolean') return false;
     return oui
-      ? envoyer({ action: 'autoriser', k: String(k), oui: true }, '📱 Autoriser « ' + txt(nom, 40) + ' » à acheter à la main', 'Cet appareil (code ' + k + ') pourra ACHETER à la main avec ton vrai argent Bitvavo, par sa fiche MAN en RE, comme cette tablette.\nMêmes gardes : mise d\'au moins ' + n2((st() && st().miseMin) || 8) + ', jamais plus que le solde libre, une position par paire, 14 achats à la main par jour.\nIl pourra aussi ARMER. Essai, Tout vendre, lier et oublier restent à cette tablette. Retirable ici à tout moment.')
+      ? envoyer({ action: 'autoriser', k: String(k), oui: true }, '📱 Autoriser « ' + txt(nom, 40) + ' » à acheter à la main', 'Cet appareil (code ' + k + ') pourra ACHETER à la main avec ton vrai argent Bitvavo, par sa fiche MAN en RE, comme cette tablette.\nMêmes gardes : mise d\'au moins ' + n2((st() && st().miseMin) || 8) + ', jamais plus que le solde libre, une position par paire, 14 achats à la main par jour.\nEssai, Tout vendre, lier et oublier restent à cette tablette (armer et désarmer : tous tes appareils). Retirable ici à tout moment.')
       : envoyer({ action: 'autoriser', k: String(k), oui: false }, '📱 Retirer les achats de « ' + txt(nom, 40) + ' »', 'Cet appareil (code ' + k + ') ne pourra plus acheter à la main. Ses positions déjà achetées restent ; il peut toujours les fermer (✕) et désarmer.');
   }
   var IP = function () { var s = st(); return (s && s.ip) || 'du serveur (affichée ici dès que le serveur répond)'; };
@@ -267,12 +267,12 @@
     var z = document.createElement('div'); z.style.marginTop = '8px'; g.appendChild(z);
     ligne(z, '📱 Achats à la main avec ton vrai argent', '');
     if (!moi) { ligne(z, 'Code de cet appareil pas encore lu…', 'var(--text-muted,#999)'); return; }
-    if (moi !== s.lieePar) { ligne(z, M.indexOf(moi) >= 0 ? '✅ Cet appareil achète à la main et peut ARMER (autorisé par ta tablette).' : '⛔ Cet appareil n\'achète pas à la main : autorise-le ici, sur la tablette qui a lié la clé (code ' + s.lieePar + ').', M.indexOf(moi) >= 0 ? 'var(--up)' : 'var(--text-muted,#999)'); return; }
+    if (moi !== s.lieePar) { ligne(z, M.indexOf(moi) >= 0 ? '✅ Cet appareil achète à la main (autorisé par ta tablette).' : '⛔ Cet appareil n\'achète pas à la main : autorise-le ici, sur la tablette qui a lié la clé (code ' + s.lieePar + ').', M.indexOf(moi) >= 0 ? 'var(--up)' : 'var(--text-muted,#999)'); return; }
     ligne(z, '✅ Cette tablette (elle a lié la clé).', 'var(--up)');
     if (!L) { ligne(z, 'Liste de tes appareils en cours de lecture…', 'var(--text-muted,#999)'); return; }
     L.filter(function (a) { return a.id !== moi; }).forEach(function (a) {
       var oui = M.indexOf(a.id) >= 0, r = document.createElement('div'); z.appendChild(r);
-      ligne(r, (oui ? '✅ ' : '⛔ ') + a.nom + ' (' + a.id + ')' + (oui ? ' : achète à la main, peut armer' : ' : n\'achète pas'), oui ? 'var(--up)' : '');
+      ligne(r, (oui ? '✅ ' : '⛔ ') + a.nom + ' (' + a.id + ')' + (oui ? ' : achète à la main' : ' : n\'achète pas'), oui ? 'var(--up)' : '');
       bouton(r, oui ? 'Retirer' : '📱 Autoriser', 'autoriser', function () { autoriser(a.id, !oui, a.nom); });
     });
   }

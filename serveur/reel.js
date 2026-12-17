@@ -1,7 +1,9 @@
-// [GO ARMER PARTOUT · 17/12/2026] VERSION 20261217b · ARMER DEPUIS TON TÉLÉPHONE (Rams 17/12 03:27 : « Armer refusé. Je veux pouvoir armer depuis GSM pas seulement
-//   sur la tablette, je veux pouvoir armer depuis tout appareil que je veux ») : « armer » obéit aussi aux appareils que ta tablette a autorisés (Argent réel ·
-//   Bitvavo › 📱 Autoriser — tes deux téléphones le sont depuis le 14/12) ; mêmes conditions (clé liée, tablette liée encore épinglée, texte d'armement du
-//   mode en cours). Essai, Tout vendre, lier, oublier, autoriser : la tablette ; désarmer : tout appareil, comme avant.
+// [GO ARMER PARTOUT 2 · 17/12/2026] VERSION 20261217c · ARMER DE TOUS TES APPAREILS (Rams 17/12 04:01 : « je ne veux pas que c'est ma tablette qui autorise, je
+//   veux, je le répète, tout appareil que j'utilise peut le faire, point ») : « armer » obéit à TOUT appareil épinglé de Rams (serveur/cerveau.json : la
+//   signature est vérifiée par verifier, comme pour désarmer), sans autorisation de la tablette. Mêmes conditions d'armement (texte du mode en cours signé,
+//   poche et valeur lisibles). Seule réserve, inchangée : si un push retire ta tablette de cerveau.json (clé « orpheline »), plus rien n'arme avant de relier
+//   la clé. Essai, Tout vendre, lier, oublier, autoriser : la tablette qui a lié la clé ; désarmer : tout appareil.
+// [GO ARMER PARTOUT · 17/12/2026] VERSION 20261217b · (remplacé par 17c) armer depuis les appareils autorisés par la tablette.
 // [GO PLAN · 17/12/2026] VERSION 20261217a · LE RE SUIT LE BOT TENDANCE (Rams 17/12 02:11 « Ok go plan » ; plan proposé le 17/12 : « RE = ce qui est
 //   prouvé »). Rejeu rejeu/plan_tendance.py (règle poussée avant le calcul, commit 87172ba) : la tendance 28 j LONG ou rien sur BTC, ETH, SOL, XRP en USDC (les
 //   marchés les moins chers de Bitvavo, 10e6) PASSE au coût Bitvavo (z 2,55 ; 2018-24 +408 % ; contrôle 2024-26 +88 %) ; mise au risque (1 / σ28) ADOPTÉE
@@ -77,7 +79,7 @@
 'use strict';
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), os = require('os');
 
-const V = '20261217b';
+const V = '20261217c';
 const HOTE = 'https://api.bitvavo.com';
 const OPERATEUR = 8;                       // operatorId (int64, au choix du client) : « 8 » = AURA8
 const INFO = 'aura8-bitvavo-cle-1';
@@ -290,11 +292,11 @@ function creerReel(dep) {
   function mainAutorisee(qui) { return !!E.cle && qui !== E.cle.kid && Array.isArray(E.mains) && E.mains.indexOf(qui) >= 0 && epingleeSure(E.cle.kid); }
   async function agir(a, qui, o) {
     if (a.action === 'acheter') return acheterMain(a, qui, o);   // [GO MAN RÉEL] ses propres gardes (qui, date, marché, mise), refus rendu à la page par l'id
-    if (E.cle && E.cle.kid && qui !== E.cle.kid && !(a.action === 'armer' && mainAutorisee(qui))) {   // [GO ARMER PARTOUT] armer : aussi un appareil autorisé par ta tablette
+    if (E.cle && E.cle.kid && qui !== E.cle.kid && !(a.action === 'armer' && epingleeSure(E.cle.kid))) {   // [GO ARMER PARTOUT 2] armer : TOUT appareil épinglé de Rams (signature vérifiée) — sauf clé orpheline (ta tablette retirée du dépôt par un push : relecture T1)
       // [DÉSARMER DE PARTOUT · 11/12/2026] « désarmer » obéit à TOUT appareil épinglé de Rams (son téléphone comme sa tablette) : il ne fait que couper les achats,
       // il ne vend ni n'achète rien. Rams, 11/12 06:00, capture du téléphone : « desarmer refusé : seule la tablette qui a lié la clé… » — couper le risque
       // ne doit jamais dépendre de l'appareil qu'il a sous la main. Armer, essai, tout vendre, oublier : toujours la tablette qui a lié la clé.
-      if (epinglee(E.cle.kid)) { if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel (désarmer marche de tous tes appareils ; armer, de ceux qu\'elle a autorisés : Argent réel · Bitvavo › 📱 Autoriser)'); }
+      if (epinglee(E.cle.kid)) { if (a.action !== 'cle' && a.action !== 'desarmer') return erreur(a.action + ' refusé : seule la tablette qui a lié la clé (' + E.cle.kid + ') commande l\'argent réel (armer et désarmer marchent de tous tes appareils)'); }
       // tablette d'origine retirée de serveur/cerveau.json (un push) : la clé est ORPHELINE — rien d'autre que « désarmer » et « relier » (qui exige la clé API ET son
       // secret, qu'un push n'a pas) ; les sorties automatiques continuent (relecture T1)
       else if (['desarmer', 'cle'].indexOf(a.action) < 0) return erreur(a.action + ' refusé : la tablette qui a lié la clé (' + E.cle.kid + ') n\'est plus épinglée — relie la clé (clé API + secret) depuis ta tablette pour reprendre la main');

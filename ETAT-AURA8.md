@@ -1,9 +1,9 @@
-# ÉTAT-AURA8 — 17/12/2026 (go plan, armer partout) — token `20261217b` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 17/12/2026 (go plan, armer partout) — token `20261217c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
 ## 1. L'app (*app* 17/12 02:24 UTC : serveur et GSM en 17a ; exécuteur « tendance », DÉSARMÉ ; ARMER du GSM refusé → go armer partout ; tablette 14c)
-- **go armer partout** (20261217b, S48) : « armer » obéit aussi aux appareils autorisés par la tablette (📱 Autoriser ; tes 2 GSM le sont). *test* `banc-plan.js`.
+- **go armer partout** (20261217c, S48) : « armer » obéit à TOUS tes appareils épinglés, sans autorisation de la tablette (sauf clé orpheline). *test* `banc-plan.js`.
 - **go plan** (20261217a, S47) : le RE suit le **Bot Tendance**. `serveur/reel.js` mode « tendance » : bascule = DÉSARMÉ ; ARMER (ordre signé avec `mode: 'tendance'`, tablette 17a) = tout en USDC, capital Kq ; achat armé + AUTO + RE en play, entrée de la poche après l'armement, une fois ; mise q × Kq (q = 1/σ28 normalisé, ≤ ce que laissent les autres) ; vente à la sortie de tendance ; ARRÊT des achats sous 51 % de la valeur à l'armement ; poche remise à zéro → désarmé, rien vendu ; achats des bots refusés. `js/15` : poche sur BTC/ETH/SOL/XRP (`S.tendance.plan = 1`, posé par `js/18f`), décide chaque semaine, jumeau de contrôle. 19e : relève `tendance` ; 19g : positions `_voix` (ni bots ni protections ne vendent ; ✕, Urgence, Bunker oui). `js/18f` : EV au jour, EUR/USDT retirée de l'EV et du RE. Rejeu `rejeu/plan_tendance.py` (A PASSE, B ADOPTÉE, C NON). Revenir : `plan = 0` après « Tout vendre ».
 - **go séances lecture** (20261216b, S38) : `js/12f` — agitation de la séance → objectif, stop, perte max, mise. Aucun gain prouvé. `S.bdSeances.on = 0`.
 - **go EV 4 h** (20261216a, S44) : `js/18e` — remplacé par go plan (`js/18f` : EV au jour).
