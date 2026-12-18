@@ -2,7 +2,7 @@
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 18/12 17:33 UTC : serveur en 18a, 79 scripts, 0 erreur ; exécuteur « tendance » ARMÉ, 223,12 € ; GSM 17c en arrière-plan, tablette 17c vue il y a 36 h, ancien GSM 12b)
+## 1. L'app (*app* 18/12 18:43 UTC : serveur en 18b, 79 scripts, 0 erreur, état repris ; exécuteur « tendance » ARMÉ, 222,98 € ; GSM 18a (se recharge à l'ouverture), tablette 17c vue il y a 37 h, ancien GSM 12b)
 - **go n° 151** (20261218b, S50) : 09c, le veto volume lit les bougies CLOSES (06 `_ptClosedSeries`) ; à 00:01 UTC la bougie du jour (1 min, volume du flux) bloquait l'EV — *test* 14/12 : 10 / 11 → 0 / 11 ; 39 jours × 11 paires : 37 veto → 1 (`rejeu/veto_volume.py`).
 - **go appris** (20261218a, S49) : panneau 🧠 Appris (`js/11b`) rangé — ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j) ; 03 `_evoTrialJudge` : délai de 3 j avant les sorties sans vote. *test* `rejeu/sonde_appris.js`.
 - **go armer partout** (20261217c, S48) : « armer » obéit à TOUS tes appareils épinglés, sans autorisation de la tablette (sauf clé orpheline). *test* `banc-plan.js`.
