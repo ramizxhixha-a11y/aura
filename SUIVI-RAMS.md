@@ -15,6 +15,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation … tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) ; barre « Réveil » passée dans Outils Avancés (archive).
 
 ## Ordres ouverts (à reprendre en premier)
+- **S53** · 19/12 00:06 · « Ok continue » (la sortie de l'EV au jour) → **FAIT** · mesuré, rien à changer : *test* vraies décisions du jour + bougies Binance 1 h, mêmes décisions : sortie actuelle (tenue médiane 45 h) ≈ tenue 1 / 2 / 4 j, règle écrite avant (`rejeu/sortie_ev.py`).
 - **S52** · 19/12 00:00 · « Ok por ta prochaine mission go » (la mise de l'EV au jour : demi-mise sous 0,30) → **FAIT** · mesuré, rien à changer : *test* vraie page + backup du serveur, SOL ouverte à 171,9 $ avec ou sans la demi-mise (plafond EV, 09c ; `rejeu/sonde_mise_ev.js`).
 - **S51** · 18/12 22:18 · « Fo argent ev » (go de la mission proposée « argent, EV » : le plancher 0,30) → **EN COURS** · 20261218c : en EV au jour, la décision des bots non muette (|C| ≥ 0,03) ouvre, plus les portes de 15 min (10f) ; la garde « Volatilité anormale » ramenée à 15 min (03, elle refusait 11 / 11 paires) ; *app* backup 21:20 UTC : 0 décision ≥ 0,30 ; bots +0,56 %/trade virtuel à 1 j (5 j, `rejeu/plancher_ev.py`). RESTE : la décision du 19/12 00:01 UTC sur le serveur ; GSM, tablette en 18c.
 - **S50** · 18/12 19:10 · « Go agent » (choix : « Mission proposée n° 151 ») → **EN COURS** · 20261218b, *app* 18:43 UTC serveur en 18b, 0 erreur : le veto volume (09c) lit les bougies CLOSES ; *test* 14/12 00:01 : 10 / 11 paires bloquées → 0 / 11, 39 jours : 37 veto → 1. RESTE : la décision du jour vue sur le serveur (19/12 00:01 UTC) ; GSM et tablette en 18b.
@@ -38,7 +39,6 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; *test* : aucun gain prouvé des bots après frais Bitvavo ; la tendance 28 j passe ; 17/12 go plan : le RE suit le Bot Tendance (S47).
 
 ## Ordres faits (preuve)
-- **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … … de 5 min à 24h » → **FAIT** · 20261213i ; *app* 16/12 : 11 leçons 🎓 sur vraies bougies.
 - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 : l'EV rouvre (LINK short).
 - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 : position EV ouverte → Claude réveillé 2 s après.
 - **S25** · 12/12 15:11 · « Je veux que tu puisse avoir un accès sans restriction sur aura en direct et le surveille comment on fait » → **FAIT** · surveillance horaire + réveil à chaque trade (S26).

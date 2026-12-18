@@ -3,6 +3,8 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 19/12 (go sortie EV, S53 ajouté) — ordre FAIT déplacé en entier :
+  - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … … de 5 min à 24h » → **FAIT** · 20261213i ; *app* 16/12 : 11 leçons 🎓 sur vraies bougies.
 - 19/12 (go mise EV, S52 ajouté) — ordres FAIT déplacés en entier :
   - **S41** · 14/12 00:51 · « Retire go 4 » → **FAIT** · 20261214a ; *app* 16/12 : GSM et tablette en 14c.
   - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
