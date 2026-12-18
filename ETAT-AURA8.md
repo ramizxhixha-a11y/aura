@@ -1,9 +1,10 @@
-# ÉTAT-AURA8 — 18/12/2026 (go n° 151) — token `20261218b` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 18/12/2026 (go argent EV) — token `20261218c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
-Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu'on CHERCHE (`grep -n`). Règles de travail de Claude : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
+Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), à CHERCHER (`grep -n`). Règles : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
-## 1. L'app (*app* 18/12 18:43 UTC : serveur en 18b, 79 scripts, 0 erreur, état repris ; exécuteur « tendance » ARMÉ, 222,98 € ; GSM 18a (se recharge à l'ouverture), tablette 17c vue il y a 37 h, ancien GSM 12b)
-- **go n° 151** (20261218b, S50) : 09c, le veto volume lit les bougies CLOSES (06 `_ptClosedSeries`) ; à 00:01 UTC la bougie du jour (1 min, volume du flux) bloquait l'EV — *test* 14/12 : 10 / 11 → 0 / 11 ; 39 jours × 11 paires : 37 veto → 1 (`rejeu/veto_volume.py`).
+## 1. L'app (*app* 18/12 21:15 UTC : serveur en 18b, 0 erreur ; exécuteur « tendance » ARMÉ, 223,31 € ; GSM 18b, tablette 17c vue il y a 40 h, ancien GSM 12b)
+- **go argent EV** (20261218c, S51) : en EV à un pas ≠ 15 min, la décision des bots non muette (|C| ≥ 0,03, 12b) ouvre (10f `_evBots`, comme l'école) ; la garde « Volatilité anormale » (03 security_v1) compare le cv ramené à 15 min (÷ k, 18d). Les portes de 15 min bloquaient jusqu'à 125 décisions du jour sur 142, la garde 11 / 11 paires (`rejeu/plancher_ev.py`). `S.paperRealConfig.voieBots = 0`.
+- **go n° 151** (20261218b, S50) : 09c, le veto volume lit les bougies CLOSES (06 `_ptClosedSeries`) — *test* 39 jours × 11 paires : 37 veto → 1 (`rejeu/veto_volume.py`).
 - **go appris** (20261218a, S49) : panneau 🧠 Appris (`js/11b`) rangé — ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j) ; 03 `_evoTrialJudge` : délai de 3 j avant les sorties sans vote. *test* `rejeu/sonde_appris.js`.
 - **go armer partout** (20261217c, S48) : « armer » obéit à TOUS tes appareils épinglés, sans autorisation de la tablette (sauf clé orpheline). *test* `banc-plan.js`.
 - **go plan** (20261217a, S47) : le RE suit le **Bot Tendance**. `serveur/reel.js` mode « tendance » : bascule = DÉSARMÉ ; ARMER (ordre signé avec `mode: 'tendance'`, tablette 17a) = tout en USDC, capital Kq ; achat armé + AUTO + RE en play, entrée de la poche après l'armement, une fois ; mise q × Kq (q = 1/σ28 normalisé, ≤ ce que laissent les autres) ; vente à la sortie de tendance ; ARRÊT des achats sous 51 % de la valeur à l'armement ; poche remise à zéro → désarmé, rien vendu ; achats des bots refusés. `js/15` : poche sur BTC/ETH/SOL/XRP (`S.tendance.plan = 1`, posé par `js/18f`), décide chaque semaine, jumeau de contrôle. 19g : positions `_voix` (ni bots ni protections ne vendent ; ✕, Urgence, Bunker oui). `js/18f` : EV au jour, EUR/USDT retirée de l'EV et du RE. Rejeu `rejeu/plan_tendance.py` (A PASSE, B ADOPTÉE, C NON). Revenir : `plan = 0` après « Tout vendre ».
@@ -16,7 +17,7 @@ Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), qu
 - **go disciples** (20261211g) : `js/12b` — seuls les bots votent, paient, remplacent ; `S.bdRegle.on = 0`. **Bot Fibonacci** (S23) : 10e bot (`js/12c`), sans avantage prouvé.
 - **go RE bots** (20261211e) : décisions des bots en RE = VRAIS ordres Bitvavo (`js/19g` ↔ `serveur/reel.js`).
 - **go preuve** (*test*, 2023–26, coût Bitvavo) : bots au jour, à 1 h et 4 h **AUCUN gain prouvé** ; tendance 28 j **PASSE** (11 paires 07/12 ; BTC/ETH/SOL/XRP 17/12) ; bots en conseillers de la tendance : NON (17/12).
-- **06–07/12** : lien direct (`js/19c`) ; Guardian RÉPARE ; échelle par pas (`js/18d`).
+- **06–07/12** : lien direct (`js/19c`), Guardian RÉPARE, échelle par pas (`js/18d`).
 - **go serveur** : AURA sur un serveur loué depuis le 05/12 (Hetzner CX23, id 179160738) — `serveur/` ; tablette = ÉCRAN ; ordres SIGNÉS `js/19b`.
 
 ## 2. Règles de Rams en vigueur (revues le 06/12 à sa demande : « si elles sont trop strictes, modifie-les — elles ont été posées parce que tu ne m'as pas donné de solution concrète »)
@@ -76,7 +77,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 0. **go plan, suite** (argent réel, S47) : Rams ARME le Bot Tendance (tablette 17a) ; 1er achat au 1er lundi où une tendance 28 j monte ; chaque semaine : compte contre « BTC gardé » (statut « Argent réel ») et RE contre la poche (jumeau). Point 1 du plan (fiscal : gestion normale) : à faire confirmer par un comptable.
 1. **suite disciples / Fibonacci** (S20, S23, EV au jour) : `ps._bd`, 1res paies ⚖️ ; un bot qui passe sa porte rejoint le RE (mission à part).
 2. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (n° 131 ; rien ne change à l'écran).
-3. **bilan jour, suite** (argent, EV) : veto volume FAIT (S50) ; relancer `rejeu/bilan_jour.py` après quelques décisions du jour ; ensuite le plancher 0,30 (10f, réglé à 15 min).
+3. **bilan jour, suite** (argent, EV) : veto volume (S50) et plancher (S51) livrés ; relancer `rejeu/plancher_ev.py` sur les vrais trades du jour de l'EV ; ensuite la mise (10f `_convStakeMult` : demi-mise sous 0,30, réglée à 15 min).
 4. **séances, suite** (recherche, S38) : le net des clôtures réelles EV / RE avant et après 16b ; « pics > 2 % » et la tenue par séance, mesurés d'abord.
 À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (dont `travail/recherche-1h-4h`, `travail/plan`, `travail/appris`, `travail/veto-volume`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
 

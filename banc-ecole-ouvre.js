@@ -51,8 +51,9 @@ T('E3 · 10f : école + bots → portes 0,03 ; terrain de la paire pour son hist
   const f = rd('js/10f-resolveur-cycle.js');
   assert.ok(f.includes("const _ecoleBots = (S.tradingMode === 'sim' && typeof _aaReelle === 'function' && _aaReelle() === true && !!_dcR && _dcR.mode === 'bots' && !(S.bdRegleAA && S.bdRegleAA.ouvre === 0));"));
   assert.ok(f.includes("const _VOIX_ECOLE = 0.03;   // 12b VETO") && /var VETO = 0\.03;/.test(rd('js/12b-regle-disciples.js')), 'la valeur vient de 12b VETO');
-  // [GO CHAÎNE · 14/12/2026] la voie des bots = l'école OU le RE par une stratégie vérifiée de la chaîne (12e) : hors RE, _voieBots === _ecoleBots (banc-chaine C8)
-  assert.ok(f.includes("const _voieBots = _ecoleBots || _reChOK;") && f.includes("const _reCh = (S.tradingMode === 'real' && "), 'hors RE, la voie des bots est celle de l\'école');
+  // [GO CHAÎNE · 14/12/2026] la voie des bots = l'école OU le RE par une stratégie vérifiée de la chaîne (12e) ; [GO ARGENT EV · 18/12/2026] OU l'EV à un pas
+  // autre que 15 min quand les bots décident (banc-argent-ev A1 : à 15 min, _evBots est faux) — à l'AA, _voieBots === _ecoleBots
+  assert.ok(f.includes("const _voieBots = _ecoleBots || _reChOK || _evBots;") && f.includes("const _reCh = (S.tradingMode === 'real' && ") && f.includes("const _evBots = (S.tradingMode === 'paperReal' && "), 'à l\'AA, la voie des bots est celle de l\'école');
   assert.ok(f.includes("const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;"));
   assert.ok(f.includes("if(action==='hold' || effectiveConviction < (_voieBots ? _VOIX_ECOLE : 0.15)) {"));
   assert.ok(f.includes("const _convFloor = ((_voieBots ? _VOIX_ECOLE : (_thOn ? _thL : 0.30)) - Math.min(0.04, _boost * 0.5))"));

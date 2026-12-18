@@ -281,7 +281,21 @@ function _resolvePairCycleCore(pair, ps) {
     ? window._chaine.pourRE(pair, Number(_dcR.C)) : null;
   const _reChOK = !!(_reCh && _reCh.ok);
   const _reChSeul = (S.tradingMode === 'real' && typeof window !== 'undefined' && !!window._chaine && typeof window._chaine.seul === 'function' && window._chaine.seul() === true);
-  const _voieBots = _ecoleBots || _reChOK;
+  // [GO ARGENT EV · 18/12/2026] Rams (18/12 22:18) : « Fo argent ev ». L'EV OUVRE SUR LA DÉCISION DES BOTS AU PAS OÙ LES PORTES N'ONT JAMAIS ÉTÉ MESURÉES.
+  // L'EV est libre (Rams 21/11 ; 18b : le seuil appris rend null en EV) : elle prenait donc les portes posées à la main pour 15 min — par régime
+  // 0,35 / 0,25 / 0,18 (26/08), plancher 0,30 (05/07), 0,15 — alors qu'elle décide une fois par JOUR depuis le 17/12 (S47). Mesuré (*app*, backup
+  // du serveur 18/12 21:20 UTC, rejeu/plancher_ev.py, coût Bitvavo de la paire) : 142 décisions du jour, AUCUNE ≥ 0,30 ; au plus 125 bloquées entre
+  // 0,03 et 0,30 (le bonus technique n'est pas noté) ; celles des seuls BOTS (77 décisions, les autres sont de l'ancien décideur) : net virtuel
+  // +0,56 %/trade à 1 j, n 51, 5 jours indépendants dont 3 positifs (témoin sens contraire −1,32 %) ; les 17 muettes (< 0,03) : −0,74 %. Pas une
+  // preuve (5 jours, un marché qui baisse) : l'EV est virtuelle, elle trade pour apprendre — les bots et leurs disciples sont jugés et payés sur les
+  // trades fermés (12b), les stratégies rangées (12d). La garde « Volatilité anormale » (03 security_v1) suit : cv ramené à 15 min en EV.
+  // Comme l'école (13/12) : à un pas autre que 15 min (18d _tfKey ; 5 min compte comme 15 min) et quand les BOTS décident (12b,
+  // pas de repli), la décision commune non muette (|C| ≥ 0,03, 12b VETO) suffit ; restent le gain net estimé, les ajustements par contexte
+  // (expectancy de la paire au pas de l'EV, éco, heatmap, news, diversification), le capital, les 3 places et l'entonnoir 09c (corrélation, volume).
+  // À 15 min : rien ne change. RE : rien ne change (il suit le Bot Tendance, S47). Débrancher (réversible) : S.paperRealConfig.voieBots = 0.
+  const _evBots = (S.tradingMode === 'paperReal' && !!_dcR && _dcR.mode === 'bots' && typeof _tfKey === 'function' && typeof _modeTf === 'function'
+    && _tfKey(_modeTf()) !== '15m' && !(S.paperRealConfig && S.paperRealConfig.voieBots === 0));
+  const _voieBots = _ecoleBots || _reChOK || _evBots;
   const _boost = (_thOn || _voieBots) ? 0 : _boostHand;
   const _gates = _voieBots ? {conv:_VOIX_ECOLE, dir:_VOIX_ECOLE} : _thOn ? {conv:_thL, dir:_thL} : _gatesHand;
   // [S3+ · 03/09/2026, NET 06/09/2026] PORTE D'EXPECTANCY PAR PAIRE — le système possédait l'historique

@@ -3,6 +3,9 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 18/12 (go argent EV, S51 ajouté) — ordres FAIT déplacés pour tenir sous 12 000 octets, en entier :
+  - **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **FAIT** · 20261216a, *app* 16/12 : EV à 4 h ; remplacé le 17/12 par ton « go plan » (S47) : EV au jour (`js/18f`).
+  - **S12** · 07/12 · « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes » → **FAIT** · 20261212a ; *app* 14/12 : ton achat à la main ETH 8 USDC passé puis vendu (journal de l'exécuteur).
 - 18/12 (go n° 151, S50 ajouté) — ordres FAIT déplacés pour tenir sous 12 000 octets, en entier :
   - **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » → **FAIT** · 20261213l : page incomplète rechargée seule ; Rams 19:40 « c'est revenu bon ».
   - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » → **FAIT** · *app* 12/12 12:39 UTC ; reste : S8b.

@@ -4252,8 +4252,14 @@ function guardianCheck(guardianId, verdict, pair, stake) {
       const tech = typeof getTechSignals === 'function' ? getTechSignals(pair) : null;
       const cv = tech?.raw?.stddev?.cv || 0.015;
       const G = _genomeOf('security_v1');   // [GÉNOME · 16/09/2026]
-      if(cv > G.cvVeto) return { status:'veto', reasoning:`Volatilité anormale (${(cv*100).toFixed(1)}%). Pause.` };
-      if(cv > G.cvWarn) return { status:'warn', reasoning:'Volatilité élevée.' };
+      // [GO ARGENT EV · 18/12/2026] en EV, le cv des 20 dernières clôtures est RAMENÉ À 15 MIN (÷ k du pas, 18d _modeTfScale : 1 j 11,99) avant les
+      // gènes cvVeto / cvWarn, réglés à 15 min — même règle que volCV dans 10f (18d, go jour). Mesuré (*app*, realCandles du backup 18/12 21:20 UTC,
+      // rejeu/plancher_ev.py) : au jour, 419 fenêtres de 20 bougies sur 451 (11 paires) dépassaient 0,04 → « Volatilité anormale » sur les 11 paires
+      // de l'EV, quoi que décident les bots ; à 15 min : 0 sur 451. Ramené à 15 min : la garde ne tombe plus que sur une volatilité vraiment anormale.
+      // AA, RE, EV à 15 / 5 min : k = 1, rien ne change.
+      const _kCv = (S.tradingMode === 'paperReal' && typeof _modeTfScale === 'function') ? Math.max(1, Number(_modeTfScale()) || 1) : 1;
+      if(cv / _kCv > G.cvVeto) return { status:'veto', reasoning:`Volatilité anormale (${(cv*100).toFixed(1)}%${_kCv > 1 ? ' sur le pas, ' + (cv / _kCv * 100).toFixed(1) + '% ramené à 15 min' : ''}). Pause.` };
+      if(cv / _kCv > G.cvWarn) return { status:'warn', reasoning:'Volatilité élevée.' };
       return { status:'approve', reasoning:'Marché stable.' };
     }
     case 'evolver_v1': {

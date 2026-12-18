@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261218b`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261218c`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,12 +16,12 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
+- **S51** · 18/12 22:18 · « Fo argent ev » (go de la mission proposée « argent, EV » : le plancher 0,30) → **EN COURS** · 20261218c : en EV au jour, la décision des bots non muette (|C| ≥ 0,03) ouvre, plus les portes de 15 min (10f) ; la garde « Volatilité anormale » ramenée à 15 min (03, elle refusait 11 / 11 paires) ; *app* backup 21:20 UTC : 0 décision ≥ 0,30 ; bots +0,56 %/trade virtuel à 1 j (5 j, `rejeu/plancher_ev.py`). RESTE : la décision du 19/12 00:01 UTC sur le serveur ; GSM, tablette en 18c.
 - **S50** · 18/12 19:10 · « Go agent » (choix : « Mission proposée n° 151 ») → **EN COURS** · 20261218b, *app* 18:43 UTC serveur en 18b, 0 erreur : le veto volume (09c) lit les bougies CLOSES ; *test* 14/12 00:01 : 10 / 11 paires bloquées → 0 / 11, 39 jours : 37 veto → 1. RESTE : la décision du jour vue sur le serveur (19/12 00:01 UTC) ; GSM et tablette en 18b.
 - **S49** · 18/12 18:02 · « Je t'envoie pour verifier et metre de l'ordre pour affichages y des indication qui ne pas non plus depuis longtemps » (9 captures du panneau 🧠 Appris) → **EN COURS** · 20261218a : ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j), chemins et décisions au pas de l'EV, blacklist des paires actives, marché muet depuis 12b ; essai Gen-95362 bloqué depuis le 01/10 clos (03) ; *test* sonde 10/10 sur le backup 18/12. RESTE : vu sur ton GSM.
 - **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **EN COURS** · 04:01 « tout appareil que j'utilise peut le faire, point » : 17c : armer de tous tes appareils ; *test* 87/87. RESTE : ton ARMER vu.
 - **S47** · 17/12 02:11 · « Ok go plan » (plan du 17/12 : argent réel = tendance 28 j BTC/ETH/SOL/XRP) → **EN COURS** · étape 1 FAIT (*test* `rejeu/plan_tendance.py`) ; étape 2 livrée 20261217a (reel.js mode tendance ; EV au jour, EUR/USDT retirée). RESTE : tablette 17a, ton ARMER, 1er achat ; fiscal : comptable.
-- **S45** · 16/12 17:32 · « Des ordres encore ouverts. C'est possible de les gérer un par un, étape par étape. » → **EN COURS** · faits : S41, S37, S32, S26, S25, S38 étape 5 ; restent S20 / S23, écrans S9, S8b, S31 ; ton geste : S43, S12, S3, S1b ; bloqués : S42, S30, S21.
-- **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **FAIT** · 20261216a, *app* 16/12 : EV à 4 h ; remplacé le 17/12 par ton « go plan » (S47) : EV au jour (`js/18f`).
+- **S45** · 16/12 17:32 · « Des ordres encore ouverts. C'est possible de les gérer un par un, étape par étape. » → **EN COURS** · faits : S41, S37, S32, S26, S25, S38 étape 5, S44, S12 ; restent S20 / S23, écrans S9, S8b, S31 ; ton geste : S43, S12, S3, S1b ; bloqués : S42, S30, S21.
 - **S43** · 14/12 02:39 · « Mais j'aimerais faire la meme choses avec mon GSM comme la tablette » → **EN COURS** · 20261214c ; *app* 14/12 : tes 2 GSM autorisés (journal de l'exécuteur). RESTE : un achat du GSM vu sur Bitvavo.
 - **S42** · 14/12 01:08 · « Faudrais zusdi voir le point pour short et long, dur bitvavo pk pas les deux » → **NON FAIT** · short RÉEL : Bitvavo n'ouvre pas la marge / le short par l'API (aide Bitvavo, 16/11/2026) ; les 3 modes prouvent long ET short ; un short ✅ en RE est gardé « prêt ». Débloque : Bitvavo ouvre la marge à l'API.
 - **S40** · 14/12 01:08 · « 1. L'AA invente sur ses propres pas, avec des vrai bougies reel … 2a. EV … l'envoi a RE … 4 quand cette procédure et prouver et ameliorer et verifier le RE peux alors commencer des trades reel sur bitvavo » → **EN COURS** · 20261214b (`js/12e`) ; *app* 17/12 19:30 : aucune 📤 (AA 0/22 ; EV au jour : 1 trade). Depuis S47 le RE suit le Bot Tendance ; la chaîne = voie des bots. RESTE : 1re ✅.
@@ -35,7 +35,6 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S1b** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (le reste de l'écran RE) → **EN COURS** · depuis 20261211e le RE lit Bitvavo à la SOURCE ; à voir sur tes écrans ; fiche MAN : S12.
 - **S9** · 11/12 03:34 · « L'affichage c'est du bricolage de ta part » → **EN COURS** · cause retirée (chiffres du RE = Bitvavo à la source) ; RESTE : `js/19f` repeint l'accueil du RE (n° 131).
 - **S8b** · 11/12 03:34 · « GSM et tablette n'est pas coordonné » (le reste) → **EN COURS** · go écrans miroir (20261213b) : la carte Analyse suit le serveur ; *app* 13/12 : deux écrans, mêmes chiffres d'argent. RESTE : la carte en EV / RE.
-- **S12** · 07/12 · « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes » → **FAIT** · 20261212a ; *app* 14/12 : ton achat à la main ETH 8 USDC passé puis vendu (journal de l'exécuteur).
 - **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; *test* : aucun gain prouvé des bots après frais Bitvavo ; la tendance 28 j passe ; 17/12 go plan : le RE suit le Bot Tendance (S47).
 
 ## Ordres faits (preuve)
