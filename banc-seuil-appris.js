@@ -333,11 +333,11 @@ T('S3 · 07 : trailing, anti-zombie et bascule attendent l\'horizon d\'une posit
   const src = rd('js/11b-ecran-appris.js').replace(/setInterval\(function \(\) \{ try \{ _injectLearnedButton\(\); \} catch \(e\) \{\} \}, 2000\);/, '');
   const hz = HZ.map((h, i) => ({ h, open: i === 2, level: i === 2 ? 0.35 : null, best: i === 2 ? { level: 0.35, mean: 0.12, se: 0.03, n: 64, blocks: 22, crit: 2.88 } : null, near: i === 2 ? null : (i === 4 ? null : { level: 0.1, mean: -0.2, se: 0.05, n: 300, blocks: 40, crit: 2.75 }) }));
   const S = { tradingMode: 'paperReal', paperRealActivePairs: {}, tradeContextMemory: [], capRules: {}, _lossStreaks: {}, eventStats: {},
-    dcThreshold: { rec: [[], [], []], pend: [{}], rules: { 15: { open: true, level: 0.35, hz, tfMs: Q, cost: 0.275 } } } };
+    dcThreshold: { rec: [[0, 0, 15], [0, 0, 15], [0, 0, 15], [0, 0, 5]], pend: [{ f: Q }, { f: 300000 }], rules: { 15: { open: true, level: 0.35, hz, tfMs: Q, cost: 0.275 } } } };   // [GO APPRIS · 18/12/2026] décisions comptées au seul pas affiché
   const c = { S, PAIRS: {}, document: { getElementById: () => null }, Math, Number, Object, Array, JSON, isFinite, String, window: {}, Date, _attributionSummary: () => [], _thHzLab: (h, f) => ({ 1: '15 min', 2: '30 min', 4: '1 h', 8: '2 h', 16: '4 h' })[h] };
   vm.createContext(c); vm.runInContext(src, c);
   let h = vm.runInContext('_learnedPanelHtml()', c);
-  assert.ok(h.includes('SEUIL D\'OUVERTURE APPRIS') && h.includes('ouvert · conviction ≥ 0.35') && h.includes('3 décisions jugées · 1 en cours') && h.includes('preuve ≥ 20 créneaux'), h.slice(h.indexOf('SEUIL'), h.indexOf('SEUIL') + 900));
+  assert.ok(h.includes('SEUIL D\'OUVERTURE APPRIS') && h.includes('ouvert · conviction ≥ 0.35') && h.includes('3 jugées sur les 5 horizons · 1 en cours') && h.includes('preuve ≥ 20 créneaux'), h.slice(h.indexOf('SEUIL'), h.indexOf('SEUIL') + 900));
   assert.ok(h.includes('>1 h<') && h.includes('prouvé ≥ 0.35') && h.includes('≥ 0.35 : +0.12 %/trade (± 0.03)') && h.includes('64 · 22 · exigé 2.9 ET'));
   assert.ok(h.includes('>15 min<') && h.includes('≥ 0.10 : -0.20 %/trade (± 0.05)') && h.includes('>4 h<') && h.includes('pas encore jugeable'));
   S.dcThreshold = null; h = vm.runInContext('_learnedPanelHtml()', c); assert.ok(h.includes('pas encore de trade virtuel jugé (0 en attente)'));

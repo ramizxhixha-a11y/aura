@@ -1,8 +1,3 @@
-// [GO APPRIS · 18/12/2026] VERSION 20261218a · Rams (18/12 18:02) : « vérifier et mettre de l'ordre pour affichages, des indications qui ne bougent pas depuis
-// longtemps ». Sous chaque titre : ce que la section DÉCIDE aujourd'hui (le module qui la lit) ou « mesure seulement », et la date de sa dernière donnée —
-// « ⚠ figée depuis » au-delà de 3 jours, avec la raison. Ordre : ① ce qui décide, ② ce qui mesure seulement (rien n'est retiré). Corrigé : chemins et
-// emplacements comptés au pas actuel de l'EV (comme 10i), décisions jugées du seul pas affiché, horizons dits dans l'unité du pas, plafond des
-// emplacements = celui de la règle, blacklist des seules paires actives (« pas en pause » au lieu de « active »), le marché ne vote plus (12b).
 // [HORLOGE PAR MODE · 01/10/2026] VERSION 20261001a · section « Marché des agents » : manches suivies (même pas de temps : l'autre mode avait déjà ouvert la manche de la bougie — même prix, sans mise ; les T$ se jouent une fois par bougie)
 // [MARCHÉ RÉPARÉ · 30/09/2026] VERSION 20260930a · section « Marché des agents » (manches soldées / nulles, erreur du prix contre pile ou face, bon sens, T$ misés / rendus, prix de chaque paire, qui pèse le plus sur le prix, poids de sa voix) ; « Poids des voix » nomme la voix du marché ; « Fitness des sièges » : colonne T$ du marché (l'ancienne colonne devient « marché AA »)
 // [OPÉRATEUR APPRIS · 28/09/2026] VERSION 20260928d · section « Évolution apprise » : les trois sources de naissance (évolutions, écart moyen, état : prouvée bénéfique, nuisible écartée jusqu'au …, à juger), politique en cours (« naissances : … ») ; colonne « source » des observations
@@ -17,6 +12,11 @@
 // [FENÊTRE APPRENANTE · 26/09/2026] VERSION 20260926f · section « Fenêtre de jugement » : fenêtre courante (apprise ou défaut), événements rejoués, précision par fenêtre
 // [VÉRITÉ DES RÈGLES · 23/09/2026] VERSION 20260923f · sous chaque règle armée : promesse vs réalité depuis l'armement
 // [ÉCRAN APPRIS · 23/09/2026] VERSION 20260923c
+// [GO APPRIS · 18/12/2026] VERSION 20261218a · Rams (18/12 18:02) : « vérifier et mettre de l'ordre pour affichages, des indications qui ne bougent pas depuis
+// longtemps ». Sous chaque titre : ce que la section DÉCIDE aujourd'hui (le module qui la lit) ou « mesure seulement », et la date de sa dernière donnée —
+// « ⚠ figée depuis » au-delà de 3 jours, avec la raison. Ordre : ① ce qui décide, ② ce qui mesure seulement (rien n'est retiré). Corrigé : chemins et
+// emplacements comptés au pas actuel de l'EV (comme 10i), décisions jugées du seul pas affiché, horizons dits dans l'unité du pas, plafond des
+// emplacements = celui de la règle, blacklist des seules paires actives (« pas en pause » au lieu de « active »), le marché ne vote plus (12b).
 // ═══ CE QUE LE SYSTÈME A APPRIS — ÉCRAN, LECTURE SEULE (« go », Rams 23/09) ═══
 // Jusqu'ici tout ce que le système apprend (attribution par source, règles de gain / stop / horizon par paire, paliers
 // d'emplacements, blacklist, compteurs du journal) ne se lisait que dans les backups. Ce module l'affiche : un bouton
@@ -241,7 +241,7 @@ function _learnedPanelHtml() {
   var ER = S.evoRule, EO = (ER && Array.isArray(ER.obs)) ? ER.obs : [], ERR = ER && ER.rule;
   var TRIG = { A: '03 · sous le niveau', B: '03 · tous les 15 cycles', C: '03 · sous 300, tous les 8', D: 'Home · sous le niveau', E: 'Home · stagnation', M: 'manuelle' };
   var f3 = function (x) { return (x >= 0 ? '+' : '') + Number(x).toFixed(3); };
-  P.fitness = h; h = '';
+  P.sieges = h; h = '';
   h += title('ÉVOLUTION APPRISE', '· quand recycler un siège : ce que les évolutions ont rapporté (nouveau génome contre ancien, même preuve que le seuil)')
     + etat(bdOn ? 'quand l\'Évolueur recycle un analyste de la pépinière (un disciple assis : c\'est son bot, 12b)' : 'quand l\'Évolueur recycle un siège (03)', tMax(EO, function (o) { return o && o[0] * 1000; }), 'aucune évolution jugée depuis');
   if (!EO.length) h += '<div style="color:#667;font-size:11px;">pas encore d\'évolution jugée — repli : plus faible sous 150 tout de suite, tous les 15 cycles, sous 300 tous les 8 (03) ; sous 300, stagnation sous 400 (Home)</div>';
@@ -343,7 +343,7 @@ function _learnedPanelHtml() {
   if (_jStar) h += '<div style="color:#667;font-size:10px;padding:3px 2px;">* tous modes confondus (compté avant le détail par mode)</div>';
   P.journal = h;
   // [GO APPRIS · 18/12/2026] l'ordre : ① ce qui décide aujourd'hui, ② ce qui mesure seulement — chaque section telle qu'elle était, rangée
-  return groupe('① CE QUI DÉCIDE') + P.voix + P.empl + P.black + P.fen + P.fitness + P.evo + P.regles
+  return groupe('① CE QUI DÉCIDE') + P.voix + P.empl + P.black + P.fen + P.sieges + P.evo + P.regles
     + groupe('② CE QUI MESURE SEULEMENT') + P.seuil + P.marche + P.sources + P.evoj + P.journal;
 }
 function openLearnedPanel() {
