@@ -287,19 +287,19 @@ T('M8 · écran 11b (réel, lecture seule) : « Marché des agents » — manche
   vm.createContext(c); vm.runInContext(MKT.split('\n').filter(l => /^(var MKT_B|function _mktPrice)/.test(l)).join('\n') + '\n' + src, c);
   const before = JSON.stringify(S), h = vm.runInContext('_learnedPanelHtml()', c);
   assert.strictEqual(JSON.stringify(S), before, 'lecture seule');
-  const seg = h.slice(h.indexOf('MARCHÉ DES AGENTS'), h.indexOf('FITNESS DES SIÈGES')), txt = seg.replace(/<[^>]+>/g, '|');
+  const seg = h.slice(h.indexOf('MARCHÉ DES AGENTS'), h.indexOf('SOURCES DE DONNÉES'))   /* [GO APPRIS · 18/12/2026] le marché est rangé dans ② (mesure) : sa section finit aux Sources */, txt = seg.replace(/<[^>]+>/g, '|');
   assert.ok(seg.length > 0 && h.indexOf('POIDS DES VOIX') < h.indexOf('MARCHÉ DES AGENTS'), 'section après « Poids des voix »');
   ['40 manches soldées · 3 nulles (mises rendues)', 'erreur du prix (Brier) 0.234 — pile ou face : 0,250', 'bon sens 60 % des 30 manches où il penchait', 'T$ misés 1.5 k · rendus aux agents 1.5 k (−40) · dont 5 manches suivies (prix de l\'autre mode, sans mise)', 'hausses 53 % des manches',
     '60 % hausse · 5 mises (12 T$)', '42 % → baisse', '56 % → nulle', 'Momentum 2.2 k (+310)', 'On-chain 40 (−13)', 'bougie 0.37 · horizons 0.21'].forEach(k => assert.ok(txt.includes(k), 'absent : ' + k + '\n' + txt.slice(0, 1500)));
   assert.ok(!txt.includes('Scalper') && !txt.includes('100.0 k'), 'un bot n\'a pas de T$ de marché ici (il ne mise pas)');
   assert.ok(/\|SOL\|/.test(txt) && /\|ETH\|\|—\|\|—\|/.test(txt), 'paire sans manche : —');
   const vv = h.slice(h.indexOf('POIDS DES VOIX'), h.indexOf('MARCHÉ DES AGENTS')); assert.ok(vv.includes('>Marché des agents (prix)<') && vv.includes('>0.37<'), 'poids des voix : la voix du marché nommée, son bilan');
-  const ft = h.slice(h.indexOf('FITNESS DES SIÈGES')).replace(/<[^>]+>/g, '|'); assert.ok(ft.includes('T$ du marché (gain · manches)') && ft.includes('2.2 k · +310 · 38') && ft.includes('40 · −13 · 30'), ft.slice(0, 1600));
+  const ft = h.slice(h.indexOf('FITNESS DES SIÈGES'), h.indexOf('ÉVOLUTION APPRISE')).replace(/<[^>]+>/g, '|'); assert.ok(ft.includes('T$ du marché (gain · manches)') && ft.includes('2.2 k · +310 · 38') && ft.includes('40 · −13 · 30'), ft.slice(0, 1600));
   // sans manche : message
   const stE = S.mktStats; S.mktStats = null; const h2 = vm.runInContext('_learnedPanelHtml()', c); assert.ok(h2.includes('pas encore de manche soldée en EV'));
   // RE : ses compteurs, ses paires ; AA : dit que c'est l'ancien marché et montre EV
   S.mktStats = { since: 1, E: stE.E, R: { n: 5, v: 0, b: 5, br: 1.2, d: 4, ok: 3, up: 2, vol: 10, paid: 9 } }; S.realActivePairs = { 'BTC/USDT': true }; S.tradingMode = 'real';
-  const sec = () => { const hh = vm.runInContext('_learnedPanelHtml()', c); return hh.slice(hh.indexOf('MARCHÉ DES AGENTS'), hh.indexOf('FITNESS DES SIÈGES')).replace(/<[^>]+>/g, '|'); };
+  const sec = () => { const hh = vm.runInContext('_learnedPanelHtml()', c); return hh.slice(hh.indexOf('MARCHÉ DES AGENTS'), hh.indexOf('SOURCES DE DONNÉES')).replace(/<[^>]+>/g, '|'); };
   let s3 = sec(); assert.ok(s3.includes('RE : 5 manches soldées') && s3.includes('|BTC|') && !s3.includes('|SOL|') && s3.includes('56 % → nulle'), 'RE : ses compteurs et ses paires\n' + s3.slice(0, 800));
   S.tradingMode = 'sim'; s3 = sec(); assert.ok(s3.includes('AA : l\'ancien marché') && s3.includes('EV : 40 manches soldées') && !s3.includes('manche ouverte : prix'), 'AA : l\'ancien marché, EV montré\n' + s3.slice(0, 800));
 });

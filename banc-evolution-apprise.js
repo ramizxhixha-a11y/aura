@@ -159,14 +159,14 @@ T('S1 · textes : 09b1 écrit evoRule, 09b2 le relit, manifeste ; en-têtes des 
   const src = s11.replace(/setInterval\(function \(\) \{ try \{ _injectLearnedButton\(\); \} catch \(e\) \{\} \}, 2000\);/, '');
   const mkS = evoRule => ({ tradingMode: 'paperReal', paperRealActivePairs: {}, tradeContextMemory: [], capRules: {}, _lossStreaks: {}, eventStats: {}, agents: [], dcThreshold: { rec: [], pend: [], rules: {}, pendV: [], vHz: {} }, evoRule });
   const mkC = S => ({ S, PAIRS: {}, document: { getElementById: () => null }, Math, Number, Object, Array, JSON, isFinite, String, window: {}, Date, _attributionSummary: () => [], _thHzLab: h => h + ' b', _thTfMs: () => 900000, _thTf: () => '15m', _fitWindow: () => 60, _fitOf: () => null, _fitHz: () => null, _dcMerit: () => 0, _dcMeritHz: () => null, _fjMode: () => 'hz' });
-  let c = mkC(mkS(null)); vm.createContext(c); vm.runInContext(src, c); let h = vm.runInContext('_learnedPanelHtml()', c), seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('EMPLACEMENTS APPRIS'));
+  let c = mkC(mkS(null)); vm.createContext(c); vm.runInContext(src, c); let h = vm.runInContext('_learnedPanelHtml()', c), seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('RÈGLES APPRISES PAR PAIRE'));
   assert.ok(seg.includes('pas encore d\'évolution jugée — repli : plus faible sous 150 tout de suite, tous les 15 cycles, sous 300 tous les 8 (03) ; sous 300, stagnation sous 400 (Home)'), seg.slice(0, 400));
   const obs = gen(40, 50, 0.3); obs[39][4] = 'M'; obs[39][5] = 1; obs[39][6] = 'corr_v1';
   c = mkC(mkS({ obs, rule: { t: NOW, n: 40, blocks: 40, gain: { level: 50, n: 40, blocks: 40, mean: 0.3, se: 0, crit: 3.5 }, harm: null, near: { level: 50, n: 40, blocks: 40, mean: 0.3, se: 0, crit: 3.5 } }, since: 1 })); c._evoLevels = () => ({ gain: 50, harm: null });
-  vm.createContext(c); vm.runInContext(src, c); h = vm.runInContext('_learnedPanelHtml()', c); seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('EMPLACEMENTS APPRIS'));
+  vm.createContext(c); vm.runInContext(src, c); h = vm.runInContext('_learnedPanelHtml()', c); seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('RÈGLES APPRISES PAR PAIRE'));
   assert.ok(seg.includes('gain prouvé : recyclable dès que fitness ≤ 50 T$ (au-dessus : les nombres posés à la main)') && seg.includes('40 évolutions jugées · 40 créneaux de 4 h') && seg.includes('>corr_v1<') && seg.includes('manuelle (Rams)') && seg.includes('+0.300 (30 év.)') && seg.includes('>50 T$<'), seg.slice(0, 1500));
   c = mkC(mkS({ obs, rule: { t: NOW, n: 40, blocks: 40, gain: null, harm: null, near: { level: 269, n: 40, blocks: 40, mean: -0.011, se: 0.006, crit: 3.5 } }, since: 1 })); c._evoLevels = () => null;
-  vm.createContext(c); vm.runInContext(src, c); h = vm.runInContext('_learnedPanelHtml()', c); seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('EMPLACEMENTS APPRIS'));
+  vm.createContext(c); vm.runInContext(src, c); h = vm.runInContext('_learnedPanelHtml()', c); seg = h.slice(h.indexOf('ÉVOLUTION APPRISE'), h.indexOf('RÈGLES APPRISES PAR PAIRE'));
   assert.ok(seg.includes('rien de prouvé : les nombres posés à la main décident (150 / 300 / 400, tous les 15 cycles)') && seg.includes('sièges ≤ 269 T$') && seg.includes('-0.011 ± 0.006 (40 évolutions, 40 créneaux, exigé 3.5 ET)'), seg.slice(0, 1500));
   assert.ok(!/S\.\w+\s*=[^=]/.test(codeStrict(src).split('function _learnedPanelHtml')[1].split('\nfunction ')[0]), '11b : lecture seule');
 });

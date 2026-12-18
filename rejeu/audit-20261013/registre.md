@@ -136,3 +136,10 @@ Fermés le 19/10 : n° 21 (doublon `_OUTILS_TABS`), 22 (module 18 démo), 42 (`j
 - **150** (pas de l'AA) : 15 min sans REST (02 CTX_TFS) → choix biaisé vers 1 h ; 03 `_botAtrPct`, 10h lisent le pas du mode.
 - **153** (relecture, go séances) : stratégies de la chaîne prouvées avant 16b sur des pertes max sans séance (renouvelées avec la fenêtre, EV ≈ 85 j).
 - **154** : agitation (20 bougies closes, 12f) et volCV (08, bougie en cours comprise) décalées d'une bougie (≈ 2 %).
+
+## Annexe — déplacés de l'ETAT le 18/12/2026 (go appris) — défauts toujours OUVERTS
+- **129** (Sentry 1E) : « Script error. » sans détail, tablette (2 fois, dernière 13/12) ; cause non nommée.
+- **145** : `banc-pont-direct.js` P22 instable (1 fois sur 4).
+- **144** (*code*) : « Volume 24h » = 24 bougies du PAS du mode (24 j en EV, 2 h en RE), 09f3:239.
+- **143** (go bilan jour, *code*) : d'autres juges de la paire lisent encore TOUTES ses clôtures sans regarder leur pas (10d Sharpe de la mise n° 22, 09e pause WR, 10e4 refroidissement) — sur la mise et les pauses de l'EV au jour, pas sur son ouverture.
+- **140** : issue d'un achat suivie en mémoire (19e `suivis`) ; tablette en retard de plus de 2 min → achat refusé.
