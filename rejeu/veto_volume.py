@@ -13,6 +13,8 @@
 #  · Chaque jour de 21 bougies d'histoire ou plus est une décision par paire (le veto ne dépend pas du sens).
 #  · Témoin : la mesure doit VOIR une différence (CLAUDE.md 10) — elle compte les veto du code d'avant et ceux du remède, jour par jour.
 #  · Aucune conclusion de gain : le veto lui-même n'a aucun apport mesuré ; on mesure seulement l'erreur de lecture.
+# CORRECTION DE LA RELECTURE (18/12, après calcul, règle inchangée) : le volume de la bougie qui se forme est partiel — trades du REST (02:5429) plus
+#  messages du flux (02:3878), pas seulement des messages ; ε reste un modèle (*supposé*), il retrouve les 10 / 11 vus sur l'app le 14/12.
 import json, sys, os, datetime
 
 ICI = os.path.dirname(os.path.abspath(__file__))

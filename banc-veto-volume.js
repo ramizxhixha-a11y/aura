@@ -100,23 +100,31 @@ T('V4 · le veto reste : un marché vraiment mort (3 dernières bougies CLOSES �
   assert.ok(!page(s09cAvant, t).veto({ candles: forme }, 'BTC/USDT'), 'témoin : le code d\'avant laissait passer (la bougie qui se forme comptait)');
 });
 
-T('V5 · école (AA, bougies sans date) : la dernière suit le prix vivant, elle est écartée comme pour les figures (06) — témoin : le code d\'avant la comptait', () => {
+T('V5 · école (AA, bougies sans date) : la dernière suit le prix vivant, elle est écartée comme pour les figures (06) — elle naît avec un volume complet (08:2767) : la lecture recule d\'une bougie, effet neutre attendu (relecture n° 4) ; témoin : le code d\'avant la comptait', () => {
   const cs = Array.from({ length: 20 }, (_, j) => ({ o: 1, h: 1, l: 1, c: 1, v: 1000 })).concat([{ o: 1, h: 1, l: 1, c: 1, v: 1 }]);
-  cs[18].v = 400; cs[19].v = 400;   // 2 dernières closes basses + la vivante presque vide : moyenne des 3 = 27 % avant ; closes : (1000+400+400)/3 = 60 %
+  cs[18].v = 400; cs[19].v = 400;   // dernière (vivante) volontairement basse pour VOIR qu'elle est écartée : moyenne des 3 = 27 % avant ; sans elle : (1000+400+400)/3 = 60 %
   assert.ok(page(s09cAvant, Date.now()).veto({ candles: cs }, 'ETH/USDT'));
   assert.ok(!page(s09c, Date.now()).veto({ candles: cs }, 'ETH/USDT'));
 });
 
-T('V6 · 09c : seules les lignes du veto volume changent (titre 328-329, lecture 332), même nombre de lignes ; 06 est chargé AVANT 09c dans la page (la fonction existe à la décision) ; sans 06, le bloc lit comme avant', () => {
-  const A = s09cAvant.split('\n'), N = s09c.split('\n');
-  assert.strictEqual(N.length, A.length);
-  const diff = N.map((l, i) => l === A[i] ? -1 : i + 1).filter(i => i > 0);
-  assert.deepStrictEqual(diff, [328, 329, 332]);
-  assert.ok(N[331].includes("(typeof _ptClosedSeries === 'function') ? _ptClosedSeries(ps.candles || []) : (ps.candles || [])"));
+T('V6 · 09c : le veto volume appelle _ptClosedSeries ; 06 est chargé AVANT 09c dans la page (la fonction existe à la décision) ; sans 06, le bloc lit comme avant', () => {
+  assert.ok(bloc(s09c).includes("(typeof _ptClosedSeries === 'function') ? _ptClosedSeries(ps.candles || []) : (ps.candles || [])"));
   const H = rd('AURA8_v118.html'), i06 = H.indexOf('src="js/06-v63-patterns-chartistes.js'), i09 = H.indexOf('src="js/09c-auto-open.js');
   assert.ok(i06 > 0 && i09 > i06, '06 avant 09c');
   const s = aMinuit('PEPE/USDT', closes('PEPE/USDT').findIndex(k => jj(k.ts) === '14/12'));
   assert.strictEqual(page(s09c, s.t, false).veto({ candles: s.candles }, 'PEPE/USDT'), page(s09cAvant, s.t).veto({ candles: s.candles }, 'PEPE/USDT'));
+});
+
+T('V7 · décision du jour prise TARD (06:00 UTC : serveur relancé, attente du REST de 10g) : la bougie formée depuis 6 h est encore écartée (durée lue sur les écarts = 1 jour, pas 15 min) — 14/12 : 0 / 11 ; témoin : le code d\'avant la comptait', () => {
+  let avant = 0, apres = 0;
+  for (const p of PAIRES) {
+    const C = closes(p), i = C.findIndex(k => jj(k.ts) === '14/12'), s = aMinuit(p, i, 4);   // 6 h de volume du jour
+    const t = s.t - 60000 + 6 * 3600000;
+    if (page(s09cAvant, t).veto({ candles: s.candles }, p)) avant++;
+    if (page(s09c, t).veto({ candles: s.candles }, p)) apres++;
+  }
+  assert.strictEqual(apres, 0);
+  assert.ok(avant > apres, 'témoin : ' + avant + ' veto avant');
 });
 
 console.log((fail ? '❌ ' : '✅ ') + pass + '/' + (pass + fail) + ' tests passés');

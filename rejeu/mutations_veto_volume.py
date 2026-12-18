@@ -1,4 +1,4 @@
-# rejeu/mutations_veto_volume.py — [GO n° 151 · 18/12/2026] 6 mutations du veto volume (09c) et de la règle des figures (06) ; banc-veto-volume.js doit toutes les tuer
+# rejeu/mutations_veto_volume.py — [GO n° 151 · 18/12/2026] 7 mutations du veto volume (09c) et de la règle des figures (06) ; banc-veto-volume.js doit toutes les tuer
 # usage : python3 -I rejeu/mutations_veto_volume.py
 import shutil, subprocess, os
 src = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -9,6 +9,7 @@ M = [('js/09c-auto-open.js', LIRE, "(ps.candles || []).slice(-20)"),            
      ('js/09c-auto-open.js', "if (recentVol < avgVol * 0.40) {", "if (recentVol < avgVol * 0.30) {"),                    # le seuil
      ('js/06-v63-patterns-chartistes.js', "    if (last.ts + tfMs > Date.now()) n--;   // la bougie qui se forme\n", ""),
      ('js/06-v63-patterns-chartistes.js', "    n--;                                     // l'école : la dernière suit le prix vivant\n", ""),
+     ('js/06-v63-patterns-chartistes.js', "    if (!(tfMs > 0)) tfMs = 900000;\n", "    tfMs = 900000;\n"),   # relecture n° 5 : durée figée à 15 min (V7 la voit)
 ]
 tot = tue = 0
 for f, a, b in M:

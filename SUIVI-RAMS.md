@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261218a`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261218b`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -16,6 +16,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
+- **S50** · 18/12 19:10 · « Go agent » (choix : « Mission proposée n° 151 ») → **EN COURS** · 20261218b : le veto volume (09c) lit les bougies CLOSES ; *test* 14/12 00:01 : 10 / 11 paires bloquées → 0 / 11, 39 jours : 37 veto → 1. RESTE : la décision du jour vue sur le serveur (19/12 00:01 UTC).
 - **S49** · 18/12 18:02 · « Je t'envoie pour verifier et metre de l'ordre pour affichages y des indication qui ne pas non plus depuis longtemps » (9 captures du panneau 🧠 Appris) → **EN COURS** · 20261218a : ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j), chemins et décisions au pas de l'EV, blacklist des paires actives, marché muet depuis 12b ; essai Gen-95362 bloqué depuis le 01/10 clos (03) ; *test* sonde 10/10 sur le backup 18/12. RESTE : vu sur ton GSM.
 - **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **EN COURS** · 04:01 « tout appareil que j'utilise peut le faire, point » : 17c : armer de tous tes appareils ; *test* 87/87. RESTE : ton ARMER vu.
 - **S47** · 17/12 02:11 · « Ok go plan » (plan du 17/12 : argent réel = tendance 28 j BTC/ETH/SOL/XRP) → **EN COURS** · étape 1 FAIT (*test* `rejeu/plan_tendance.py`) ; étape 2 livrée 20261217a (reel.js mode tendance ; EV au jour, EUR/USDT retirée). RESTE : tablette 17a, ton ARMER, 1er achat ; fiscal : comptable.
@@ -44,9 +45,6 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 : l'EV rouvre (LINK short).
 - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 : position EV ouverte → Claude réveillé 2 s après.
 - **S25** · 12/12 15:11 · « Je veux que tu puisse avoir un accès sans restriction sur aura en direct et le surveille comment on fait » → **FAIT** · surveillance horaire + réveil à chaque trade (S26).
-- **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » → **FAIT** · 20261213l : page incomplète rechargée seule ; Rams 19:40 « c'est revenu bon ».
-- **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » → **FAIT** · *app* 12/12 12:39 UTC ; reste : S8b.
-- **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · photos de Rams (archive).
 - **S5** · 11/12 02:39 · « crée des skills pour ne plus faire n'importe quoi ou à moitié » → **FAIT** · `aura8-livraison`, `aura8-mission`.
 - **S6** · 11/12 02:43 · « tu oublies la base de la raison de création d'AURA » → **FAIT** · `CLAUDE.md` § 0.
 - **S7** · 11/12 02:46 · « pourquoi tu poses des questions que tu sais déjà » → **FAIT** · règle permanente (`CLAUDE.md` § 0).

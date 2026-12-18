@@ -143,3 +143,6 @@ Fermés le 19/10 : n° 21 (doublon `_OUTILS_TABS`), 22 (module 18 démo), 42 (`j
 - **144** (*code*) : « Volume 24h » = 24 bougies du PAS du mode (24 j en EV, 2 h en RE), 09f3:239.
 - **143** (go bilan jour, *code*) : d'autres juges de la paire lisent encore TOUTES ses clôtures sans regarder leur pas (10d Sharpe de la mise n° 22, 09e pause WR, 10e4 refroidissement) — sur la mise et les pauses de l'EV au jour, pas sur son ouverture.
 - **140** : issue d'un achat suivie en mémoire (19e `suivis`) ; tablette en retard de plus de 2 min → achat refusé.
+- **136** (relecture du 12/12, déplacé de l'ETAT le 18/12) : `bilanMain` n'est lu par aucun écran — « Mes paires » RE (19f:57) montre le total, ventes à la main comprises.
+- **137** (déplacé le 18/12) : un trade à la main perdant en RE passe par l'anti-revenge (02:6566 : peut suspendre les ouvertures des bots du RE) et compte dans les trades de la paire.
+- **138** (déplacé le 18/12) : achat à l'issue inconnue : le portefeuille du RE perd la mise jusqu'à ce que Bitvavo tranche (19g `comptes`).
