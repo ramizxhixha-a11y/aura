@@ -3,6 +3,8 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 19/12 (S48 FAIT, S47 à jour) — ordre FAIT déplacé en entier :
+  - **S25** · 12/12 15:11 · « Je veux que tu puisse avoir un accès sans restriction sur aura en direct et le surveille comment on fait » → **FAIT** · surveillance horaire + réveil à chaque trade (S26).
 - 19/12 (S54 ajouté) — ordres FAIT déplacés en entier :
   - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 : l'EV rouvre (LINK short).
   - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 : position EV ouverte → Claude réveillé 2 s après.
