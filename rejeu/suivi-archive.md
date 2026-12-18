@@ -3,6 +3,10 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 18/12 (go n° 151, S50 ajouté) — ordres FAIT déplacés pour tenir sous 12 000 octets, en entier :
+  - **S39** · 13/12 19:29 · « Vérifie l'affichage mais cela bug » → **FAIT** · 20261213l : page incomplète rechargée seule ; Rams 19:40 « c'est revenu bon ».
+  - **S8** · 11/12 03:34 · « GSM et tablette n'est pas coordonné et mis à jour » → **FAIT** · *app* 12/12 12:39 UTC ; reste : S8b.
+  - **S1** · 11/12 02:02 · « aura réel est censé afficher les données de Bitvavo aux boutons et briques prévus » (accueil) → **FAIT** · photos de Rams (archive).
 - 14/12 (go MAN téléphone, S43 ajouté) — ordres FAIT du 13/12 déplacés pour tenir sous 12 000 octets, en entier :
   - **S36** · 13/12 15:15 · « Mode AA … pk 40 traides par jours max ? … Top 3 agents … 20P » → **FAIT** · 20261213h, l'AA rouvre, deux écrans (archive).
   - **S35** · 13/12 13:57 · « ~0.00 % σ … figé pareil ? Vérifie et corrige » → **FAIT** · σ par paire (20261213f–g).

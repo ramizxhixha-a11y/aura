@@ -325,11 +325,11 @@ function autoOpenPosition(pair, side, stakeOverride) {
   } catch(e){ try{window._decErr&&window._decErr(e)}catch(_e){} }
 
   // ──────────────────────────────────────────────────────────────
-  // Veto volume anormalement bas : évite les marchés morts où les
-  // signaux sont faussés par le manque de liquidité
+  // Veto volume anormalement bas : évite les marchés morts où les signaux sont faussés par le manque de liquidité. [GO n° 151 · 18/12/2026] sur les bougies CLOSES, dans
+  // tous les modes (06 _ptClosedSeries, règle des figures) : la bougie qui se forme (volume partiel) mettait 10 / 11 paires de l'EV sous 40 % à 00:01 le 14/12 (rejeu/veto_volume.py)
   // ──────────────────────────────────────────────────────────────
   try {
-    const vols = (ps.candles || []).slice(-20).map(c => c.v).filter(v => typeof v === 'number' && v > 0);
+    const vols = ((typeof _ptClosedSeries === 'function') ? _ptClosedSeries(ps.candles || []) : (ps.candles || [])).slice(-20).map(c => c.v).filter(v => typeof v === 'number' && v > 0);
     if (vols.length >= 10) {
       const avgVol    = vols.reduce((a, b) => a + b, 0) / vols.length;
       const recentVol = vols.slice(-3).reduce((a, b) => a + b, 0) / 3;
