@@ -3,6 +3,9 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 19/12 (S54 ajouté) — ordres FAIT déplacés en entier :
+  - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 : l'EV rouvre (LINK short).
+  - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 : position EV ouverte → Claude réveillé 2 s après.
 - 19/12 (go sortie EV, S53 ajouté) — ordre FAIT déplacé en entier :
   - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … … de 5 min à 24h » → **FAIT** · 20261213i ; *app* 16/12 : 11 leçons 🎓 sur vraies bougies.
 - 19/12 (go mise EV, S52 ajouté) — ordres FAIT déplacés en entier :
