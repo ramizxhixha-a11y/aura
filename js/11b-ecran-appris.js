@@ -1,3 +1,8 @@
+// [GO APPRIS · 18/12/2026] VERSION 20261218a · Rams (18/12 18:02) : « vérifier et mettre de l'ordre pour affichages, des indications qui ne bougent pas depuis
+// longtemps ». Sous chaque titre : ce que la section DÉCIDE aujourd'hui (le module qui la lit) ou « mesure seulement », et la date de sa dernière donnée —
+// « ⚠ figée depuis » au-delà de 3 jours, avec la raison. Ordre : ① ce qui décide, ② ce qui mesure seulement (rien n'est retiré). Corrigé : chemins et
+// emplacements comptés au pas actuel de l'EV (comme 10i), décisions jugées du seul pas affiché, horizons dits dans l'unité du pas, plafond des
+// emplacements = celui de la règle, blacklist des seules paires actives (« pas en pause » au lieu de « active »), le marché ne vote plus (12b).
 // [HORLOGE PAR MODE · 01/10/2026] VERSION 20261001a · section « Marché des agents » : manches suivies (même pas de temps : l'autre mode avait déjà ouvert la manche de la bougie — même prix, sans mise ; les T$ se jouent une fois par bougie)
 // [MARCHÉ RÉPARÉ · 30/09/2026] VERSION 20260930a · section « Marché des agents » (manches soldées / nulles, erreur du prix contre pile ou face, bon sens, T$ misés / rendus, prix de chaque paire, qui pèse le plus sur le prix, poids de sa voix) ; « Poids des voix » nomme la voix du marché ; « Fitness des sièges » : colonne T$ du marché (l'ancienne colonne devient « marché AA »)
 // [OPÉRATEUR APPRIS · 28/09/2026] VERSION 20260928d · section « Évolution apprise » : les trois sources de naissance (évolutions, écart moyen, état : prouvée bénéfique, nuisible écartée jusqu'au …, à juger), politique en cours (« naissances : … ») ; colonne « source » des observations
@@ -26,26 +31,51 @@ function _lrnActivePairs() {
     return Object.keys((typeof PAIRS !== 'undefined' && PAIRS) || {});
   } catch (e) { return []; }
 }
+// [GO APPRIS · 18/12/2026] le pas dont 10i apprend les règles et les emplacements : celui de l'EV (absent = 15 min, comme 10i). Avant, les chemins
+// comptaient tous les pas : 163 chemins de 15 min montraient des paires « prêtes » alors que la règle, au pas du jour (18f), n'en voyait aucun.
+function _lrnPas() { try { return (typeof _tfKey === 'function' && S.paperRealTimeframe) ? _tfKey(S.paperRealTimeframe) : '15m'; } catch (e) { return '15m'; } }
+function _lrnDuPas(t, pas) { return ((t && t.tf) || '15m') === pas; }
 function _lrnPathCount(pair) {
-  try { return (S.tradeContextMemory || []).filter(function (t) { return t && t.pair === pair && t.closedAt && t.path && isFinite(t.path.mfe); }).slice(-30).length; } catch (e) { return 0; }
+  try { var pas = _lrnPas(); return (S.tradeContextMemory || []).filter(function (t) { return t && t.pair === pair && t.closedAt && t.path && isFinite(t.path.mfe) && _lrnDuPas(t, pas); }).slice(-30).length; } catch (e) { return 0; }
 }
 // Construit le HTML du panneau (pur : lit S, ne l'écrit pas) — testé par banc-ecran-appris.js
 function _learnedPanelHtml() {
   var h = '';
   var row = function (cells, muted) { return '<div style="display:grid;grid-template-columns:' + cells.map(function (c) { return c.w || '1fr'; }).join(' ') + ';gap:6px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.06);font-size:11px;' + (muted ? 'color:#889;' : '') + '">' + cells.map(function (c) { return '<span style="' + (c.s || '') + '">' + c.t + '</span>'; }).join('') + '</div>'; };
   var title = function (t, sub) { return '<div style="font-size:11px;color:#89a;margin:12px 0 4px;font-weight:600;">' + t + (sub ? ' <span style="font-weight:400;color:#667;">' + sub + '</span>' : '') + '</div>'; };
+  // [GO APPRIS · 18/12/2026] le statut de chaque section : ce qu'elle décide (dec) ou « mesure seulement » (rien), et l'âge de sa dernière donnée (t : une
+  // date, ou un texte quand la donnée n'en porte pas). Figée = plus de 3 jours sans donnée : au pas du jour de l'EV (18f), deux jours sans bougie close
+  // jugée restent normaux (une bougie = un jour).
+  var NOW = Date.now(), JOUR = 86400000, FIGE_J = 3, P = {};
+  var pad2 = function (x) { return (x < 10 ? '0' : '') + x; };
+  var dateC = function (t) { var d = new Date(t); return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes()); };
+  var etat = function (dec, t, pourquoi, rien) {
+    var num = (typeof t === 'number' && isFinite(t) && t > 0), age = num ? NOW - t : null, fige = num && age > FIGE_J * JOUR;
+    var quand = (typeof t === 'string') ? '<span style="color:#667;">' + t + '</span>' : !num ? '<span style="color:#667;">aucune donnée encore</span>'
+      : fige ? ('<span style="color:#ffd166;">⚠ figée depuis le ' + dateC(t) + ' (' + Math.floor(age / JOUR) + ' j)' + (pourquoi ? ' — ' + pourquoi : '') + '</span>')
+      : ('<span style="color:#889;">dernière donnée ' + dateC(t) + '</span>');
+    return '<div style="font-size:10px;margin:-2px 0 5px;line-height:1.35;">' + (dec ? '<span style="color:#00e87a;">● décide : ' + dec + '</span>' : '<span style="color:#889;">○ ' + (rien || 'mesure seulement — ne décide rien') + '</span>') + ' · ' + quand + '</div>';
+  };
+  var groupe = function (t) { return '<div style="font-size:10px;letter-spacing:.06em;color:#00e87a;margin:16px 0 0;padding-top:6px;border-top:1px solid rgba(0,232,122,.25);font-weight:700;">' + t + '</div>'; };
+  var tMax = function (L, f) { var m = 0; (L || []).forEach(function (x) { var v = Number(f(x)); if (isFinite(v) && v > m) m = v; }); return m || null; };
+  var pasEV = _lrnPas(), bdOn = !!(S.bdRegle && S.bdRegle.on !== 0);   // 12b actif (débranché : S.bdRegle.on = 0)
+  var tTrade = tMax(S.tradeContextMemory, function (t) { return t && t.closedAt; });
+  var tTradePas = tMax((S.tradeContextMemory || []).filter(function (t) { return _lrnDuPas(t, pasEV); }), function (t) { return t && t.closedAt; });
   // 1 · sources
   var mode = S.tradingMode === 'real' ? 'real' : 'paperReal';
   var att = (typeof _attributionSummary === 'function') ? _attributionSummary(mode) : [];
-  h += title('SOURCES DE DONNÉES', '· ce que chaque donnée rapporte, par trade (EV)');
+  h += title('SOURCES DE DONNÉES', '· ce que chaque donnée rapporte, par trade (EV)') + etat(null, tTrade, 'aucun trade clôturé depuis');
   if (!att.length) h += '<div style="color:#667;font-size:11px;">pas encore de trade attribué</div>';
   else {
     h += row([{ t: 'source', w: '1.2fr' }, { t: 'trades', w: '.6fr' }, { t: 'réussite', w: '.8fr' }, { t: 'P&L moyen', w: '1fr' }], true);
     att.forEach(function (r) { h += row([{ t: r.src, w: '1.2fr', s: 'font-weight:600;' }, { t: String(r.n), w: '.6fr' }, { t: r.winRate + ' %', w: '.8fr' }, { t: _lrnPct(r.avgPnl, 3), w: '1fr', s: 'color:' + (r.avgPnl >= 0 ? '#00e87a' : '#ff4d6d') + ';' }]); });
   }
   // 2 · règles par paire
+  P.sources = h; h = '';
   var pairs = _lrnActivePairs();
-  h += title('RÈGLES APPRISES PAR PAIRE', '· armées seulement sur preuve (≥ 8 chemins), révisées à chaque clôture');
+  var nArm = pairs.filter(function (p) { return (S.gainRules && S.gainRules[p]) || (S.stopRules && S.stopRules[p]) || (S.horizonRules && S.horizonRules[p]); }).length;
+  h += title('RÈGLES APPRISES PAR PAIRE', '· chemins = trades du pas actuel de l\'EV (' + pasEV + ') · une règle s\'arme dès 8 chemins SI elle y prouve un gain · ' + nArm + ' paire' + (nArm > 1 ? 's' : '') + ' armée' + (nArm > 1 ? 's' : '') + ' sur ' + pairs.length)
+    + etat(nArm ? ('la sortie des ' + nArm + ' paire' + (nArm > 1 ? 's' : '') + ' armée' + (nArm > 1 ? 's' : '') + ' (gain, stop, horizon — 10i)') : null, tTradePas, 'aucun trade clôturé au pas ' + pasEV + ' depuis', 'aucune règle armée : ne décide rien encore (armée, elle décide la sortie de la paire)');
   h += row([{ t: 'paire', w: '1fr' }, { t: 'chemins', w: '.7fr' }, { t: 'gain', w: '1.1fr' }, { t: 'stop', w: '.9fr' }, { t: 'horizon', w: '.9fr' }], true);
   pairs.forEach(function (p) {
     var g = S.gainRules && S.gainRules[p], st = S.stopRules && S.stopRules[p], hz = S.horizonRules && S.horizonRules[p], n = _lrnPathCount(p);
@@ -69,16 +99,23 @@ function _learnedPanelHtml() {
   var T3 = S.dcThreshold || null, thFm = (typeof _thTfMs === 'function' && typeof _thTf === 'function') ? _thTfMs(_thTf()) / 60000 : 15;
   var th = T3 && T3.rules && T3.rules[thFm], thRec = (T3 && T3.rec) || [], thPend = (T3 && T3.pend) || [];
   var f2 = function (x) { return (x >= 0 ? '+' : '') + Number(x).toFixed(2) + ' %'; };
-  h += title('SEUIL D\'OUVERTURE APPRIS', '· chaque décision est un trade virtuel jugé net de frais à 5 horizons, sans trader (EV/RE)');
-  if (!th || !Array.isArray(th.hz)) h += '<div style="color:#667;font-size:11px;">pas encore de trade virtuel jugé (' + thPend.length + ' en attente)</div>';
+  P.regles = h; h = '';
+  // [GO APPRIS · 18/12/2026] les nombres du seul pas affiché (avant : « 5 467 décisions jugées » comptait tous les pas, dont 5 435 du RE à 5 min) ;
+  // les horizons dans l'unité du pas (au jour : 1 j à 16 j, pas « 15 min à 4 h »)
+  var thRecP = thRec.filter(function (r) { return r && r[2] === thFm; }), thPendP = thPend.filter(function (q) { return q && q.f === thFm * 60000; });
+  var hzTxt = function (b) { var m = b * thFm; return m < 60 ? (m + ' min') : m < 1440 ? ((m / 60) + ' h') : ((m / 1440) + ' j'); };
+  var tSeuil = Math.max(tMax(thRecP, function (r) { return r[1] * 1000; }) || 0, tMax(thPendP, function (q) { return q.t; }) || 0) || null;
+  h += title('SEUIL D\'OUVERTURE APPRIS', '· chaque décision est un trade virtuel jugé net de frais à 5 horizons (' + hzTxt(1) + ' à ' + hzTxt(16) + ', pas ' + pasEV + '), sans trader')
+    + etat(null, tSeuil, 'aucune décision notée à ce pas depuis', 'mesure seulement — en EV il ne décide plus (libre depuis le 21/11, 18b) ; le RE suit le Bot Tendance depuis le 17/12 (serveur/reel.js)');
+  if (!th || !Array.isArray(th.hz)) h += '<div style="color:#667;font-size:11px;">pas encore de trade virtuel jugé (' + thPendP.length + ' en attente)</div>';
   else {
     h += row([{ t: th.open ? ('ouvert · conviction ≥ ' + Number(th.level).toFixed(2)) : 'marché fermé', w: '1.2fr', s: 'font-weight:600;color:' + (th.open ? '#00e87a' : '#ffd166') + ';' },
-      { t: thRec.length + ' décisions jugées · ' + thPend.length + ' en cours', w: '1.5fr' }, { t: (th.cost === 'bitvavo' ? 'coût Bitvavo de chaque paire' : 'coût ' + Number(th.cost || 0).toFixed(3) + ' %') + ' · preuve ≥ 20 créneaux', w: '1.3fr', s: 'color:#889;' }   /* [GO RÉEL · 07/12/2026] */]);
+      { t: thRecP.length + ' jugées sur les 5 horizons · ' + thPendP.length + ' en cours', w: '1.5fr' }, { t: (th.cost === 'bitvavo' ? 'coût Bitvavo de chaque paire' : 'coût ' + Number(th.cost || 0).toFixed(3) + ' %') + ' · preuve ≥ 20 créneaux', w: '1.3fr', s: 'color:#889;' }   /* [GO RÉEL · 07/12/2026] */]);
     h += row([{ t: 'horizon', w: '.8fr' }, { t: 'état', w: '1fr' }, { t: 'meilleur / le plus proche', w: '1.8fr' }, { t: 'trades · créneaux', w: '.9fr' }], true);
     th.hz.forEach(function (x) {
-      var bt = x.open ? x.best : x.near, lab = (typeof _thHzLab === 'function') ? _thHzLab(x.h, th.tfMs) : (x.h + ' bougie' + (x.h > 1 ? 's' : ''));
+      var bt = x.open ? x.best : x.near, lab = hzTxt(x.h);
       h += row([{ t: lab, w: '.8fr', s: 'font-weight:600;' }, { t: x.open ? ('prouvé ≥ ' + Number(x.level).toFixed(2)) : 'fermé', w: '1fr', s: 'color:' + (x.open ? '#00e87a' : '#889') + ';' },
-        { t: bt ? ('≥ ' + Number(bt.level).toFixed(2) + ' : ' + f2(bt.mean) + '/trade (± ' + Number(bt.se).toFixed(2) + ')') : 'pas encore jugeable', w: '1.8fr', s: 'color:' + (bt ? (bt.mean >= 0 ? '#00e87a' : '#ff4d6d') : '#556') + ';' },
+        { t: bt ? ('≥ ' + Number(bt.level).toFixed(2) + ' : ' + f2(bt.mean) + '/trade (± ' + Number(bt.se).toFixed(2) + ')') : ('pas encore jugeable · ' + (Number(x.n) || 0) + ' trades (≥ 30 et 20 créneaux exigés)'), w: '1.8fr', s: 'color:' + (bt ? (bt.mean >= 0 ? '#00e87a' : '#ff4d6d') : '#556') + ';' },
         { t: bt ? (bt.n + ' · ' + bt.blocks + (bt.crit ? ' · exigé ' + Number(bt.crit).toFixed(1) + ' ET' : '')) : '—', w: '.9fr', s: 'color:#889;' }]);
     });
   }
@@ -90,26 +127,29 @@ function _learnedPanelHtml() {
       { t: (thCt ? (thCt.open ? ('prouvé · conviction ≥ ' + Number(thCt.level).toFixed(2)) : 'pas prouvé') : 'pas encore jugé') + ' · ' + thCn + ' décisions', w: '1.5fr' },
       { t: (thCs ? ('mesuré depuis le ' + thDd(thCs.getDate()) + '/' + thDd(thCs.getMonth() + 1) + ' ' + thDd(thCs.getHours()) + ':' + thDd(thCs.getMinutes())) : 'mesure pas commencée') + ' · rien n\'est tradé', w: '1.3fr', s: 'color:#889;' }]);
     if (thCt && Array.isArray(thCt.hz)) thCt.hz.forEach(function (x) {
-      var bt = x.open ? x.best : x.near, lab = (typeof _thHzLab === 'function') ? _thHzLab(x.h, thCt.tfMs) : (x.h + ' bougie' + (x.h > 1 ? 's' : ''));
+      var bt = x.open ? x.best : x.near, lab = hzTxt(x.h);
       h += row([{ t: '↳ ' + lab, w: '.8fr', s: 'font-weight:600;' }, { t: x.open ? ('prouvé ≥ ' + Number(x.level).toFixed(2)) : 'pas prouvé', w: '1fr', s: 'color:' + (x.open ? '#00e87a' : '#889') + ';' },
-        { t: bt ? ('≥ ' + Number(bt.level).toFixed(2) + ' : ' + f2(bt.mean) + '/trade (± ' + Number(bt.se).toFixed(2) + ')') : 'pas encore jugeable', w: '1.8fr', s: 'color:' + (bt ? (bt.mean >= 0 ? '#00e87a' : '#ff4d6d') : '#556') + ';' },
+        { t: bt ? ('≥ ' + Number(bt.level).toFixed(2) + ' : ' + f2(bt.mean) + '/trade (± ' + Number(bt.se).toFixed(2) + ')') : ('pas encore jugeable · ' + (Number(x.n) || 0) + ' trades (≥ 30 et 20 créneaux exigés)'), w: '1.8fr', s: 'color:' + (bt ? (bt.mean >= 0 ? '#00e87a' : '#ff4d6d') : '#556') + ';' },
         { t: bt ? (bt.n + ' · ' + bt.blocks + (bt.crit ? ' · exigé ' + Number(bt.crit).toFixed(1) + ' ET' : '')) : '—', w: '.9fr', s: 'color:#889;' }]);
     });
   }
   // 2c · poids des voix [BILAN AUX HORIZONS · 27/09/2026] (lecture seule)
   var vr = T3 && T3.vRules && T3.vRules[thFm], vHz = (T3 && T3.vHz) || {}, vmode = (T3 && T3.vModes && T3.vModes[thFm] === 'bougie') ? 'bougie' : 'hz';   // le pas de temps du mode
-  h += title('POIDS DES VOIX', '· chaque voix pèse ce que SON trade virtuel a donné de 15 min à 4 h (perte max comprise) — tant qu\'elle n\'y est pas jugée, sa bougie suivante');
+  P.seuil = h; h = '';
+  h += title('POIDS DES VOIX', '· chaque voix pèse ce que SON trade virtuel a donné de ' + hzTxt(1) + ' à ' + hzTxt(16) + ' (perte max comprise) — tant qu\'elle n\'y est pas jugée, sa bougie suivante')
+    + etat(bdOn ? 'la crédibilité d\'un disciple auprès de son bot tant que ce bot ne l\'a pas encore jugé (12b)' : 'le poids de chaque voix dans la décision (03)', tMax(T3 && T3.pendV, function (q) { return q && q.t; }), 'aucun cycle noté depuis');
   var vN = Object.keys(vHz).length;
   if (!vN && !vr) h += '<div style="color:#667;font-size:11px;">pas encore de voix jugée aux horizons' + ((T3 && T3.pendV && T3.pendV.length) ? ' (' + T3.pendV.length + ' cycles en cours)' : '') + '</div>';
   else {
     h += row([{ t: vmode === 'hz' ? 'pesée aux horizons' : 'pesée à la bougie (retour prouvé)', w: '1.3fr', s: 'font-weight:600;color:' + (vmode === 'hz' ? '#00e87a' : '#ffd166') + ';' },
       { t: vN + ' voix jugées · ' + ((T3 && T3.pendV) || []).length + ' cycles en cours', w: '1.4fr' }, { t: (T3 && T3.vSince ? ('mesuré depuis le ' + thDd(new Date(T3.vSince).getDate()) + '/' + thDd(new Date(T3.vSince).getMonth() + 1) + ' ' + thDd(new Date(T3.vSince).getHours()) + ':' + thDd(new Date(T3.vSince).getMinutes())) : 'mesure pas commencée') + ' · écart apparié : horizons − bougie, par cycle', w: '1.3fr', s: 'color:#889;' }]);
     if (vr && Array.isArray(vr.hz)) vr.hz.forEach(function (x) {
-      var lab = (typeof _thHzLab === 'function') ? _thHzLab(x.h, (typeof _thTfMs === 'function' && typeof _thTf === 'function') ? _thTfMs(_thTf()) : 900000) : (x.h + ' b');
+      var lab = hzTxt(x.h);   // [GO APPRIS · 18/12/2026] dans l'unité du pas (au jour : 1 j, 2 j … 16 j)
       var st = x.better ? 'horizons prouvés meilleurs' : x.worse ? 'bougie prouvée meilleure' : 'pas prouvé';
       h += row([{ t: '↳ ' + lab, w: '.8fr', s: 'font-weight:600;' }, { t: x.mean === null ? 'pas encore d\'écart' : ((x.mean >= 0 ? '+' : '') + Number(x.mean).toFixed(3) + ' %/cycle' + (x.se !== null ? ' (± ' + Number(x.se).toFixed(3) + ')' : '')), w: '1.4fr', s: 'color:' + (x.mean === null ? '#556' : x.mean >= 0 ? '#00e87a' : '#ff4d6d') + ';' },
         { t: x.n + ' cycles · ' + x.blocks + ' créneaux' + (x.crit ? ' · exigé ' + Number(x.crit).toFixed(1) + ' ET' : ''), w: '1.2fr', s: 'color:#889;' }, { t: st, w: '.9fr', s: 'color:' + (x.better ? '#00e87a' : x.worse ? '#ffd166' : '#889') + ';' }]);
     });
+    h += '<details><summary style="font-size:10px;color:#89a;cursor:pointer;padding:4px 2px;">voir les ' + vN + ' voix une par une</summary>';   // [GO APPRIS · 18/12/2026] la liste repliée : le panneau se lit d'abord par ses statuts
     h += row([{ t: 'voix', w: '1.3fr' }, { t: 'poids bougie', w: '.8fr' }, { t: 'poids horizons', w: '.8fr' }, { t: 'jugements (le moins jugé des 5)', w: '1.1fr' }], true);
     var vRows = Object.keys(vHz).map(function (id) {
       var ag = (S.agents || []).find(function (a) { return a && a.id === id; }), cv = (S.dcVoices && S.dcVoices.composite) || null, mv = (S.dcVoices && S.dcVoices.marche) || null;   // [MARCHÉ RÉPARÉ · 30/09/2026] la voix du marché
@@ -122,13 +162,16 @@ function _learnedPanelHtml() {
       h += row([{ t: r.name, w: '1.3fr', s: 'font-weight:600;' }, { t: r.wO === null ? '—' : Number(r.wO).toFixed(2), w: '.8fr', s: 'color:#889;' },
         { t: r.wH === null ? 'pas encore' : Number(r.wH).toFixed(2), w: '.8fr', s: 'color:' + (r.wH === null ? '#556' : r.wH > 0 ? '#00e87a' : '#889') + ';' }, { t: String(r.n), w: '1.1fr', s: 'color:#889;' }]);
     });
+    h += '</details>';
   }
   // 2c-bis · marché des agents [MARCHÉ RÉPARÉ · 30/09/2026] (lecture seule)
   var mkM = (S.tradingMode === 'real') ? 'R' : 'E', mkL = (mkM === 'R') ? 'RE' : 'EV', mkOn = (S.tradingMode === 'paperReal' || S.tradingMode === 'real'), MSt = (S.mktStats && S.mktStats[mkM]) || null;
   var kT = function (x) { x = Number(x) || 0; var a = Math.abs(x); return a < 1000 ? String(Math.round(a)) : a < 1e6 ? ((a / 1000).toFixed(1) + ' k') : ((a / 1e6).toFixed(2) + ' M'); };
   var sgT = function (x) { x = Number(x) || 0; return (x >= 0 ? '+' : '−') + kT(x); };
   var pcT = function (x) { return Math.round(Number(x) * 100) + ' %'; };
-  h += title('MARCHÉ DES AGENTS', '· à chaque bougie close, chaque agent mise ses T$ sur SON vote de la paire ; à la clôture de la bougie suivante, chaque part juste paie 1 T$ — le prix est une voix de la décision (EV/RE)');
+  P.voix = h; h = '';
+  h += title('MARCHÉ DES AGENTS', '· à chaque bougie close, chaque agent mise ses T$ sur SON vote de la paire ; à la clôture de la bougie suivante, chaque part juste paie 1 T$')
+    + etat(bdOn ? null : 'le prix est une voix de la décision (03)', 'manches comptées sans date', '', 'mesure seulement — le prix ne vote plus : seuls les bots décident depuis le 11/12 (12b)');
   if (!mkOn) h += '<div style="color:#667;font-size:11px;">AA : l\'ancien marché (bac à sable, rien n\'y est jugé) — ci-dessous, le marché des agents en EV</div>';
   if (!MSt || !((MSt.n || 0) + (MSt.v || 0))) h += '<div style="color:#667;font-size:11px;">pas encore de manche soldée en ' + mkL + ' — une manche s\'ouvre à chaque bougie close de chaque paire active</div>';
   else {
@@ -160,23 +203,26 @@ function _learnedPanelHtml() {
   var mvO = null, mvH = null;
   try { mvO = (typeof _dcMerit === 'function') ? _dcMerit(S.dcVoices && S.dcVoices.marche) : null; } catch (e) {}
   try { mvH = (typeof _dcMeritHz === 'function') ? _dcMeritHz('marche') : null; } catch (e) {}
-  h += row([{ t: 'poids de sa voix dans la décision', w: '1.2fr', s: 'color:#889;' }, { t: 'bougie ' + (mvO === null ? '—' : Number(mvO).toFixed(2)) + ' · horizons ' + (mvH === null ? 'pas encore' : Number(mvH).toFixed(2)), w: '2.8fr' }]);
+  h += row([{ t: bdOn ? 'poids mesuré de sa voix (ne vote plus)' : 'poids de sa voix dans la décision', w: '1.2fr', s: 'color:#889;' }, { t: 'bougie ' + (mvO === null ? '—' : Number(mvO).toFixed(2)) + ' · horizons ' + (mvH === null ? 'pas encore' : Number(mvH).toFixed(2)), w: '2.8fr' }]);
   // 2d · fitness des sièges [FITNESS AUX HORIZONS · 28/09/2026] (lecture seule)
   var fr = T3 && T3.fRules && T3.fRules[thFm], fmodeTf = (T3 && T3.fModes && T3.fModes[thFm] === 'bougie') ? 'bougie' : 'hz';
   var fmode = (typeof _fjMode === 'function') ? _fjMode() : fmodeTf;   // la définition vivante : une par siège, tous pas de temps (bougie dès qu'un pas l'a prouvé)
   var seats = (S.agents || []).filter(function (a) { return a && !a.isBot && !a.isMeta; });
   var kf = function (x) { x = Math.abs(Number(x) || 0); return x < 1000 ? String(Math.round(x)) : x < 1e6 ? ((x / 1000).toFixed(1) + ' k') : ((x / 1e6).toFixed(2) + ' M'); };   // [MARCHÉ LMSR À PART · 28/09/2026] la dépense de marché se compte en milliers par jour
-  h += title('FITNESS DES SIÈGES', '· ce qui décide l\'évolution : le siège le plus faible est recyclé — sa fitness suit son bilan aux horizons dès qu\'il l\'a, la bougie suivante sinon');
+  P.marche = h; h = '';
+  h += title('FITNESS DES SIÈGES', '· ce qui décide l\'évolution : le siège le plus faible est recyclé — sa fitness suit son bilan aux horizons dès qu\'il l\'a, la bougie suivante sinon')
+    + etat(bdOn ? 'quel analyste de la pépinière l\'Évolueur recycle — les T$ d\'un disciple assis sont payés par son bot (12b, 11/12)' : 'quel siège l\'Évolueur recycle (03)', 'jugements sans date');
   if (!vN && !fr) h += '<div style="color:#667;font-size:11px;">pas encore de siège jugé aux horizons</div>';
   else {
     h += row([{ t: (fmode === 'hz' ? 'fitness aux horizons' : 'fitness à la bougie (retour prouvé)') + (fmode !== fmodeTf ? ' · ce pas de temps : ' + (fmodeTf === 'hz' ? 'horizons' : 'bougie') : ''), w: '1.3fr', s: 'font-weight:600;color:' + (fmode === 'hz' ? '#00e87a' : '#ffd166') + ';' },
       { t: seats.filter(function (a) { return typeof _fitHz === 'function' && _fitHz(a) !== null; }).length + ' sièges jugés aux horizons sur ' + seats.length, w: '1.4fr' }, { t: 'écart : qualité (vote × mouvement) du siège que la bougie retirerait − celle du siège que les horizons retireraient', w: '1.3fr', s: 'color:#889;' }]);
     if (fr && Array.isArray(fr.hz)) fr.hz.forEach(function (x) {
-      var lab = (typeof _thHzLab === 'function') ? _thHzLab(x.h, fr.tfMs || 900000) : (x.h + ' b');
+      var lab = hzTxt(x.h);
       var st = x.better ? 'horizons prouvés meilleurs' : x.worse ? 'bougie prouvée meilleure' : 'pas prouvé';
       h += row([{ t: '↳ ' + lab, w: '.8fr', s: 'font-weight:600;' }, { t: x.mean === null ? 'pas encore d\'écart' : ((x.mean >= 0 ? '+' : '') + Number(x.mean).toFixed(3) + ' %×vote/cycle' + (x.se !== null ? ' (± ' + Number(x.se).toFixed(3) + ')' : '')), w: '1.4fr', s: 'color:' + (x.mean === null ? '#556' : x.mean >= 0 ? '#00e87a' : '#ff4d6d') + ';' },
         { t: x.n + ' cycles · ' + x.blocks + ' créneaux' + (x.crit ? ' · exigé ' + Number(x.crit).toFixed(1) + ' ET' : ''), w: '1.2fr', s: 'color:#889;' }, { t: st, w: '.9fr', s: 'color:' + (x.better ? '#00e87a' : x.worse ? '#ffd166' : '#889') + ';' }]);
     });
+    h += '<details><summary style="font-size:10px;color:#89a;cursor:pointer;padding:4px 2px;">voir les ' + seats.length + ' sièges un par un</summary>';   // [GO APPRIS · 18/12/2026] repliée, comme les voix
     h += row([{ t: 'siège', w: '1.3fr' }, { t: 'bougie', w: '.8fr' }, { t: 'horizons', w: '.8fr' }, { t: 'vivante', w: '.8fr' }, { t: 'marché AA (portefeuille · dépensé)', w: '.9fr' }, { t: 'T$ du marché (gain · manches)', w: '1fr' }], true);
     seats.map(function (a) {
       var fb = null, fh = null; try { fb = (typeof _fitOf === 'function' && typeof _fitWindow === 'function') ? _fitOf(Array.isArray(a._judgments) ? a._judgments : [], _fitWindow()) : null; } catch (e) {}
@@ -188,13 +234,16 @@ function _learnedPanelHtml() {
         { t: r.fh === null ? 'pas encore' : String(Math.round(r.fh)), w: '.8fr', s: 'color:' + (r.fh === null ? '#556' : r.fh >= 350 ? '#00e87a' : '#ff4d6d') + ';' }, { t: String(Math.round(r.f)) + ' T$', w: '.8fr', s: 'color:' + (r.f <= 80 ? '#ff4d6d' : '#cde') + ';font-weight:600;' }, { t: (r.wl === null ? '—' : String(Math.round(r.wl))) + ' · ' + (Math.round(r.m) ? ('−' + kf(r.m)) : '0'), w: '.9fr', s: 'color:#889;' },
           { t: r.tw === null ? '—' : (kf(r.tw) + ' · ' + (r.tg >= 0 ? '+' : '−') + kf(r.tg) + ' · ' + r.tn), w: '1fr', s: 'color:' + (r.tw === null ? '#556' : r.tg >= 0 ? '#00e87a' : '#ff8fb1') + ';' }]);
     });
+    h += '</details>';
   }
   // 2e · évolution apprise [ÉVOLUTION APPRISE · 28/09/2026] (lecture seule)
   var EL = (typeof _evoLevels === 'function') ? _evoLevels() : null;   // d'abord (peut purger et rejuger), puis l'état
   var ER = S.evoRule, EO = (ER && Array.isArray(ER.obs)) ? ER.obs : [], ERR = ER && ER.rule;
   var TRIG = { A: '03 · sous le niveau', B: '03 · tous les 15 cycles', C: '03 · sous 300, tous les 8', D: 'Home · sous le niveau', E: 'Home · stagnation', M: 'manuelle' };
   var f3 = function (x) { return (x >= 0 ? '+' : '') + Number(x).toFixed(3); };
-  h += title('ÉVOLUTION APPRISE', '· quand recycler un siège : ce que les évolutions ont rapporté (nouveau génome contre ancien, même preuve que le seuil)');
+  P.fitness = h; h = '';
+  h += title('ÉVOLUTION APPRISE', '· quand recycler un siège : ce que les évolutions ont rapporté (nouveau génome contre ancien, même preuve que le seuil)')
+    + etat(bdOn ? 'quand l\'Évolueur recycle un analyste de la pépinière (un disciple assis : c\'est son bot, 12b)' : 'quand l\'Évolueur recycle un siège (03)', tMax(EO, function (o) { return o && o[0] * 1000; }), 'aucune évolution jugée depuis');
   if (!EO.length) h += '<div style="color:#667;font-size:11px;">pas encore d\'évolution jugée — repli : plus faible sous 150 tout de suite, tous les 15 cycles, sous 300 tous les 8 (03) ; sous 300, stagnation sous 400 (Home)</div>';
   else {
     var st = !EL ? 'rien de prouvé : les nombres posés à la main décident (150 / 300 / 400, tous les 15 cycles)' : ((EL.gain !== null ? ('gain prouvé : recyclable dès que fitness ≤ ' + Math.round(EL.gain) + ' T$ (au-dessus : les nombres posés à la main)') : '') + (EL.gain !== null && EL.harm !== null ? ' · ' : '') + (EL.harm !== null ? ('nuisance prouvée : plus d\'évolution automatique à ' + Math.round(EL.harm) + ' T$ ou moins' + (ERR && ERR.oldest ? ' (au plus jusqu\'au ' + new Date(ERR.oldest + 1.5 * 20 * 4 * 3600000).toLocaleString('fr-BE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' sans nouvelle observation)' : '')) : ''));
@@ -220,25 +269,32 @@ function _learnedPanelHtml() {
     });
   }
   // 3 · emplacements
+  P.evo = h; h = '';
   var cr = S.capRules || {}, ceil = (typeof _capCeiling === 'function') ? _capCeiling() : pairs.length;
-  h += title('EMPLACEMENTS APPRIS', '· niveau courant / plafond = paires actives (' + ceil + ')');
+  h += title('EMPLACEMENTS APPRIS', '· niveau courant / plafond = paires actives (' + ceil + ') · appris sur les trades du pas actuel de l\'EV (' + pasEV + ')')
+    + etat('combien de positions l\'EV tient à la fois (09c) — le RE : 1', tTradePas, 'aucun trade clôturé au pas ' + pasEV + ' depuis');
   ['total', 'long', 'short'].forEach(function (k) {
     var r = cr[k]; var lab = k === 'total' ? 'en tout' : ('même sens ' + k.toUpperCase());
     var cases = r && r.n ? Object.keys(r.n).filter(function (lv) { return r.n[lv] > 0; }).map(function (lv) { return lv + 'e : ' + r.n[lv] + ' cas'; }).join(' · ') : '';
-    h += row([{ t: lab, w: '1fr', s: 'font-weight:600;' }, { t: r ? (r.level + ' / ' + ceil) : '—', w: '.6fr', s: 'color:#00e87a;' }, { t: (r && r.harmful) ? ('le ' + r.harmful + 'e a nui') : (cases || 'pas encore de preuve'), w: '1.8fr', s: 'color:#889;' }]);
+    h += row([{ t: lab, w: '1fr', s: 'font-weight:600;' }, { t: r ? (r.level + ' / ' + (r.ceiling || ceil)) : '—', w: '.6fr', s: 'color:#00e87a;' },   /* [GO APPRIS] le plafond de la règle (10i), pas celui d'aujourd'hui */ { t: ((r && r.ceiling && r.ceiling !== ceil) ? ('plafond ' + r.ceiling + ' au dernier calcul (recalculé à la prochaine clôture) · ') : '') + ((r && r.harmful) ? ('le ' + r.harmful + 'e a nui') : (cases || 'pas encore de preuve')), w: '1.8fr', s: 'color:#889;' }]);
   });
   // 4 · blacklist
-  var ls = S._lossStreaks || {}, lsKeys = Object.keys(ls);
-  h += title('BLACKLIST', '· < 30 % de réussite sur 10 trades → pause 2 h (EV/RE seulement)');
+  P.empl = h; h = '';
+  // [GO APPRIS · 18/12/2026] les seules paires actives (une paire retirée — EUR/USDT, 17/12 — ne trade plus : sa fenêtre ne bouge plus)
+  var ls = S._lossStreaks || {}, lsAll = Object.keys(ls), lsKeys = lsAll.filter(function (p) { return pairs.indexOf(p) >= 0; }), lsOut = lsAll.length - lsKeys.length;
+  h += title('BLACKLIST', '· < 30 % de réussite sur 10 trades → pause 2 h (EV/RE seulement)' + (lsOut ? ' · ' + lsOut + ' paire' + (lsOut > 1 ? 's' : '') + ' retirée' + (lsOut > 1 ? 's' : '') + ' non montrée' + (lsOut > 1 ? 's' : '') : ''))
+    + etat('la pause de 2 h d\'une paire (09c)', 'les 10 derniers trades de chaque paire, sans heure');
   if (!lsKeys.length) h += '<div style="color:#667;font-size:11px;">fenêtre vide (elle se remplit avec les trades EV)</div>';
   else lsKeys.forEach(function (p) {
     var s = ls[p] || {}, rt = s.recentTrades || [], w = rt.filter(function (x) { return x && (x.won === true || x === true || x.pnl > 0); }).length;
     var paused = s.blacklistedUntil && s.blacklistedUntil > Date.now();
-    h += row([{ t: p.replace('/USDT', ''), w: '1fr', s: 'font-weight:600;' }, { t: rt.length + ' trades', w: '.8fr' }, { t: rt.length ? Math.round(100 * w / rt.length) + ' %' : '—', w: '.6fr' }, { t: paused ? ('⏸ pause ' + Math.ceil((s.blacklistedUntil - Date.now()) / 60000) + ' min') : 'active', w: '1fr', s: paused ? 'color:#ff4d6d;' : 'color:#889;' }]);
+    h += row([{ t: p.replace('/USDT', ''), w: '1fr', s: 'font-weight:600;' }, { t: rt.length + ' trades', w: '.8fr' }, { t: rt.length ? Math.round(100 * w / rt.length) + ' %' : '—', w: '.6fr' }, { t: paused ? ('⏸ pause ' + Math.ceil((s.blacklistedUntil - Date.now()) / 60000) + ' min') : 'pas en pause', w: '1fr', s: paused ? 'color:#ff4d6d;' : 'color:#889;' }]);
   });
   // 4b · fenêtre de jugement [FENÊTRE APPRENANTE · 26/09/2026]
+  P.black = h; h = '';
   var fw = S.fitWindowRule;
-  h += title('FENÊTRE DE JUGEMENT', '· combien de jugements font la fitness d\'un siège — apprise par rejeu, 60 par défaut');
+  h += title('FENÊTRE DE JUGEMENT', '· combien de jugements font la fitness d\'un siège — apprise par rejeu, 60 par défaut')
+    + etat('combien de résultats comptent dans la fitness (03)' + (bdOn ? ' et dans le bilan des bots et de leurs disciples (12b)' : ''), (fw && fw.t) ? ('rejouée au démarrage le ' + dateC(fw.t) + ' sur ' + (fw.n || 0) + ' évolutions') : 'pas encore rejouée');
   if (!fw) h += '<div style="color:#667;font-size:11px;">pas encore rejouée</div>';
   else {
     var accTxt = Object.keys(fw.acc || {}).map(function (w) { return w + ' → ' + fw.acc[w] + ' %'; }).join(' · ');
@@ -246,12 +302,15 @@ function _learnedPanelHtml() {
     if (accTxt) h += row([{ t: 'précision du conseil', w: '1.4fr', s: 'color:#889;' }, { t: accTxt, w: '2.6fr', s: 'color:#889;' }]);
   }
   // 4c · évolutions jugées [MÉRITE DE L'ÉVOLUEUR · 26/09/2026]
+  P.fen = h; h = '';
   var et = S.evoTrials || {}, etK = Object.keys(et), em = S.evoMerit || null;
-  h += title('ÉVOLUTIONS JUGÉES', '· le nouveau génome contre l\'ancien, votés sur les mêmes événements (30)');
+  h += title('ÉVOLUTIONS JUGÉES', '· le nouveau génome contre l\'ancien, votés sur les mêmes événements (30) · un essai est clos au bout de 3 jours')
+    + etat(null, tMax((em && em.recent) || [], function (r) { return r && r.t; }), 'aucun verdict depuis', 'mesure — chaque verdict nourrit « Évolution apprise »');
   if (!etK.length && !(em && em.recent && em.recent.length)) h += '<div style="color:#667;font-size:11px;">aucune évolution depuis la mise en place (≤ 1 par heure)</div>';
   etK.forEach(function (id) {
     var tr = et[id] || {}, pn = tr.nw > 0 ? Math.round((tr.ns / tr.nw + 1) * 50) : null, po = tr.ow > 0 ? Math.round((tr.os / tr.ow + 1) * 50) : null;
-    h += row([{ t: (tr.name || id), w: '1.3fr', s: 'font-weight:600;' }, { t: (tr.n || 0) + '/30', w: '.6fr' }, { t: pn === null ? 'en attente du premier vote' : ('nouveau ' + pn + ' % · ancien ' + po + ' %'), w: '2.1fr', s: 'color:#889;' }]);
+    var trVieux = isFinite(tr.t) && tr.t > 0 && NOW - tr.t > FIGE_J * JOUR;   // [GO APPRIS] un essai plus vieux que son délai (3 j) : 03 le clôt au jugement suivant
+    h += row([{ t: (tr.name || id) + (isFinite(tr.t) && tr.t > 0 ? ' · ouvert le ' + dateC(tr.t) : ''), w: '1.3fr', s: 'font-weight:600;' + (trVieux ? 'color:#ffd166;' : '') }, { t: (tr.n || 0) + '/30' + (trVieux ? ' ⚠' : ''), w: '.6fr' }, { t: pn === null ? 'en attente du premier vote' : ('nouveau ' + pn + ' % · ancien ' + po + ' %'), w: '2.1fr', s: 'color:#889;' }]);
   });
   if (em && em.recent && em.recent.length) {
     em.recent.slice(-5).reverse().forEach(function (r) {
@@ -267,7 +326,8 @@ function _learnedPanelHtml() {
   var es = S.eventStats || {}, days = Object.keys(es).sort().slice(-3);
   var _jm = (typeof _walletKey === 'function') ? _walletKey(S.tradingMode) : S.tradingMode, _jl = (typeof _modeLab === 'function') ? _modeLab(_jm) : _jm;
   var _jk = ['ouverture', 'fermeture', 'sortie_gain', 'sortie_trailing', 'sortie_zombie', 'sortie_consensus', 'veto'], _jStar = false;
-  h += title('JOURNAL', '· événements comptés par jour · ' + _jl);
+  P.evoj = h; h = '';
+  h += title('JOURNAL', '· événements comptés par jour · ' + _jl) + etat(null, 'compté au fil du jour');
   if (!days.length) h += '<div style="color:#667;font-size:11px;">rien encore</div>';
   else days.forEach(function (d) {
     var st = es[d] || {}, bm = st._m || null;
@@ -281,7 +341,10 @@ function _learnedPanelHtml() {
     h += row([{ t: d.slice(5) + (sm ? '' : ' *'), w: '.6fr', s: 'font-weight:600;' }, { t: parts.join(' · ') || '—', w: '3fr', s: 'color:#aab;' }]);
   });
   if (_jStar) h += '<div style="color:#667;font-size:10px;padding:3px 2px;">* tous modes confondus (compté avant le détail par mode)</div>';
-  return h;
+  P.journal = h;
+  // [GO APPRIS · 18/12/2026] l'ordre : ① ce qui décide aujourd'hui, ② ce qui mesure seulement — chaque section telle qu'elle était, rangée
+  return groupe('① CE QUI DÉCIDE') + P.voix + P.empl + P.black + P.fen + P.fitness + P.evo + P.regles
+    + groupe('② CE QUI MESURE SEULEMENT') + P.seuil + P.marche + P.sources + P.evoj + P.journal;
 }
 function openLearnedPanel() {
   try {
@@ -292,7 +355,7 @@ function openLearnedPanel() {
     ov.innerHTML = '<div style="background:#0d1420;border:1px solid rgba(0,232,122,.25);border-radius:14px;max-width:480px;width:100%;max-height:85vh;overflow:auto;padding:16px;font-family:inherit;color:#dfe7ef;">'
       + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><strong style="color:#00e87a;">🧠 Ce que le système a appris</strong>'
       + '<button onclick="document.getElementById(\'learnedModal\').remove()" style="background:none;border:1px solid rgba(255,255,255,.2);color:#aab;border-radius:7px;padding:4px 10px;font-size:11px;">Fermer</button></div>'
-      + '<div style="font-size:10px;color:#667;margin-bottom:6px;">lecture seule · tout ici est décidé par le système sur ses propres trades · rien ne bouge avant huit chemins par paire</div>'
+      + '<div style="font-size:10px;color:#667;margin-bottom:6px;">lecture seule · sous chaque titre : ce que la section décide aujourd\'hui et la date de sa dernière donnée (⚠ figée : plus de 3 jours sans donnée)</div>'
       + _learnedPanelHtml()
       + '</div>';
     ov.onclick = function (e) { if (e.target === ov) ov.remove(); };

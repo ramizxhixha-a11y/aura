@@ -89,6 +89,20 @@ T('D3 · verdicts : ancien plus juste → « dégradation » (−1) ; même just
   vm.runInContext('_evoTrialStart("trend_v2", {adxMin:40}, { name: "G3" })', c);
   assert.strictEqual(c.S.evoMerit.recent[0].verdict, 'amélioration'); assert.strictEqual(c.S.evoMerit.recent[0].why, 'interrompu : nouvelle évolution du siège');
 });
+T('D4 · [GO APPRIS · 18/12/2026] délai de 3 jours vérifié AVANT les sorties sans vote : un essai sans ombre plus vieux que 3 j est abandonné au jugement suivant (le sien ou celui d\'un autre essai) ; un essai jeune reste ; témoin : le code d\'avant le laissait ouvert', () => {
+  const ouvre = (c) => { vm.runInContext('_evoTrialStart("breakout_v1", {win:20}, { name: "Vieux" }); _evoTrialStart("trend_v2", {adxMin:25}, { name: "Jeune" })', c);
+    c.S.evoTrials.breakout_v1.t = Date.now() - 4 * 86400000; c.__a = c.S.agents[1]; c.S.pairStates['BTC/USDT'].roster = { votes: {} }; };   // pas d'ombre : la sortie « sans ombre »
+  const c = mkCtx(); ouvre(c);
+  vm.runInContext('_evoTrialJudge(__a, "BTC/USDT", true, 3, 1, 0.5)', c);
+  assert.strictEqual(c.S.evoTrials.breakout_v1, undefined, 'le vieil essai est clos');
+  assert.strictEqual(c.S.evoMerit.dropped, 1, 'abandonné (0 jugement < EVO_TRIAL_MIN)');
+  assert.ok(c.S.evoTrials.trend_v2 && c.S.evoTrials.trend_v2.n === 0, 'l\'essai jeune reste ouvert, sans événement compté (pas d\'ombre)');
+  const c2 = mkCtx(), EVO0 = EVO.replace(/\n  try \{ Object\.keys\(S\.evoTrials \|\| \{\}\)\.forEach[^\n]*/, '');
+  assert.notStrictEqual(EVO0, EVO, 'la ligne du délai existe');
+  vm.runInContext(EVO0, c2); ouvre(c2);
+  vm.runInContext('_evoTrialJudge(__a, "BTC/USDT", true, 3, 1, 0.5)', c2);
+  assert.ok(c2.S.evoTrials.breakout_v1, 'témoin : sans la correction, l\'essai de 4 jours reste ouvert');
+});
 T('S1 · textes : learnFromOutcome ne juge plus l\'Évolueur et juge l\'ombre juste après le vote ; le roster publie l\'ombre ; triggerEvolution capture l\'ancien génome AVANT la mutation et n\'ouvre un essai que si des gènes ont changé ; écran, bandeau, persistance', () => {
   const _s03r = require('./banc-fixtures/retouches.js')(s03), lfoStart = _s03r.indexOf('function learnFromOutcome('), lfo = codeStrict(_s03r.slice(lfoStart, _s03r.indexOf('\n}\n', lfoStart)));   // [GO MÉTHODE · 06/12/2026] textes épinglés lus sans les retouches d'après go méthode
   assert.ok(!lfo.includes('metaReward') && /if\(a\.isMeta\) \{\n\s*return;\n\s*\}/.test(lfo), 'méta : sortie sans jugement');

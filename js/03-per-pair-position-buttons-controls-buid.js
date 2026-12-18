@@ -7636,6 +7636,11 @@ function _evoShadowVotes(pair, scoutResults, verdict, stake) {
 }
 // Juge l'ancien et le nouveau génome du siège sur le MÊME événement (appelé par learnFromOutcome après le vote réel).
 function _evoTrialJudge(a, pair, won, mag, decay, vote) {
+  // [GO APPRIS · 18/12/2026] le délai de 3 jours se vérifie AVANT les sorties sans vote, et pour tous les essais : un essai dont le siège n'avait plus
+  // d'ombre sur aucun roster, ou ne parlait plus, sortait toujours par les deux « return null » ci-dessous et restait ouvert à vie (Hybrid Gen-95362,
+  // security_v1 : 0 jugement, ouvert depuis le 01/10 — backup du serveur 18/12 17:04 UTC). Clos ainsi avec moins de EVO_TRIAL_MIN jugements, il est
+  // « abandonné » (evoMerit.dropped), comme avant pour un essai trop court.
+  try { Object.keys(S.evoTrials || {}).forEach(function (id) { var x = S.evoTrials[id]; if (x && isFinite(x.t) && x.t > 0 && Date.now() - x.t > EVO_TRIAL_MAX_MS) _evoTrialConclude(id, 'délai de 3 jours'); }); } catch (e) {}
   var tr = S.evoTrials && S.evoTrials[a.id];
   if (!tr) return null;
   var ps = S.pairStates && S.pairStates[pair], sh = ps && ps.roster && ps.roster.shadow;

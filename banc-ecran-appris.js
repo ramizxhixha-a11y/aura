@@ -51,6 +51,36 @@ T('D3 · bouton : injecté une seule fois avant la liste du Journal, ouvre le pa
   vm.runInContext('openLearnedPanel()', c);
   const modal = c._dom.body.children[0]; assert.ok(modal && modal.innerHTML.includes('Ce que le système a appris') && modal.innerHTML.includes('lecture seule'));
 });
+T('D4 · [GO APPRIS · 18/12/2026] ordre ① décide / ② mesure, un statut sous chaque titre, chemins et décisions au seul pas de l\'EV, horizons dans l\'unité du pas, blacklist des paires actives, marché muet sous 12b, « figée » au-delà de 3 jours', () => {
+  const S = baseS(), now = Date.now(), J = 86400000;
+  S.paperRealTimeframe = '1j'; S.bdRegle = { on: 1 };
+  for (let i = 0; i < 9; i++) S.tradeContextMemory.push({ pair: 'PEPE/USDT', closedAt: now - 9 * J, pnlPct: 0, path: { mfe: 0.4 } });   // 15 min (sans tf) : un autre pas
+  for (let i = 0; i < 2; i++) S.tradeContextMemory.push({ pair: 'PEPE/USDT', closedAt: now - J, pnlPct: 0, tf: '1j', path: { mfe: 0.4 } });
+  S._lossStreaks = { 'BTC/USDT': { recentTrades: [true, false] }, 'GBP/USDT': { recentTrades: [false, false, false] } };
+  S.dcThreshold = { rec: [[0.1, Math.floor((now - J) / 1000), 5], [0.1, Math.floor((now - J) / 1000), 5], [0.1, Math.floor((now - 2 * J) / 1000), 1440]], pend: [{ f: J, t: now - 3600000 }, { f: 300000, t: now }],
+    rules: { 1440: { open: false, cost: 'bitvavo', tfMs: J, hz: [{ h: 1, n: 12, open: false, near: null }, { h: 16, n: 0, open: false, near: null }] } } };
+  S.evoRule = { obs: [[Math.floor((now - 5 * J) / 1000), 50, 100, 30, 'D', 0, 'flow_v1', 'M']] };
+  S.evoTrials = { security_v1: { name: 'Hybrid Gen-1', n: 0, t: now - 78 * J } };
+  const c = ctx(S); c._tfKey = x => x; c._thTf = () => '1j'; c._thTfMs = () => J;
+  const h = vm.runInContext('_learnedPanelHtml()', c), at = x => h.indexOf(x);
+  const ordre = ['① CE QUI DÉCIDE', 'POIDS DES VOIX', 'EMPLACEMENTS APPRIS', 'BLACKLIST', 'FENÊTRE DE JUGEMENT', 'FITNESS DES SIÈGES', 'ÉVOLUTION APPRISE', 'RÈGLES APPRISES PAR PAIRE',
+    '② CE QUI MESURE SEULEMENT', 'SEUIL D\'OUVERTURE APPRIS', 'MARCHÉ DES AGENTS', 'SOURCES DE DONNÉES', 'ÉVOLUTIONS JUGÉES', 'JOURNAL'];
+  ordre.forEach((x, i) => assert.ok(at(x) >= 0 && (i === 0 || at(x) > at(ordre[i - 1])), 'ordre : ' + x));
+  assert.strictEqual((h.match(/● décide : /g) || []).length + (h.match(/>○ /g) || []).length, 12, 'un statut par section');
+  assert.ok(h.includes('>2/8<') && !h.includes('>11/8<') && !h.includes('>9/8<'), 'chemins : les 2 trades du pas du jour, pas les 9 de 15 min');
+  assert.ok(h.includes('1 jugées sur les 5 horizons · 1 en cours') && h.includes('pas encore jugeable · 12 trades'), 'décisions du seul pas affiché');
+  assert.ok(h.includes('de 1 j à 16 j') && h.includes('>1 j<') && h.includes('>16 j<'), 'horizons au jour');
+  const bl = h.slice(at('BLACKLIST'), at('FENÊTRE DE JUGEMENT'));
+  assert.ok(bl.includes('>BTC<') && !bl.includes('>GBP<') && bl.includes('1 paire retirée non montrée') && bl.includes('pas en pause') && !bl.includes('>active<'), 'blacklist');
+  assert.ok(h.includes('le prix ne vote plus') && h.includes('poids mesuré de sa voix (ne vote plus)'), 'marché sous 12b');
+  const evo = h.slice(at('ÉVOLUTION APPRISE'), at('RÈGLES APPRISES PAR PAIRE'));
+  assert.ok(evo.includes('⚠ figée depuis') && evo.includes('(5 j)'), 'évolution apprise figée depuis 5 jours');
+  assert.ok(h.includes('Hybrid Gen-1 · ouvert le') && h.includes('0/30 ⚠'), 'essai trop vieux marqué');
+  assert.ok(!h.slice(at('POIDS DES VOIX'), at('EMPLACEMENTS APPRIS')).includes('⚠ figée'), 'pas de faux « figée »');
+  // témoin : 12b débranché → le marché redevient une voix
+  S.bdRegle.on = 0; const h0 = vm.runInContext('_learnedPanelHtml()', ctx(S));
+  assert.ok(h0.includes('le prix est une voix de la décision') && !h0.includes('le prix ne vote plus'), 'témoin 12b débranché');
+});
 T('S1 · lecture seule et branchement : 11b n\'écrit rien dans S (aucune affectation S.x =), pas de closePosition, script chargé après 11, token courant', () => {
   const c = codeStrict(rd('js/11b-ecran-appris.js'));
   assert.strictEqual(/\bS\.[A-Za-z_]+(\[[^\]]*\])?\s*=[^=]/.test(c), false, 'aucune écriture dans S');
