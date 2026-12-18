@@ -13,9 +13,9 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S24** · 12/12 15:02 · « tu ne respectes pas ce qui était prévu et les principes du système … tu reviens me dire cela fonctionne avec 15 choses supplémentaires qui ne fonctionnent pas » → **EN COURS** · règle (`CLAUDE.md` § 0b) : l'ordre du jour et sa preuve, rien d'autre ; hors ordre → registre de l'ETAT.
 - **S27** · 12/12 19:21 · « Je veux des liens direct […] tu ne retiens rien sur la manière que je travail » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) : un lien direct, cliquable, pour tout ce que Rams doit ouvrir. Passe FAIT quand Rams ne le redit plus.
 - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation … tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) ; barre « Réveil » passée dans Outils Avancés (archive).
-- **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
 
 ## Ordres ouverts (à reprendre en premier)
+- **S52** · 19/12 00:00 · « Ok por ta prochaine mission go » (la mise de l'EV au jour : demi-mise sous 0,30) → **FAIT** · mesuré, rien à changer : *test* vraie page + backup du serveur, SOL ouverte à 171,9 $ avec ou sans la demi-mise (plafond EV, 09c ; `rejeu/sonde_mise_ev.js`).
 - **S51** · 18/12 22:18 · « Fo argent ev » (go de la mission proposée « argent, EV » : le plancher 0,30) → **EN COURS** · 20261218c : en EV au jour, la décision des bots non muette (|C| ≥ 0,03) ouvre, plus les portes de 15 min (10f) ; la garde « Volatilité anormale » ramenée à 15 min (03, elle refusait 11 / 11 paires) ; *app* backup 21:20 UTC : 0 décision ≥ 0,30 ; bots +0,56 %/trade virtuel à 1 j (5 j, `rejeu/plancher_ev.py`). RESTE : la décision du 19/12 00:01 UTC sur le serveur ; GSM, tablette en 18c.
 - **S50** · 18/12 19:10 · « Go agent » (choix : « Mission proposée n° 151 ») → **EN COURS** · 20261218b, *app* 18:43 UTC serveur en 18b, 0 erreur : le veto volume (09c) lit les bougies CLOSES ; *test* 14/12 00:01 : 10 / 11 paires bloquées → 0 / 11, 39 jours : 37 veto → 1. RESTE : la décision du jour vue sur le serveur (19/12 00:01 UTC) ; GSM et tablette en 18b.
 - **S49** · 18/12 18:02 · « Je t'envoie pour verifier et metre de l'ordre pour affichages y des indication qui ne pas non plus depuis longtemps » (9 captures du panneau 🧠 Appris) → **EN COURS** · 20261218a : ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j), chemins et décisions au pas de l'EV, blacklist des paires actives, marché muet depuis 12b ; essai Gen-95362 bloqué depuis le 01/10 clos (03) ; *test* sonde 10/10 sur le backup 18/12. RESTE : vu sur ton GSM.
@@ -38,8 +38,6 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S13** · 06/12 (instructions du projet) · « le système n'est pas performant et rentable … trouver le moyen adéquat » → **EN COURS** · sujet permanent ; *test* : aucun gain prouvé des bots après frais Bitvavo ; la tendance 28 j passe ; 17/12 go plan : le RE suit le Bot Tendance (S47).
 
 ## Ordres faits (preuve)
-- **S46** · 17/12 00:02 · « Fo recherche 1h et 4h » (go preuve aux pas de 1 h et 4 h, proposé le 16/12) → **FAIT** · *test* 2023-26 : les bots ne gagnent ni à 1 h ni à 4 h au coût Bitvavo ; 0 voix sur 80 (`rejeu/preuve_pas.js`).
-- **S41** · 14/12 00:51 · « Retire go 4 » → **FAIT** · 20261214a ; *app* 16/12 : GSM et tablette en 14c.
 - **S37** · 13/12 16:17 · « pk bougie inventé pk pas des bougies reel … … de 5 min à 24h » → **FAIT** · 20261213i ; *app* 16/12 : 11 leçons 🎓 sur vraies bougies.
 - **S32** · 13/12 00:46 · « Go bilan jour » → **FAIT** · 20261213a ; *app* 16/12 : l'EV rouvre (LINK short).
 - **S26** · 12/12 15:32 · « Go reveil » → **FAIT** · *app* 16/12 : position EV ouverte → Claude réveillé 2 s après.

@@ -3,6 +3,10 @@
 Ordres FAIT depuis plus de 30 jours, et le détail des lignes du suivi raccourcies pour tenir sous 12 000 octets (`banc-all`).
 
 ## Détails déplacés
+- 19/12 (go mise EV, S52 ajouté) — ordres FAIT déplacés en entier :
+  - **S41** · 14/12 00:51 · « Retire go 4 » → **FAIT** · 20261214a ; *app* 16/12 : GSM et tablette en 14c.
+  - **S29** · 12/12 20:52 · « sur mon GSM l'icône de chrome s'affiche par-dessus l'apli aura » → **FAIT** · 20261212d, Rams « c'est bon ».
+  - **S46** · 17/12 00:02 · « Fo recherche 1h et 4h » (go preuve aux pas de 1 h et 4 h, proposé le 16/12) → **FAIT** · *test* 2023-26 : les bots ne gagnent ni à 1 h ni à 4 h au coût Bitvavo ; 0 voix sur 80 (`rejeu/preuve_pas.js`).
 - 18/12 (go argent EV, S51 ajouté) — ordres FAIT déplacés pour tenir sous 12 000 octets, en entier :
   - **S44** · 16/12 16:57 · « Ok, ta dernière recommandation. Passons de 4 heures pour le EV. » → **FAIT** · 20261216a, *app* 16/12 : EV à 4 h ; remplacé le 17/12 par ton « go plan » (S47) : EV au jour (`js/18f`).
   - **S12** · 07/12 · « les achats AUTO d'AURA et mes achats manuels sont deux choses différentes » → **FAIT** · 20261212a ; *app* 14/12 : ton achat à la main ETH 8 USDC passé puis vendu (journal de l'exécuteur).

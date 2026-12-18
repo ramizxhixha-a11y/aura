@@ -1,4 +1,4 @@
-# ÉTAT-AURA8 — 18/12/2026 (go argent EV) — token `20261218c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
+# ÉTAT-AURA8 — 19/12/2026 (go mise EV) — token `20261218c` — À LIRE EN PREMIER, puis `SUIVI-RAMS.md` (≤ 20 Ko, banc-all le vérifie)
 
 Où en est AURA8 aujourd'hui. L'histoire : `PASSATION-AURA8.md` (≈ 580 Ko), à CHERCHER (`grep -n`). Règles : `CLAUDE.md`. Audit du 13/10 : `rejeu/audit-20261013/`.
 
@@ -77,7 +77,7 @@ Ajoutés du 19/10 au 20/11 (G4 et code sans appelant, outils datés, petits éca
 0. **go plan, suite** (argent réel, S47) : Rams ARME le Bot Tendance (tablette 17a) ; 1er achat au 1er lundi où une tendance 28 j monte ; chaque semaine : compte contre « BTC gardé » (statut « Argent réel ») et RE contre la poche (jumeau). Point 1 du plan (fiscal : gestion normale) : à faire confirmer par un comptable.
 1. **suite disciples / Fibonacci** (S20, S23, EV au jour) : `ps._bd`, 1res paies ⚖️ ; un bot qui passe sa porte rejoint le RE (mission à part).
 2. **écrans miroir, suite** (confort, S9) : fondre `js/19f` dans 07 (n° 131 ; rien ne change à l'écran).
-3. **bilan jour, suite** (argent, EV) : veto volume (S50) et plancher (S51) livrés ; relancer `rejeu/plancher_ev.py` sur les vrais trades du jour de l'EV ; ensuite la mise (10f `_convStakeMult` : demi-mise sous 0,30, réglée à 15 min).
+3. **bilan jour, suite** (argent, EV) : veto volume (S50), plancher (S51) livrés ; la demi-mise de 10f est sans effet (plafond EV + 09c, S52) ; relancer `rejeu/plancher_ev.py` sur les vrais trades du jour.
 4. **séances, suite** (recherche, S38) : le net des clôtures réelles EV / RE avant et après 16b ; « pics > 2 % » et la tenue par séance, mesurés d'abord.
 À Rams : supprimer le doublon `aura8-connecteur-2` ; le jeton Hetzner « claude » ; les branches `travail/` livrées (dont `travail/recherche-1h-4h`, `travail/plan`, `travail/appris`, `travail/veto-volume`) ; révoquer l'ancienne clé CoinStats et l'ancien PAT ; 2FA GitHub. Décision en attente : le levier de paire doit-il emprunter à l'index ×0 (P10) ?
 
