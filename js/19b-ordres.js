@@ -379,6 +379,13 @@
       // [GO MAN RÉEL · 12/12/2026] ton achat à la main est remis à l'exécuteur : l'écran en suit l'issue par l'id de l'ordre (19e parti)
       if (cmd === 'reel' && r.action === 'acheter') { try { if (window._auraReel && typeof window._auraReel.parti === 'function') window._auraReel.parti(r); } catch (e) {} }
       if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }
+      // [GO RÉPARTITION PAR MODE · 19/12/2026] la part caisse est PAR MODE (02) : la copie pose la valeur que le SERVEUR a relue dans le portefeuille du mode
+      // de l'ordre — rejouer le ± ici l'aurait mis dans le mode affiché à l'arrivée de la réponse (Rams a pu changer d'écran entre-temps)
+      if (cmd === 'regler' && r.fn === 'changeProfitSplit' && MODES.indexOf(r.mode) >= 0) {
+        var luS = num(r.lu);
+        if (isFinite(luS) && luS >= 0 && luS <= 100 && typeof window._walletFor === 'function') { try { window._walletFor(r.mode).profitSplitCaissePct = luS; } catch (e) {} }
+        try { if (typeof window._syncSplitDisp === 'function') window._syncSplitDisp(); } catch (e) {}
+      } else
       if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur
       if ((cmd === 'transferer' || cmd === 'injecter') && MODES.indexOf(r.mode) >= 0) {
         // un transfert ne change pas l'argent de Rams : les soldes que le SERVEUR rend sont posés sur la copie tout de suite. Une injection, JAMAIS

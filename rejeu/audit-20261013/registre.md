@@ -146,3 +146,4 @@ Fermés le 19/10 : n° 21 (doublon `_OUTILS_TABS`), 22 (module 18 démo), 42 (`j
 - **136** (relecture du 12/12, déplacé de l'ETAT le 18/12) : `bilanMain` n'est lu par aucun écran — « Mes paires » RE (19f:57) montre le total, ventes à la main comprises.
 - **137** (déplacé le 18/12) : un trade à la main perdant en RE passe par l'anti-revenge (02:6566 : peut suspendre les ouvertures des bots du RE) et compte dans les trades de la paire.
 - **138** (déplacé le 18/12) : achat à l'issue inconnue : le portefeuille du RE perd la mise jusqu'à ce que Bitvavo tranche (19g `comptes`).
+- **165** (go répartition, 19/12, *code*) : 19b `appliquerIci` rejoue `changeLeverage` d'un ordre « regler » dans le mode AFFICHÉ par la copie à l'arrivée de la réponse (pas celui de l'ordre : Rams a pu changer d'écran) ; la vue du lien (19c, `ws`) remet la bonne valeur en ≈ 1 s. La part caisse, elle, est posée dans le mode de l'ordre depuis 20261219a.

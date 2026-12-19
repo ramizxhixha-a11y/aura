@@ -1,0 +1,48 @@
+{
+"js/02-state-init.js": [
+[
+"  // lecteurs de 03 (_thNote, _vjNote, _mktOpen) lisent S.realPairCycle comme avant : c'est désormais celui du mode traité.\n  'realPairCycle',\n  // [GO RÉPARTITION PAR MODE · 19/12/2026] la part des gains vers la caisse (carte ⚖️ Répartition) : PAR MODE. Rams : « si je fais 5 % en AA c'est pareil\n  // en même temps sur les autres modes, je ne veux pas ça, je veux pouvoir le faire pourcentages indépendamment sur chaque mode ». Avant : une seule\n  // valeur pour AA, EV et RE. Les lecteurs (02 closePosition, 07 _invApres, 10g changeProfitSplit, 09m, 19b) lisent S.profitSplitCaissePct comme avant :\n  // c'est désormais celle du mode traité (la fermeture d'une position d'un autre mode bascule déjà le contexte, comme pour la caisse et le trading).\n  'profitSplitCaissePct'\n];",
+"  // lecteurs de 03 (_thNote, _vjNote, _mktOpen) lisent S.realPairCycle comme avant : c'est désormais celui du mode traité.\n  'realPairCycle'\n];"
+],
+[
+"];\n// [GO RÉPARTITION PAR MODE · 19/12/2026] migration : un portefeuille sans sa part prend l'ancienne part COMMUNE (rien ne change au passage) ; aucune\n// ancienne part → rien n'est écrit (les lecteurs gardent leur repli de 30 %, comme avant). Jamais une part déjà posée par mode n'est remplacée.\nfunction _splitParMode(ancienne) {\n  if (typeof S === 'undefined' || !S || !S.walletStore || typeof S.walletStore !== 'object') return;\n  var v = (typeof ancienne === 'number' && isFinite(ancienne)) ? Math.min(100, Math.max(0, ancienne)) : null;\n  if (v === null) return;\n  ['sim', 'paperReal', 'real'].forEach(function (k) {\n    var w = S.walletStore[k];\n    if (!w || typeof w !== 'object') return;\n    if (!(typeof w.profitSplitCaissePct === 'number' && isFinite(w.profitSplitCaissePct))) w.profitSplitCaissePct = v;\n  });\n}\nfunction _installWalletAccessors() {",
+"];\nfunction _installWalletAccessors() {"
+],
+[
+"    });\n    // [GO RÉPARTITION PAR MODE] une part commune déjà posée sur S (avant l'accesseur) passe aux 3 portefeuilles qui n'en ont pas\n    if (f === 'profitSplitCaissePct' && d && ('value' in d) && typeof _splitParMode === 'function') _splitParMode(d.value);\n  });",
+"    });\n  });"
+],
+[
+"try { window._WALLET_ACCESSOR_FIELDS = _WALLET_ACCESSOR_FIELDS; } catch(e){}\ntry { window._splitParMode = _splitParMode; } catch(e){}\ntry { window._installWalletAccessors = _installWalletAccessors; } catch(e){}",
+"try { window._WALLET_ACCESSOR_FIELDS = _WALLET_ACCESSOR_FIELDS; } catch(e){}\ntry { window._installWalletAccessors = _installWalletAccessors; } catch(e){}"
+]
+],
+"js/09b2-save-load.js": [
+[
+"  try { S.botAutoMode     = snap.botAutoMode !== undefined ? snap.botAutoMode : false; } catch(e){}\n  // [GO RÉPARTITION PAR MODE · 19/12/2026] la part des gains vers la caisse vit dans CHAQUE portefeuille (02 _WALLET_ACCESSOR_FIELDS) : elle revient avec\n  // walletStore ; l'ancienne part commune du fichier (top-level) ne sert plus qu'à remplir un portefeuille qui n'en a pas encore (02 _splitParMode)\n  const _splitAncienne = (snap.profitSplitCaissePct != null) ? safeNum(snap.profitSplitCaissePct, null) : null;\n  // ── SEPARATION DES 3 MODES (etape 1) · restaurer les 3 portefeuilles puis garantir/completer",
+"  try { S.botAutoMode     = snap.botAutoMode !== undefined ? snap.botAutoMode : false; } catch(e){}\n  try { if (snap.profitSplitCaissePct != null) S.profitSplitCaissePct = safeNum(snap.profitSplitCaissePct, 30); } catch(e){}\n  // ── SEPARATION DES 3 MODES (etape 1) · restaurer les 3 portefeuilles puis garantir/completer"
+],
+[
+"  try { if (typeof _ensureWalletStore === 'function') _ensureWalletStore(); } catch(e){}\n  try { if (typeof _splitParMode === 'function') _splitParMode(_splitAncienne); } catch(e){}\n",
+"  try { if (typeof _ensureWalletStore === 'function') _ensureWalletStore(); } catch(e){}\n"
+]
+],
+"js/04-v8-0-livraison-35-mode-max-permissif-v.js": [
+[
+"      });\n      // [GO RÉPARTITION PAR MODE · 19/12/2026] un backup d'avant la part par mode : sa part commune passe aux portefeuilles restaurés qui n'en ont pas (02)\n      try { if (parWallet && typeof _splitParMode === 'function') _splitParMode(restored.profitSplitCaissePct); } catch(e) {}\n    } catch(e) {",
+"      });\n    } catch(e) {"
+]
+],
+"js/19b-ordres.js": [
+[
+"      if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }\n      // [GO RÉPARTITION PAR MODE · 19/12/2026] la part caisse est PAR MODE (02) : la copie pose la valeur que le SERVEUR a relue dans le portefeuille du mode\n      // de l'ordre — rejouer le ± ici l'aurait mis dans le mode affiché à l'arrivée de la réponse (Rams a pu changer d'écran entre-temps)\n      if (cmd === 'regler' && r.fn === 'changeProfitSplit' && MODES.indexOf(r.mode) >= 0) {\n        var luS = num(r.lu);\n        if (isFinite(luS) && luS >= 0 && luS <= 100 && typeof window._walletFor === 'function') { try { window._walletFor(r.mode).profitSplitCaissePct = luS; } catch (e) {} }\n        try { if (typeof window._syncSplitDisp === 'function') window._syncSplitDisp(); } catch (e) {}\n      } else\n      if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur",
+"      if (cmd === 'auto') { applique = true; try { setBotMode(r.auto === true); } finally { applique = false; } }\n      if (cmd === 'regler' && Object.prototype.hasOwnProperty.call(REGLAGES, r.fn) && Array.isArray(r.a)) { var va = REGLAGES[r.fn].ok(r.a); if (va && typeof window[r.fn] === 'function') { applique = true; try { window[r.fn].apply(null, va); } finally { applique = false; } } }   // [GO TÉLÉCOMMANDE] la copie suit — la réponse est une DONNÉE d'aura-pont : nom et arguments relus contre la liste   // le geste joué sur la copie (bouton, puce, journal, son), sans repartir au serveur"
+]
+],
+"js/09m-wallet-detail.js": [
+[
+"      case 'repart': {\n        const split=num(s.profitSplitCaissePct,30);   // [GO RÉPARTITION PAR MODE · 19/12/2026] part du mode affiché ; repli 30 comme le bouton (10g), avant 50\n        return {icn:'⚖️', title:'Répartition des bénéfices', big:txt('splitDisp'), color:'var(--ice)',",
+"      case 'repart': {\n        const split=num(s.profitSplitCaissePct,50);\n        return {icn:'⚖️', title:'Répartition des bénéfices', big:txt('splitDisp'), color:'var(--ice)',"
+]
+]
+}

@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261218c`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261219a`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -15,15 +15,16 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation … tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) ; barre « Réveil » passée dans Outils Avancés (archive).
 
 ## Ordres ouverts (à reprendre en premier)
+- **S57** · 19/12 01:20 · « Répartitions si je fais exemple 5 % en AA c'est pareil en même temps sue les autres mode je ne veux pas ca je veux pouvoir le faire pourcentages indépendamment sur chaque mode » → **EN COURS** · 20261219a : une part par mode (02) ; *test* banc 6/6, sonde sur ton backup (AA 5 / EV 0 / RE 0 ; fermetures EV 10 %, AA 5 %). RESTE : tablette.
 - **S56** · 19/12 00:42 · « Read team » (red team de go skills) → **EN COURS** · 2 relecteurs (Sonnet, Opus) : 2 + 2 bloquants vérifiés ; `rejeu/bilan.py` v2 (*test* `banc-bilan.js` 9/9, ancien 0/9, 9 mutants tués ; *app* = relecteurs). RESTE : corrections des 2 skills (carte).
 - **S55** · 19/12 00:22 · « Go skills » → **FAIT** · `aura8-preuve`, `aura8-bilan` enregistrés (listés dans la session 19/12 00:42) ; corrigés par S56.
-- **S54** · 19/12 00:13 · « Ok continue » (bilan des 7 premiers jours de l'EV au jour, le 26/12) → **EN COURS** · rien n'est réglé d'ici là ; tâche planifiée « Bilan 7 jours de l'EV au jour (AURA8) », 26/12 10:17 : trades, paies ⚖️, chaîne 📤, RE.
-- **S53** · 19/12 00:06 · « Ok continue » (la sortie de l'EV au jour) → **FAIT** · mesuré, rien à changer : *test* sortie actuelle (tenue médiane 45 h) ≈ tenue 1 / 2 / 4 j (`rejeu/sortie_ev.py`).
-- **S52** · 19/12 00:00 · « Ok por ta prochaine mission go » (demi-mise de l'EV au jour) → **FAIT** · mesuré, rien à changer : *test* même mise avec ou sans (`rejeu/sonde_mise_ev.js`).
+- **S54** · 19/12 00:13 · « Ok continue » (bilan des 7 premiers jours de l'EV au jour, le 26/12) → **EN COURS** · rien n'est réglé d'ici là ; tâche planifiée « Bilan 7 jours de l'EV au jour (AURA8) », 26/12 10:17.
+- **S53** · 19/12 00:06 · « Ok continue » (la sortie de l'EV au jour) → **FAIT** · rien à changer (`rejeu/sortie_ev.py`).
+- **S52** · 19/12 00:00 · « Ok por ta prochaine mission go » (demi-mise de l'EV au jour) → **FAIT** · rien à changer (`rejeu/sonde_mise_ev.js`).
 - **S51** · 18/12 22:18 · « Fo argent ev » (go de la mission proposée « argent, EV » : le plancher 0,30) → **EN COURS** · 20261218c : en EV au jour la décision des bots non muette (|C| ≥ 0,03) ouvre (10f), garde « Volatilité anormale » ramenée à 15 min (03) ; *app* 19/12 00:01 UTC : XRP et PEPE LONG ouvertes, 0 « Volatilité anormale », 9 refusées « même pari » (corr > 0,80). RESTE : tablette (17c) en 18c.
 - **S50** · 18/12 19:10 · « Go agent » (choix : « Mission proposée n° 151 ») → **EN COURS** · 20261218b : le veto volume (09c) lit les bougies CLOSES ; *test* 14/12 : 10 / 11 → 0 / 11 ; *app* 19/12 00:01 UTC : 0 veto volume dans l'EV, 2 ouvertures (XRP, PEPE). RESTE : tablette (17c) à la version du serveur.
 - **S49** · 18/12 18:02 · « Je t'envoie pour verifier et metre de l'ordre pour affichages y des indication qui ne pas non plus depuis longtemps » (9 captures du panneau 🧠 Appris) → **EN COURS** · 20261218a : ① décide / ② mesure, sous chaque titre ce qu'il décide et sa dernière donnée (⚠ figée > 3 j), chemins et décisions au pas de l'EV, blacklist des paires actives, marché muet depuis 12b ; essai Gen-95362 bloqué depuis le 01/10 clos (03) ; *test* sonde 10/10 sur le backup 18/12. RESTE : vu sur ton GSM.
-- **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **FAIT** · 04:01 « tout appareil que j'utilise peut le faire, point » : 17c ; *app* 19/12 : exécuteur ARMÉ depuis le 17/12 04:47, 0 erreur.
+- **S48** · 17/12 03:27 · « Armer refuser. Je veux pouvoir armer depuis GSM pas seulement sur la tablettes, je veux pouvoir armer depuis tout appareil que je veux » → **FAIT** · 17c ; *app* 19/12 : ARMÉ depuis le 17/12, 0 erreur.
 - **S47** · 17/12 02:11 · « Ok go plan » (plan du 17/12 : argent réel = tendance 28 j BTC/ETH/SOL/XRP) → **EN COURS** · étape 1 FAIT (*test* `rejeu/plan_tendance.py`) ; étape 2 livrée 20261217a (reel.js tendance ; EV au jour, EUR/USDT retirée). RESTE : 1er achat — *app* lundi 14/12 : BTC, ETH, SOL, XRP en baisse sur 28 j → rien ; prochaine décision lundi 21/12 01:00 ; fiscal : comptable.
 - **S45** · 16/12 17:32 · « Des ordres encore ouverts. C'est possible de les gérer un par un, étape par étape. » → **EN COURS** · faits : S41, S37, S32, S26, S25, S38 étape 5, S44, S12 ; restent S20 / S23, écrans S9, S8b, S31 ; ton geste : S43, S12, S3, S1b ; bloqués : S42, S30.
 - **S43** · 14/12 02:39 · « Mais j'aimerais faire la meme choses avec mon GSM comme la tablette » → **EN COURS** · 20261214c ; *app* 14/12 : tes 2 GSM autorisés (journal de l'exécuteur). RESTE : un achat du GSM vu sur Bitvavo.

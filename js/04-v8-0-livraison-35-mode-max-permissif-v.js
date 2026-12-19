@@ -433,6 +433,8 @@ async function restoreBackup(id) {
           S[key] = JSON.parse(JSON.stringify(restored[key]));
         } catch(e) {}
       });
+      // [GO RÉPARTITION PAR MODE · 19/12/2026] un backup d'avant la part par mode : sa part commune passe aux portefeuilles restaurés qui n'en ont pas (02)
+      try { if (parWallet && typeof _splitParMode === 'function') _splitParMode(restored.profitSplitCaissePct); } catch(e) {}
     } catch(e) {
       console.error('Erreur restauration:', e);
       alert('❌ Erreur lors de la restauration : ' + e.message + '\nL\'application se recharge sur ton état d\'avant.');

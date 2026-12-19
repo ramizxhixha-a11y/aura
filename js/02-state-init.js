@@ -7263,8 +7263,25 @@ var _WALLET_ACCESSOR_FIELDS = [
   // [HORLOGE PAR MODE · 01/10/2026] la dernière bougie close vue par paire : PAR MODE (avant : une seule pour EV et RE — la première porte qui
   // la voyait prenait la bougie, l'autre mode n'avait pas de cycle ; 03 en-tête de _dcFwdFirst). Les portes 10g (EV) et 08 (RE) et les
   // lecteurs de 03 (_thNote, _vjNote, _mktOpen) lisent S.realPairCycle comme avant : c'est désormais celui du mode traité.
-  'realPairCycle'
+  'realPairCycle',
+  // [GO RÉPARTITION PAR MODE · 19/12/2026] la part des gains vers la caisse (carte ⚖️ Répartition) : PAR MODE. Rams : « si je fais 5 % en AA c'est pareil
+  // en même temps sur les autres modes, je ne veux pas ça, je veux pouvoir le faire pourcentages indépendamment sur chaque mode ». Avant : une seule
+  // valeur pour AA, EV et RE. Les lecteurs (02 closePosition, 07 _invApres, 10g changeProfitSplit, 09m, 19b) lisent S.profitSplitCaissePct comme avant :
+  // c'est désormais celle du mode traité (la fermeture d'une position d'un autre mode bascule déjà le contexte, comme pour la caisse et le trading).
+  'profitSplitCaissePct'
 ];
+// [GO RÉPARTITION PAR MODE · 19/12/2026] migration : un portefeuille sans sa part prend l'ancienne part COMMUNE (rien ne change au passage) ; aucune
+// ancienne part → rien n'est écrit (les lecteurs gardent leur repli de 30 %, comme avant). Jamais une part déjà posée par mode n'est remplacée.
+function _splitParMode(ancienne) {
+  if (typeof S === 'undefined' || !S || !S.walletStore || typeof S.walletStore !== 'object') return;
+  var v = (typeof ancienne === 'number' && isFinite(ancienne)) ? Math.min(100, Math.max(0, ancienne)) : null;
+  if (v === null) return;
+  ['sim', 'paperReal', 'real'].forEach(function (k) {
+    var w = S.walletStore[k];
+    if (!w || typeof w !== 'object') return;
+    if (!(typeof w.profitSplitCaissePct === 'number' && isFinite(w.profitSplitCaissePct))) w.profitSplitCaissePct = v;
+  });
+}
 function _installWalletAccessors() {
   if (typeof S === 'undefined' || !S) return;
   _WALLET_ACCESSOR_FIELDS.forEach(function(f){
@@ -7276,9 +7293,12 @@ function _installWalletAccessors() {
       get: function(){ return _activeWallet()[f]; },
       set: function(v){ _activeWallet()[f] = v; }
     });
+    // [GO RÉPARTITION PAR MODE] une part commune déjà posée sur S (avant l'accesseur) passe aux 3 portefeuilles qui n'en ont pas
+    if (f === 'profitSplitCaissePct' && d && ('value' in d) && typeof _splitParMode === 'function') _splitParMode(d.value);
   });
 }
 try { window._WALLET_ACCESSOR_FIELDS = _WALLET_ACCESSOR_FIELDS; } catch(e){}
+try { window._splitParMode = _splitParMode; } catch(e){}
 try { window._installWalletAccessors = _installWalletAccessors; } catch(e){}
 try { _installWalletAccessors(); } catch(e){}
 

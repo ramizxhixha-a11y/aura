@@ -96,7 +96,7 @@
       }
 
       case 'repart': {
-        const split=num(s.profitSplitCaissePct,50);
+        const split=num(s.profitSplitCaissePct,30);   // [GO RÉPARTITION PAR MODE · 19/12/2026] part du mode affiché ; repli 30 comme le bouton (10g), avant 50
         return {icn:'⚖️', title:'Répartition des bénéfices', big:txt('splitDisp'), color:'var(--ice)',
           desc:'Après chaque trade <b>gagnant</b>, cette part du bénéfice net part en <b style="color:var(--ice)">Caisse</b> (sécurisé) ; le reste reste en Trading (effet de composition).',
           kv:[['Vers Caisse', split+'%'], ['Vers Trading', (100-split)+'%']]};
