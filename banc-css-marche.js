@@ -43,7 +43,9 @@ T('M1 #page2 : graphique · barre de la paire · analyse côte à côte · toute
 
 T('M2 aucun bloc perdu : les ' + FIX.ids.length + ' id de #page2 (' + FIX.commit + ') présents une seule fois ; HTML sans id en double ; balises équilibrées', () => {
   const now = idsOf(p2);
-  assert.deepStrictEqual(FIX.ids.filter(i => !now.includes(i)), [], 'perdus');
+  // [GO MARCHÉ DIRECT · 19/12/2026] (S59) #mobileChart (l'ancien graphe) RETIRÉ exprès : remplacé par l'intervalle en direct (#realCandlesCanvas, banc-marche-direct.js)
+  const RETIRES = { mobileChart: 'realCandlesCanvas' };
+  assert.deepStrictEqual(FIX.ids.filter(i => !now.includes(i) && !(RETIRES[i] && now.includes(RETIRES[i]))), [], 'perdus');
   const all = idsOf(html), dbl = [...new Set(all.filter((x, i) => all.indexOf(x) !== i))]; assert.deepStrictEqual(dbl, [], 'doublons');
   const n = re => (p2.match(re) || []).length;
   assert.strictEqual(n(/<div\b/g), n(/<\/div>/g), 'div'); assert.strictEqual(n(/<button\b/g), n(/<\/button>/g), 'button');
@@ -168,9 +170,11 @@ T('M6 09i : volets fermés par défaut ; un appui ouvre et mémorise (matrice re
 });
 
 T('G ids lus ailleurs toujours dans #page2 : graphique et puces (08), analyses et composite (08), consensus et matrice (08), mini-graphiques (03), veille (07)', () => {
-  ['candle-wrap-top', 'mktPairLabel', 'mktPrice', 'mktPnl24h', 'mobileChart', 'technicalPanel', 'fundamentalPanel', 'compositePanel', 'agentConsensusMkt', 'corrMatrixCanvas',
+  ['candle-wrap-top', 'mktPairLabel', 'mktPrice', 'mktPnl24h', 'realCandlesCanvas', 'technicalPanel', 'fundamentalPanel', 'compositePanel', 'agentConsensusMkt', 'corrMatrixCanvas',
     'miniChartsGrid', 'veilleSentimentBody', 'veilleFeGrBody', 'veilleNewsBody', 'veilleDomBody', 'veilleTrendBody', 'veilleLastUpdate'].forEach(i => assert.ok(at(i) > 0, i));
   assert.ok(s08.includes("document.getElementById('corrMatrixCanvas')") && s08.includes("document.getElementById('technicalPanel')"));
+  // [GO MARCHÉ DIRECT · 19/12/2026] le graphe du haut : 02 drawMobileChart (appelé par 08) fait vivre l'intervalle en direct (js/18g), qui lit #realCandlesCanvas
+  assert.ok(/function drawMobileChart\(\) \{[\s\S]{0,400}window\._mdSync\(\)/.test(rd('js/02-state-init.js')) && rd('js/18g-marche-direct.js').includes("getElementById('realCandlesCanvas')"));
   assert.ok(rd('js/03-per-pair-position-buttons-controls-buid.js').includes("document.getElementById('miniChartsGrid')"));
   assert.ok(rd('js/07-v90-mode-bunker-sos.js').includes("document.getElementById('veilleLastUpdate')"));
 });

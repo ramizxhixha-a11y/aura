@@ -5,19 +5,19 @@
 "function openRealCandlesModal() {\n  _ensureRealCandlesStruct();"
 ],
 [
-"          // Sync ps.price avec le close officiel\n          // [GO MARCHÉ DIRECT · 19/12/2026] sur un ÉCRAN (le serveur décide) le flux ne fait que DESSINER : ni ps.price ni le contrôle du levier\n          // (la valeur d'un écran vient du serveur ; avant, la fenêtre ouverte sur un écran écrivait le prix des bots de la copie et lançait la clôture de solvabilité)\n          if (!_rcEcranPage()) try {\n            const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;",
+"          // Sync ps.price avec le close officiel\n          // [GO MARCHÉ DIRECT · 19/12/2026] sur un ÉCRAN (le serveur décide) le flux ne fait que DESSINER : ni ps.price ni le contrôle du levier\n          // (la valeur d'un écran vient du serveur ; avant, la fenêtre ouverte sur un écran écrivait le prix des bots de la copie et lançait la clôture de solvabilité)\n          if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {\n            const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;",
 "          // Sync ps.price avec le close officiel\n          try {\n            const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;"
 ],
 [
-"          if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {\n            if (!_rcEcranPage()) try {   // [GO MARCHÉ DIRECT · 19/12/2026] écran : dessin seul (voir le stream kline ci-dessus)\n              const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;",
+"          if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {\n            if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {   // [GO MARCHÉ DIRECT · 19/12/2026] écran : dessin seul (voir le stream kline ci-dessus)\n              const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;",
 "          if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {\n            try {\n              const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;"
 ],
 [
-"    _rcUpdateWsBadge();\n    // Reconnect uniquement si le modal est toujours ouvert — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché (_rcOuvert)\n    if (_rcOuvert()) {\n      _rcScheduleReconnect();",
+"    _rcUpdateWsBadge();\n    // Reconnect uniquement si le modal est toujours ouvert — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché (_rcOuvert)\n    if ((typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) {\n      _rcScheduleReconnect();",
 "    _rcUpdateWsBadge();\n    // Reconnect uniquement si le modal est toujours ouvert\n    if (document.getElementById('realCandlesModal')) {\n      _rcScheduleReconnect();"
 ],
 [
-"  setTimeout(() => {\n    // Reconnect uniquement si modal encore ouvert et même paire — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché\n    if (!_rcOuvert()) return;\n    _rcConnectWS(_realCandlesState.selectedPair);",
+"  setTimeout(() => {\n    // Reconnect uniquement si modal encore ouvert et même paire — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché\n    if (!(typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) return;\n    _rcConnectWS(_realCandlesState.selectedPair);",
 "  setTimeout(() => {\n    // Reconnect uniquement si modal encore ouvert et même paire\n    if (!document.getElementById('realCandlesModal')) return;\n    _rcConnectWS(_realCandlesState.selectedPair);"
 ],
 [
@@ -53,7 +53,7 @@
 "  const subTotal = (showVolume ? volH + gap : 0) + (showRSI ? rsiH + gap : 0) + (showMACD ? macdH + gap : 0);\n  const priceH = Math.max(minPriceH, 200);   // hauteur du chart prix\n  const cssH = padTop + priceH + subTotal + padBottomTime;"
 ],
 [
-"  if (typeof _realCandlesState !== 'undefined' && _realCandlesState.selectedPair === pair) {\n    const modal = _rcOuvert();   // [GO MARCHÉ DIRECT · 19/12/2026] la fenêtre ou le graphe en direct de Marché\n    if (modal && typeof _renderRealCandles === 'function') {",
+"  if (typeof _realCandlesState !== 'undefined' && _realCandlesState.selectedPair === pair) {\n    const modal = (typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'));   // [GO MARCHÉ DIRECT · 19/12/2026] la fenêtre ou le graphe en direct de Marché\n    if (modal && typeof _renderRealCandles === 'function') {",
 "  if (typeof _realCandlesState !== 'undefined' && _realCandlesState.selectedPair === pair) {\n    const modal = document.getElementById('realCandlesModal');\n    if (modal && typeof _renderRealCandles === 'function') {"
 ],
 [

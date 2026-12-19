@@ -1395,7 +1395,7 @@ function _rcConnectWS(pair) {
           // Sync ps.price avec le close officiel
           // [GO MARCHÉ DIRECT · 19/12/2026] sur un ÉCRAN (le serveur décide) le flux ne fait que DESSINER : ni ps.price ni le contrôle du levier
           // (la valeur d'un écran vient du serveur ; avant, la fenêtre ouverte sur un écran écrivait le prix des bots de la copie et lançait la clôture de solvabilité)
-          if (!_rcEcranPage()) try {
+          if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {
             const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;
             if (ps) ps.price = ohlc.c;
             // ★ TEMPS REEL · meme controle sur le close officiel Binance
@@ -1412,7 +1412,7 @@ function _rcConnectWS(pair) {
           _realCandlesState.wsLastTradeTs = msg.T;
           try { if (_realCandlesState.wsPair) _bnLiveTs[_realCandlesState.wsPair] = Date.now(); } catch(e) {}   // [PRIX 12 PAIRES · 26/09/2026]
           if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {
-            if (!_rcEcranPage()) try {   // [GO MARCHÉ DIRECT · 19/12/2026] écran : dessin seul (voir le stream kline ci-dessus)
+            if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {   // [GO MARCHÉ DIRECT · 19/12/2026] écran : dessin seul (voir le stream kline ci-dessus)
               const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;
               if (ps) ps.price = price;
               // ★ TEMPS REEL (regle Rams 27/07) · la solvabilite du levier est
@@ -1439,7 +1439,7 @@ function _rcConnectWS(pair) {
     _trackWsDisconnect();
     _rcUpdateWsBadge();
     // Reconnect uniquement si le modal est toujours ouvert — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché (_rcOuvert)
-    if (_rcOuvert()) {
+    if ((typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) {
       _rcScheduleReconnect();
     }
   };
@@ -1456,7 +1456,7 @@ function _rcDisconnectWS() {
 function _rcScheduleReconnect() {
   setTimeout(() => {
     // Reconnect uniquement si modal encore ouvert et même paire — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché
-    if (!_rcOuvert()) return;
+    if (!(typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) return;
     _rcConnectWS(_realCandlesState.selectedPair);
   }, _rcWsRetryDelay);
   _rcWsRetryDelay = Math.min(_RC_WS_MAX_RETRY, _rcWsRetryDelay * 2);
@@ -3900,7 +3900,7 @@ function _aggregateRealPrice(pair, price, ts) {
 
   // ═══ Redessin instantané si modal ouvert et que ça concerne la paire affichée ═══
   if (typeof _realCandlesState !== 'undefined' && _realCandlesState.selectedPair === pair) {
-    const modal = _rcOuvert();   // [GO MARCHÉ DIRECT · 19/12/2026] la fenêtre ou le graphe en direct de Marché
+    const modal = (typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'));   // [GO MARCHÉ DIRECT · 19/12/2026] la fenêtre ou le graphe en direct de Marché
     if (modal && typeof _renderRealCandles === 'function') {
       try { _renderRealCandles(); } catch(e) { /* silent */ }
     }
