@@ -87,3 +87,32 @@
   #page2 .mk-fold-r { display: none; }
   #page2 #mkPairBar, #page2 #mkDuo, #page2 .mk-fold { margin-left: 10px; margin-right: 10px; }
 }
+
+/* ── 7. [GO MARCHÉ DIRECT · 19/12/2026] (S59) L'INTERVALLE EN DIRECT EN HAUT DE MARCHÉ (maquette validée « Go » 11:33) ─────────
+   Moteur : 02 (_renderRealCandles, flux Binance) ; vie : js/18g (paire, intervalle, « BOTS », hauteur = la place de l'écran du moment) */
+#page2 .md-live { display: flex; flex-direction: column; gap: 10px; padding: 12px 12px 10px; }
+#page2 .md-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+#page2 .md-badge { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: rgba(0,232,122,.12);
+  border: 0; color: var(--up); font: 500 11px/1 var(--font-mono); white-space: nowrap; cursor: pointer; }
+#page2 .md-iv { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+#page2 .md-ivb { height: 42px; border-radius: 10px; background: var(--s2); border: 1px solid var(--border); color: var(--t2);
+  font: 600 14px/1 var(--font-mono); cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+#page2 .md-ivb .md-bots { font-size: 9px; letter-spacing: .06em; color: var(--ice); }
+#page2 .md-canvas { width: 100%; height: 260px; display: block; background: var(--s2); border: 1px solid var(--border); border-radius: 12px;
+  touch-action: pan-y; cursor: grab; }
+#page2 .md-tools { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+#page2 .md-ind, #page2 .md-zoom { display: flex; gap: 5px; flex-wrap: wrap; }
+#page2 .md-chip { height: 30px; padding: 0 10px; border-radius: 8px; background: var(--s2); border: 1px solid var(--border); color: var(--t2);
+  font: 600 11px/1 var(--font-mono); cursor: pointer; }
+#page2 .md-chip.md-z { width: 34px; padding: 0; font-size: 15px; }
+#page2 .md-aide { display: none; font-size: 10px; color: var(--t3); text-align: center; }
+@media (min-height: 900px) { #page2 .md-aide { display: block; } }
+#page2 .md-live { margin-left: 6px !important; margin-right: 6px !important; padding: 10px 8px 8px; }   /* le graphe prend la largeur de l'écran (maquette) */
+/* écran couché et bas (téléphone en paysage : l'en-tête d'AURA garde sa taille, règle Rams du 13/11) : prix et intervalles sur UNE ligne,
+   le graphe prend ce qui reste au-dessus de la barre du bas, les indicateurs viennent en faisant défiler (js/18g) */
+@media (max-height: 500px) and (orientation: landscape) {
+  #page2 .md-live { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 8px; }
+  #page2 .md-live > .md-canvas, #page2 .md-live > .md-tools, #page2 .md-live > .md-aide { grid-column: 1 / -1; }
+  #page2 .md-head { gap: 10px; }
+  #page2 .md-ivb { height: 36px; }
+}

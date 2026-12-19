@@ -1138,6 +1138,8 @@ let _realCandlesState = {
 };
 
 function openRealCandlesModal() {
+  // [GO MARCHÉ DIRECT · 19/12/2026] (S59) le graphe en direct est EN HAUT DE MARCHÉ : l'entrée « 📊 Bougies temps réel » (04, Réglages) y mène
+  if (document.getElementById('mdIv') && typeof goPage === 'function') { try { goPage(2, null, document.getElementById('nav2')); } catch (e) {} return; }
   _ensureRealCandlesStruct();
 
   // [GO NETTOYAGE · 18/10/2026] (ETAT n° 28) AMORCE RETIRÉE — avant : à l'ouverture, ps.price de CHAQUE paire (figé hors réseau, prix de l'école en AA)
@@ -1391,7 +1393,9 @@ function _rcConnectWS(pair) {
         _realCandlesState.wsLastTradeTs = msg.E || Date.now();
         if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {
           // Sync ps.price avec le close officiel
-          try {
+          // [GO MARCHÉ DIRECT · 19/12/2026] sur un ÉCRAN (le serveur décide) le flux ne fait que DESSINER : ni ps.price ni le contrôle du levier
+          // (la valeur d'un écran vient du serveur ; avant, la fenêtre ouverte sur un écran écrivait le prix des bots de la copie et lançait la clôture de solvabilité)
+          if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {
             const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;
             if (ps) ps.price = ohlc.c;
             // ★ TEMPS REEL · meme controle sur le close officiel Binance
@@ -1408,7 +1412,7 @@ function _rcConnectWS(pair) {
           _realCandlesState.wsLastTradeTs = msg.T;
           try { if (_realCandlesState.wsPair) _bnLiveTs[_realCandlesState.wsPair] = Date.now(); } catch(e) {}   // [PRIX 12 PAIRES · 26/09/2026]
           if (_realCandlesState.wsPair === _realCandlesState.selectedPair) {
-            try {
+            if (!(typeof _rcEcranPage === 'function' && _rcEcranPage())) try {   // [GO MARCHÉ DIRECT · 19/12/2026] écran : dessin seul (voir le stream kline ci-dessus)
               const ps = (S && S.pairStates) ? S.pairStates[_realCandlesState.selectedPair] : null;
               if (ps) ps.price = price;
               // ★ TEMPS REEL (regle Rams 27/07) · la solvabilite du levier est
@@ -1434,8 +1438,8 @@ function _rcConnectWS(pair) {
     _realCandlesState.wsConnected = false;
     _trackWsDisconnect();
     _rcUpdateWsBadge();
-    // Reconnect uniquement si le modal est toujours ouvert
-    if (document.getElementById('realCandlesModal')) {
+    // Reconnect uniquement si le modal est toujours ouvert — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché (_rcOuvert)
+    if ((typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) {
       _rcScheduleReconnect();
     }
   };
@@ -1451,8 +1455,8 @@ function _rcDisconnectWS() {
 
 function _rcScheduleReconnect() {
   setTimeout(() => {
-    // Reconnect uniquement si modal encore ouvert et même paire
-    if (!document.getElementById('realCandlesModal')) return;
+    // Reconnect uniquement si modal encore ouvert et même paire — [GO MARCHÉ DIRECT] ou le graphe en direct de Marché
+    if (!(typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'))) return;
     _rcConnectWS(_realCandlesState.selectedPair);
   }, _rcWsRetryDelay);
   _rcWsRetryDelay = Math.min(_RC_WS_MAX_RETRY, _rcWsRetryDelay * 2);
@@ -1463,7 +1467,7 @@ function _rcUpdateWsBadge() {
   const updEl = document.getElementById('rcLastUpdate');
   if (!updEl) return;
   if (_realCandlesState.wsConnected) {
-    updEl.textContent = '● LIVE WS';
+    updEl.textContent = '● EN DIRECT';   // [GO MARCHÉ DIRECT · 19/12/2026] maquette (avant : « ● LIVE WS »)
     updEl.style.color = 'var(--up)';
   }
   // Sinon _renderRealCandles écrit "MAJ il y a Xs" comme avant
@@ -1471,6 +1475,17 @@ function _rcUpdateWsBadge() {
 
 window._rcConnectWS = _rcConnectWS;
 window._rcDisconnectWS = _rcDisconnectWS;
+
+// [GO MARCHÉ DIRECT · 19/12/2026] (S59) le graphe en direct vit dans Marché (js/18g) : « ouvert » = la fenêtre OU ce graphe, page Marché visible
+function _rcOuvert() {
+  if (document.getElementById('realCandlesModal')) return true;
+  try { return typeof window._mdActif === 'function' && window._mdActif() === true; } catch (e) { return false; }
+}
+// un ÉCRAN (le serveur décide : 19 _auraCerveau.ecran) : le flux de la fenêtre ne fait que dessiner
+function _rcEcranPage() {
+  try { const c = window._auraCerveau; return !!(c && typeof c.ecran === 'function' && c.ecran() === true); } catch (e) { return false; }
+}
+window._rcOuvert = _rcOuvert; window._rcEcranPage = _rcEcranPage;
 
 function closeRealCandlesModal() {
   const modal = document.getElementById('realCandlesModal');
@@ -1688,7 +1703,8 @@ function _rcRenderThrottled() {
   if (_realCandlesState._renderPending) return;
   const now = Date.now();
   const since = now - (_realCandlesState._lastRenderTs || 0);
-  if (since >= 16) {
+  const minMs = Number(_realCandlesState.minRenderMs) || 16;   // [GO MARCHÉ DIRECT · 19/12/2026] Marché : 250 ms (batterie), la fenêtre : 16 ms comme avant
+  if (since >= minMs) {
     _realCandlesState._lastRenderTs = now;
     _renderRealCandles();
   } else {
@@ -1697,7 +1713,7 @@ function _rcRenderThrottled() {
       _realCandlesState._renderPending = false;
       _realCandlesState._lastRenderTs = Date.now();
       _renderRealCandles();
-    }, 16 - since);
+    }, minMs - since);
   }
 }
 window._rcRenderThrottled = _rcRenderThrottled;
@@ -1721,7 +1737,7 @@ function _renderRealCandles() {
   }
   if (updEl) {
     if (_realCandlesState.wsConnected) {
-      updEl.textContent = '● LIVE WS';
+      updEl.textContent = '● EN DIRECT';   // [GO MARCHÉ DIRECT · 19/12/2026] maquette (avant : « ● LIVE WS »)
       updEl.style.color = 'var(--up)';
     } else {
       const ageMs = Date.now() - (typeof _lastRealPriceTs !== 'undefined' ? _lastRealPriceTs : 0);
@@ -1761,14 +1777,17 @@ function _renderRealCandles() {
   const showVolume = !!_realCandlesState.showVolume;
   const showRSI    = !!_realCandlesState.showRSI;
   const showMACD   = !!_realCandlesState.showMACD;
-  const volH  = showVolume ? 40 : 0;
-  const rsiH  = showRSI    ? 50 : 0;
-  const macdH = showMACD   ? 50 : 0;
+  // [GO MARCHÉ DIRECT · 19/12/2026] (S59) _realCandlesState.hauteur (px CSS, posée par js/18g = la place de l'écran du moment) : le graphe la remplit,
+  // volume et panneaux en proportion ; sans elle (la fenêtre) : 40 / 50 / 50 et 200 px de prix, comme avant
+  const _hC = Number(_realCandlesState.hauteur) || 0, _bas = _hC > 0 && _hC < 320;   // écran bas (téléphone couché) : panneaux plus fins pour tenir
+  const volH  = showVolume ? (_hC ? Math.max(_bas ? 24 : 40, Math.round(_hC * 0.09)) : 40) : 0;
+  const rsiH  = showRSI    ? (_hC ? Math.max(_bas ? 32 : 50, Math.round(_hC * 0.12)) : 50) : 0;
+  const macdH = showMACD   ? (_hC ? Math.max(_bas ? 32 : 50, Math.round(_hC * 0.12)) : 50) : 0;
   const gap = 6;
   // Hauteur de la zone bougies (priorité : ce qui reste après volume/rsi/macd)
-  const minPriceH = 100;
+  const minPriceH = _bas ? 70 : 100;
   const subTotal = (showVolume ? volH + gap : 0) + (showRSI ? rsiH + gap : 0) + (showMACD ? macdH + gap : 0);
-  const priceH = Math.max(minPriceH, 200);   // hauteur du chart prix
+  const priceH = _hC ? Math.max(minPriceH, _hC - padTop - subTotal - padBottomTime) : Math.max(minPriceH, 200);   // hauteur du chart prix
   const cssH = padTop + priceH + subTotal + padBottomTime;
 
   // Adapter le canvas
@@ -3881,7 +3900,7 @@ function _aggregateRealPrice(pair, price, ts) {
 
   // ═══ Redessin instantané si modal ouvert et que ça concerne la paire affichée ═══
   if (typeof _realCandlesState !== 'undefined' && _realCandlesState.selectedPair === pair) {
-    const modal = document.getElementById('realCandlesModal');
+    const modal = (typeof _rcOuvert === 'function' ? _rcOuvert() : !!document.getElementById('realCandlesModal'));   // [GO MARCHÉ DIRECT · 19/12/2026] la fenêtre ou le graphe en direct de Marché
     if (modal && typeof _renderRealCandles === 'function') {
       try { _renderRealCandles(); } catch(e) { /* silent */ }
     }
@@ -5667,6 +5686,9 @@ function drawSparkline() {
 // MOBILE MAIN CHART (Candles) — multi-pair
 // ============================================================
 function drawMobileChart() {
+  // [GO MARCHÉ DIRECT · 19/12/2026] (S59) tous ses appels (entrée dans Marché, paire choisie, tic de la page) font vivre le graphe en direct (js/18g) ;
+  // l'ancien graphe (les bougies des bots sous l'étiquette S.tf, figées entre deux clôtures) n'a plus de canvas dans la page
+  if (typeof window._mdSync === 'function') { try { window._mdSync(); } catch (e) {} return; }
   const canvas = document.getElementById('mobileChart');
   if(!canvas) return;
   const W = canvas.parentElement?.offsetWidth || 360; const H = 210;

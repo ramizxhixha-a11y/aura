@@ -3776,11 +3776,12 @@ function renderPairPnl() {
   const barsEl = document.getElementById('pairPnlBars');
   if(!barsEl) return;
   // Patch or build bars — build once, patch values
+  // [GO MARCHÉ DIRECT · 19/12/2026] (S59) un appui ouvre Marché SUR CETTE PAIRE (avant : goPage(2) seul → la dernière paire choisie, souvent BTC)
   const existBars = barsEl.querySelectorAll('[data-pairbar]');
   if(existBars.length !== pairs.length) {
     // Build scaffold
     barsEl.innerHTML = pairs.map(({ pair, cfg }) => `
-    <div data-pairbar="${pair}" style="display:grid;grid-template-columns:100px 1fr 60px;gap:8px;align-items:center;cursor:pointer;" onclick="goPage(2);">
+    <div data-pairbar="${pair}" style="display:grid;grid-template-columns:100px 1fr 60px;gap:8px;align-items:center;cursor:pointer;" onclick="selectPair('${pair}');goPage(2,null,document.getElementById('nav2'));">
       <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
         <div style="width:6px;height:6px;border-radius:50%;background:${cfg.color};flex-shrink:0;"></div>
         <span class="pb-name" style="font-size:18px;font-weight:700;color:${cfg.color};">${pair.replace('/USDT','')}</span>

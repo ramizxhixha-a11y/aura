@@ -1,4 +1,4 @@
-# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261219a`
+# SUIVI-RAMS — chaque ordre de Rams, point par point, à vie — token `20261219b`
 
 Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta part à vie. Tu ne peux pas passer ton temps à recommencer et me demander sans cesse sans comprendre la logique du système, ce pourquoi il existe. »
 
@@ -15,7 +15,7 @@ Rams (11/12/2026 03:34) : « Je veux un suivi strict et point par point de ta pa
 - **S28** · 12/12 20:33 · « tu touche ma page home sans mon aprobation … tu dois chercher l'endroit prévu pour chaque chose » → **EN COURS** · règle permanente (`CLAUDE.md` § 0b) ; barre « Réveil » passée dans Outils Avancés (archive).
 
 ## Ordres ouverts (à reprendre en premier)
-- **S59** · 19/12 10:56 · « Modernizimi l'affichage … sur une des paires exemple etherum … cela ouvre marché paire btc … les grafike sont figés … afficher directement l'intervale … proportionné a l'écran … montre moi avant de modifier le code … les bots devrais prendre les infos sur l'intervale … red team » → **EN COURS** · maquette montrée (artefact « AURA · Marché — l'intervalle en direct ») ; *code* : 07 l. 3783 ouvre Marché sans la paire, 08 setMobileTf ne change que l'étiquette ; bots sur l'intervalle affiché : NON. RESTE : ton « go ».
+- **S59** · 19/12 10:56 · « Modernizimi l'affichage … sur une des paires exemple etherum … cela ouvre marché paire btc … les grafike sont figés … afficher directement l'intervale … proportionné a l'écran … montre moi avant de modifier le code … les bots devrais prendre les infos sur l'intervale … red team » → **EN COURS** · « Go » 11:33 → 20261219b : l'intervalle en direct en haut de Marché, la ligne de l'accueil ouvre sa paire ; *test* banc 6/6, sonde aux 3 tailles ; bots sur l'intervalle : NON. RESTE : vu sur tes écrans.
 - **S58** · 19/12 01:53 · « Pour lz prochaine étape je me demande di on manque pas ded oportunite en mettant a la mains come 21/12? Red team » → **FAIT** · *test* `rejeu/cadence_tendance.py` : chaque jour = NON (2018-24 Δ +22 %, z 0,58 < 1,65 ; 2024-26 Δ −22 %) ; 18/12 : 4 tendances en baisse.
 - **S57** · 19/12 01:20 · « Répartitions si je fais exemple 5 % en AA c'est pareil en même temps sue les autres mode je ne veux pas ca je veux pouvoir le faire pourcentages indépendamment sur chaque mode » → **FAIT** · 20261219a : une part par mode ; *app* 19/12 09:53 UTC : serveur, GSM et tablette en 19a, parts AA / EV / RE séparées (0 / 0 / 0).
 - **S56** · 19/12 00:42 · « Read team » (red team de go skills) → **EN COURS** · 2 relecteurs (Sonnet, Opus) : 2 + 2 bloquants vérifiés ; `rejeu/bilan.py` v2 (*test* `banc-bilan.js` 9/9, ancien 0/9, 9 mutants tués ; *app* = relecteurs). RESTE : corrections des 2 skills (carte).
