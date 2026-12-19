@@ -110,14 +110,17 @@ function renderAgents() {
 
 function renderMarket() {
   const ps=AP(), cfg=ACFG();
-  const priceStr = pxTxt(S.activePair, ps.price);   // [GO CSS FINITIONS · 14/11/2026] (n° 86) 02 pxTxt
+  // [GO MARCHÉ FLUIDE · 19/12/2026] (S61) le prix du haut = la dernière bougie du graphe de Marché tant que son flux est frais (js/18g _mdPrix) :
+  // un seul prix à lire au même instant ; sinon celui du serveur, comme avant. Affichage seul (ps.price n'est pas touché).
+  const _pv = (typeof window._mdPrix === 'function' && window._mdPrix(S.activePair)) || ps.price;
+  const priceStr = pxTxt(S.activePair, _pv);   // [GO CSS FINITIONS · 14/11/2026] (n° 86) 02 pxTxt
   const mktEl = document.getElementById('mktPrice');
   if(mktEl) {
-    const prevPrice = parseFloat(mktEl.dataset.prev || ps.price);
-    const delta = ps.price - prevPrice;
+    const prevPrice = parseFloat(mktEl.dataset.prev || _pv);
+    const delta = _pv - prevPrice;
     mktEl.textContent = priceStr;
     mktEl.style.color = cfg.color;
-    mktEl.dataset.prev = ps.price;
+    mktEl.dataset.prev = _pv;
     if(Math.abs(delta) > cfg.vol * 0.1) {
       mktEl.style.textShadow = delta>0 ? '0 0 12px rgba(0,232,122,.6)' : '0 0 12px rgba(255,61,107,.6)';
       setTimeout(()=>{ if(mktEl) mktEl.style.textShadow=''; }, 600);

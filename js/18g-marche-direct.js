@@ -13,6 +13,15 @@
 //  · la HAUTEUR = la place de l'écran du moment entre le haut du graphe et la barre du bas ;
 //  · le flux Binance ne vit que Marché ouvert et visible, jamais sur la page du serveur (la bibliothèque n'y est même pas chargée) ;
 //  · bibliothèque absente ou en échec : l'ancien moteur (02, 20261219b) reprend, sans rien perdre.
+// [GO MARCHÉ FLUIDE · 19/12/2026] (S61, Rams 15:35, capture du GSM en 19c : XRP, échelle des prix à ±2,4 milliards, bougies écrasées en une ligne —
+// « dès que j'ouvre la paire qui m'intéresse … la synchro des prix ne se fait pas … pas bien synchro pour un humain et fluide rapide ») :
+//  · cause (*test*, reproduite) : un glissé vertical pour défiler la page, parti sur la colonne des prix, était pris par la bande de l'échelle
+//    (touch-action none, ×17 par glissé, sans limite) ; la colonne s'élargissait avec les chiffres et prenait encore plus de glissés ;
+//  · maintenant : un glissé RAPIDE sur la colonne fait défiler la page ; pour étirer l'échelle on GARDE le doigt ¼ s puis on tire (bornée : 1/20 à
+//    ×20 de l'échelle auto) ; l'échelle repart en auto à chaque paire et chaque intervalle ; une échelle absurde se remet seule ;
+//  · une paire s'ouvre SANS ATTENTE : les bougies de toutes les paires (à l'intervalle choisi) sont gardées en mémoire et tenues à jour par UN
+//    seul flux Binance pour toutes les paires ; la 1re fois, elles se chargent en même temps que la bibliothèque ;
+//  · le prix en haut de Marché = la dernière bougie du graphe tant que le flux est frais (08 renderMarket lit window._mdPrix) : un seul prix à lire.
 // Appelé par 02 drawMobileChart (entrée dans Marché, paire choisie 08 selectPair, tic de la page 08) et par sa propre veille (2 s).
 (function () {
   'use strict';
@@ -20,15 +29,18 @@
   var BIV = { '5m': '5m', '15m': '15m', '1h': '1h', '4h': '4h', '1j': '1d' };
   var MS = { '5m': 3e5, '15m': 9e5, '1h': 36e5, '4h': 144e5, '1j': 864e5 };
   var REST = ['https://api.binance.com', 'https://data-api.binance.vision'];          // le miroir public de Binance si l'adresse principale refuse
-  var WSS = ['wss://stream.binance.com:9443/ws/', 'wss://data-stream.binance.vision/ws/'];
-  var LOT = 1000, MAXB = 20000;                                                        // une page de Binance ; plafond de la mémoire du graphe
+  var WSS = ['wss://stream.binance.com:9443/stream?streams=', 'wss://data-stream.binance.vision/stream?streams='];   // un flux pour toutes les paires
+  var LOT = 1000, MAXB = 20000, TENIR = 250, BORNE = 20, FRAIS = 15000;   // TENIR : ms d'appui avant de tirer l'échelle ; BORNE : ×20 / ÷20 de l'auto ; FRAIS : flux muet au-delà                                                        // une page de Binance ; plafond de la mémoire du graphe
   var CLE_IV = 'aura_md_iv', CLE_ESP = 'aura_md_esp';
   var LIB = 'js/18g0-lightweight-charts-5.4.0.js';
   var COUL = { MA: '#f5c842', EMA: '#a78bfa', BB: '#5eead4', RSI: '#fb923c', MACD: '#ec4899', SIG: '#f5c842', VOL: '#38d4f5' };
   var md = { pret: false, pair: null, hauteur: 0, bots: null, dernier: 0,
     lib: 0,               // 0 pas demandée · 1 en chargement · 2 prête · -1 en échec (ancien moteur)
     chart: null, s: null, iv: null, bars: [], gen: 0, charge: false, fin: false, ws: null, wsIdx: 0, wsEssais: 0, wsT: null,
-    dernierMsg: 0, restIdx: 0, prec: 2, indT: 0, indAttente: null, survol: false, ancien: false };
+    dernierMsg: 0, restIdx: 0, prec: 2, indT: 0, indAttente: null, survol: false, ancien: false,
+    memo: {},            // 'PAIRE|iv' → { bars, fin, vu (ms de la dernière bougie reçue), charge } : les bougies de chaque paire, prêtes à montrer
+    prix: {},            // paire → { c, t } : le dernier prix du flux (le haut de Marché le lit)
+    wsCle: '' };
 
   function role() { try { var c = window._auraCerveau; return c && typeof c.role === 'function' ? c.role() : null; } catch (e) { return null; } }
   function page2() { return document.getElementById('page2'); }
@@ -215,41 +227,67 @@
     appliquerInd();
     return true;
   }
-  // l'échelle des prix au DOIGT : la bibliothèque ne l'étire qu'à la souris (vu à l'essai : un doigt tiré sur l'échelle ne fait rien) ; une bande
-  // transparente posée sur l'échelle du graphe principal l'étire (tirer vers le haut = bougies plus hautes, vers le bas = plus basses, comme
-  // TradingView) ; deux appuis rapides la remettent en échelle auto. Elle ne prend que l'échelle : le graphe garde pincer et glisser.
+  // l'échelle des prix au DOIGT : la bibliothèque ne l'étire qu'à la souris ; une bande transparente sur la colonne des prix du graphe principal.
+  // Au doigt (S61) : un glissé RAPIDE n'est pas pour elle — la page défile (touch-action pan-y, rien d'empêché) ; GARDER le doigt TENIR ms puis
+  // tirer étire l'échelle (vers le haut = bougies plus hautes, vers le bas = plus basses, comme TradingView) ; deux appuis = échelle auto.
+  // À la souris : tirer tout de suite. Toujours bornée à 1/BORNE … ×BORNE de l'échelle auto (avant : sans limite, ±2,4 milliards sur XRP).
   function axeCreer(el) {
     var ax = document.createElement('div'); ax.className = 'md-axe'; ax.id = 'mdAxe'; el.appendChild(ax); md.axe = ax;
     var tire = null, dernierLever = 0;
-    ax.addEventListener('pointerdown', function (e) {
-      if (!md.chart) return;
+    // les instants viennent des événements (e.timeStamp : quand le doigt a bougé), pas de l'heure où la page, occupée, les traite
+    function debut(y, souris, ts) {
       var r = null; try { r = md.s.c.priceScale().getVisibleRange(); } catch (x) {}
-      if (!r) return;
-      tire = { id: e.pointerId, y0: e.clientY, de: r.from, a: r.to, bouge: false };
-      try { ax.setPointerCapture(e.pointerId); } catch (x) {}
-      e.preventDefault();
-    });
-    ax.addEventListener('pointermove', function (e) {
-      if (!tire || e.pointerId !== tire.id) return;
-      var dy = e.clientY - tire.y0; if (Math.abs(dy) > 3) tire.bouge = true;
-      var k = Math.exp(dy / 140), mil = (tire.de + tire.a) / 2, demi = (tire.a - tire.de) / 2 * k;
-      try { md.s.c.priceScale().setVisibleRange({ from: mil - demi, to: mil + demi }); } catch (x) {}
-      e.preventDefault();
-    });
-    function lever(e) {
-      if (!tire || e.pointerId !== tire.id) return;
-      var t = Date.now();
-      if (!tire.bouge && t - dernierLever < 350) { try { md.s.c.priceScale().setAutoScale(true); } catch (x) {} }
-      dernierLever = tire.bouge ? 0 : t; tire = null;
+      if (!md.chart || !r) return null;
+      if (md.s.c.priceScale().options().autoScale || !md.auto) md.auto = { de: r.from, a: r.to };   // l'échelle auto du moment = la référence des bornes
+      return { y0: y, t0: ts, de: r.from, a: r.to, bouge: false, actif: !!souris };
     }
-    ax.addEventListener('pointerup', lever); ax.addEventListener('pointercancel', lever);
+    function bouger(y) {
+      var dy = y - tire.y0; if (Math.abs(dy) > 3) tire.bouge = true;
+      var k = Math.exp(dy / 140), mil = (tire.de + tire.a) / 2, demi = (tire.a - tire.de) / 2 * k;
+      var ref = (md.auto.a - md.auto.de) / 2, lo = ref / BORNE, hi = ref * BORNE;
+      demi = Math.max(lo, Math.min(hi, demi));
+      try { md.s.c.priceScale().setVisibleRange({ from: mil - demi, to: mil + demi }); } catch (x) {}
+    }
+    function fin(bouge, t) {
+      if (!bouge && t - dernierLever < 350) { try { md.s.c.priceScale().setAutoScale(true); } catch (x) {} dernierLever = 0; }
+      else dernierLever = bouge ? 0 : t;
+    }
+    // le doigt
+    var finTouche = 0;
+    ax.addEventListener('touchstart', function (e) { if (e.touches.length !== 1) { tire = null; return; } tire = debut(e.touches[0].clientY, false, e.timeStamp); }, { passive: true });
+    ax.addEventListener('touchmove', function (e) {
+      if (!tire || e.touches.length !== 1) return;
+      if (!tire.actif) {
+        if (e.timeStamp - tire.t0 < TENIR) { tire = null; return; }   // glissé rapide : c'est la page qui défile, l'échelle ne bouge pas
+        tire.actif = true; tire.y0 = e.touches[0].clientY;
+      }
+      if (e.cancelable) e.preventDefault();
+      bouger(e.touches[0].clientY);
+    }, { passive: false });
+    ax.addEventListener('touchend', function (e) { if (tire) fin(tire.bouge, e.timeStamp); tire = null; finTouche = e.timeStamp; });
+    ax.addEventListener('touchcancel', function () { tire = null; });
+    // la souris
+    ax.addEventListener('mousedown', function (e) { if (e.timeStamp - finTouche < 800) return; tire = debut(e.clientY, true, e.timeStamp); e.preventDefault(); });   // la souris imitée après un appui du doigt : déjà compté
+    window.addEventListener('mousemove', function (e) { if (tire && tire.actif) bouger(e.clientY); });
+    window.addEventListener('mouseup', function (e) { if (tire && tire.actif) { fin(tire.bouge, e.timeStamp); tire = null; } });
     try { if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(axePlacer); }).observe(el); } catch (x) {}
   }
   function axePlacer() {
     if (!md.chart || !md.axe) return;
     try {
       var w = md.s.c.priceScale().width(), h = md.chart.panes()[0].getHeight();
-      md.axe.style.width = Math.max(30, w) + 'px'; md.axe.style.height = Math.max(0, h) + 'px';
+      md.axe.style.width = Math.max(30, Math.min(90, w)) + 'px'; md.axe.style.height = Math.max(0, h) + 'px';
+    } catch (x) {}
+  }
+  // l'échelle repart en auto (paire, intervalle, badge) ; une échelle absurde (au-delà des bornes) se remet seule
+  function echelleAuto() { md.auto = null; try { md.s.c.priceScale().setAutoScale(true); } catch (x) {} }
+  function echelleSaine() {
+    try {
+      var ps = md.s.c.priceScale(); if (ps.options().autoScale || !md.bars.length) return;
+      var r = ps.getVisibleRange(), n = md.bars.length, hi = -Infinity, lo = Infinity;
+      for (var i = Math.max(0, n - 300); i < n; i++) { if (md.bars[i].h > hi) hi = md.bars[i].h; if (md.bars[i].l < lo) lo = md.bars[i].l; }
+      var ref = Math.max(hi - lo, hi * 0.001);
+      if (!r || !(r.to - r.from > 0) || r.to - r.from > ref * BORNE * 2 || r.to < lo - ref * BORNE || r.from > hi + ref * BORNE) echelleAuto();
     } catch (x) {}
   }
   function detruire() { try { if (md.chart) md.chart.remove(); } catch (e) {} md.chart = null; md.s = null; }
@@ -321,11 +359,12 @@
   function badge() {
     var el = document.getElementById('rcLastUpdate');
     if (!el || md.ancien) return;
-    var frais = md.ws && md.ws.readyState === 1 && (Date.now() - md.dernierMsg) < 20000, passe = false;
+    var frais = md.ws && md.ws.readyState === 1 && (Date.now() - md.dernierMsg) < FRAIS, passe = false;
     try { passe = md.chart && md.chart.timeScale().scrollPosition() < -2; } catch (e) {}
     var txt = passe ? '⟲ AU DIRECT' : (frais ? '● EN DIRECT' : '○ RECONNEXION');
     if (el.textContent !== txt) el.textContent = txt;
     el.className = 'md-badge' + (passe ? ' md-passe' : (frais ? '' : ' md-attente'));
+    if (el.style.color) el.style.color = '';   // 02 (ancien moteur) y écrivait une couleur (rouge « MAJ > 1h ») : la classe décide seule
     el.title = passe ? 'revenir aux dernières bougies' : (frais ? 'vraies bougies Binance, mises à jour à chaque trade' : 'le flux Binance se reconnecte');
   }
 
@@ -345,90 +384,147 @@
     }
     return un();
   }
-  function fusion(neuves) {   // ajoute / remplace par l'heure d'ouverture, ordre croissant, plafond MAXB (les plus anciennes partent)
-    if (!neuves.length) return;
-    var m = {}; md.bars.forEach(function (x) { m[x.t] = x; }); neuves.forEach(function (x) { m[x.t] = x; });
-    var a = Object.keys(m).map(Number).sort(function (x, y) { return x - y; }).map(function (k) { return m[k]; });
-    if (a.length > MAXB) a = a.slice(a.length - MAXB);
-    md.bars = a;
+  function fusionner(a, neuves) {   // ajoute / remplace par l'heure d'ouverture, ordre croissant, plafond MAXB (les plus anciennes partent)
+    if (!neuves.length) return a;
+    var m = {}; a.forEach(function (x) { m[x.t] = x; }); neuves.forEach(function (x) { m[x.t] = x; });
+    var o = Object.keys(m).map(Number).sort(function (x, y) { return x - y; }).map(function (k) { return m[k]; });
+    return o.length > MAXB ? o.slice(o.length - MAXB) : o;
   }
+  function cle(pair, iv) { return pair + '|' + iv; }
+  function memo(pair, iv) { var k = cle(pair, iv); return md.memo[k] || (md.memo[k] = { bars: [], fin: false, vu: 0, charge: null }); }
+  // les 1000 dernières bougies d'une paire, dans la mémoire (une seule demande à la fois par paire et intervalle)
+  function assurer(pair, iv, force) {
+    var m = memo(pair, iv);
+    if (m.charge) return m.charge;
+    if (m.bars.length && !force) return Promise.resolve(m);
+    m.charge = klines(pair, iv, 0).then(function (b) { m.charge = null; m.bars = fusionner(m.bars, b); m.vu = Date.now(); return m; })
+      .catch(function (e) { m.charge = null; throw e; });
+    return m.charge;
+  }
+  // les autres paires, une à une, pour qu'un appui sur leur puce les montre sans attente
+  function prechauffer(iv) {
+    var liste = (typeof PAIRS !== 'undefined') ? Object.keys(PAIRS) : [], i = 0;
+    (function suivante() {
+      if (!actif() || md.iv !== iv) return;
+      while (i < liste.length && memo(liste[i], iv).bars.length) i++;
+      if (i >= liste.length) return;
+      assurer(liste[i++], iv).then(function () { setTimeout(suivante, 150); }, function () { setTimeout(suivante, 1000); });
+    })();
+  }
+  // montrer une paire : de la mémoire tout de suite, sinon dès que Binance répond
   function charger(pair, iv) {
-    var g = ++md.gen;
-    md.pair = pair; md.iv = iv; md.bars = []; md.fin = false; md.charge = true; md.calc = null;
-    wsFermer();
-    if (md.chart) { md.chart.applyOptions({ timeScale: { timeVisible: iv !== '1j' } }); remplir(); }
-    legende(null);
-    klines(pair, iv, 0).then(function (b) {
-      if (g !== md.gen) return;
-      md.charge = false; md.bars = b;
-      md.prec = precision(b.length ? b[b.length - 1].c : 0);
+    var g = ++md.gen, m = memo(pair, iv);
+    md.pair = pair; md.iv = iv; md.calc = null;
+    if (md.chart) md.chart.applyOptions({ timeScale: { timeVisible: iv !== '1j' } });
+    wsOuvrir();   // le flux de l'intervalle (toutes les paires) : rien à faire s'il est déjà le bon
+    function montrer() {
+      if (g !== md.gen || !md.chart) return;
+      md.bars = m.bars; md.fin = m.fin; md.charge = false;
+      md.prec = precision(md.bars.length ? md.bars[md.bars.length - 1].c : 0);
       md.s.c.applyOptions({ priceFormat: { type: 'price', precision: md.prec, minMove: Math.pow(10, -md.prec) } });
+      echelleAuto();
       remplir();
       try { md.chart.timeScale().scrollToRealTime(); } catch (e) {}
-      wsOuvrir();
       badge();
-    }).catch(function () {
+    }
+    if (m.bars.length) {
+      montrer();
+      if (m.trou || Date.now() - m.vu > Math.max(MS[iv], 60000)) { m.trou = false; rattraper(); }   // un trou, ou une mémoire sans flux depuis 1 min : compléter
+      prechauffer(iv);
+      return;
+    }
+    md.bars = []; md.charge = true;
+    vider();
+    assurer(pair, iv).then(function () { montrer(); prechauffer(iv); }).catch(function () {
       if (g !== md.gen) return;
       md.charge = false;
       var el = document.getElementById('mdLegende'); if (el) el.textContent = 'Binance ne répond pas — nouvel essai dans 10 s';
       setTimeout(function () { if (g === md.gen && actif()) charger(pair, iv); }, 10000);
     });
   }
+  // une paire sans bougies en mémoire : le graphe se vide (jamais les bougies d'une autre paire sous un autre nom)
+  function vider() {
+    if (!md.chart) return;
+    try { Object.keys(md.s).forEach(function (k) { md.s[k].setData([]); }); } catch (e) {}
+    legende(null);
+  }
   // remonter le temps : la page de 1000 bougies d'avant, quand la vue approche du début
   function plusAncien() {
     if (md.charge || md.fin || !md.bars.length || md.bars.length >= MAXB) return;
-    var g = md.gen, pair = md.pair, iv = md.iv;
+    var g = md.gen, pair = md.pair, iv = md.iv, m = memo(pair, iv);
     md.charge = true;
-    klines(pair, iv, md.bars[0].t - 1).then(function (b) {
+    klines(pair, iv, m.bars[0].t - 1).then(function (b) {
       md.charge = false;
+      var avant = m.bars.length, t0 = m.bars[0].t;
+      m.bars = fusionner(m.bars, b.filter(function (x) { return x.t < t0; }));
+      if (m.bars.length === avant) m.fin = true;
       if (g !== md.gen) return;
-      var avant = md.bars.length;
-      fusion(b.filter(function (x) { return x.t < md.bars[0].t; }));
-      if (md.bars.length === avant) { md.fin = true; return; }
-      remplir();   // la vue garde sa place (la bibliothèque compte depuis la droite)
+      md.bars = m.bars; md.fin = m.fin;
+      if (!m.fin) remplir();   // la vue garde sa place (la bibliothèque compte depuis la droite)
     }).catch(function () { md.charge = false; });
   }
-  // au retour dans Marché : rattraper les bougies manquées pendant l'absence
+  // au retour dans Marché, ou après un trou du flux : les bougies manquées
   function rattraper() {
-    var g = md.gen;
-    klines(md.pair, md.iv, 0).then(function (b) { if (g !== md.gen) return; fusion(b); remplir(); }).catch(function () {});
+    var g = md.gen, pair = md.pair, iv = md.iv;
+    if (!pair || !iv) return;
+    assurer(pair, iv, true).then(function (m) { if (g !== md.gen) return; md.bars = m.bars; remplir(); }).catch(function () {});
   }
 
-  // ── le flux : une bougie qui bouge à chaque trade (affichage seul : rien n'entre dans S) ──
-  function wsFermer() { clearTimeout(md.wsT); md.wsT = null; if (md.ws) { try { md.ws.onclose = null; md.ws.onerror = null; md.ws.onmessage = null; md.ws.close(); } catch (e) {} } md.ws = null; }
+  // ── le flux : UN WebSocket pour toutes les paires à l'intervalle choisi ; la paire montrée bouge à chaque trade, les autres restent à jour
+  //    en mémoire. Affichage seul : rien n'entre dans S. ──
+  function cleFlux() { var l = (typeof PAIRS !== 'undefined') ? Object.keys(PAIRS) : []; return md.iv ? md.iv + ':' + l.join(',') : ''; }
+  function wsFermer() { clearTimeout(md.wsT); md.wsT = null; if (md.ws) { try { md.ws.onclose = null; md.ws.onerror = null; md.ws.onmessage = null; md.ws.close(); } catch (e) {} } md.ws = null; md.wsCle = ''; }
   function wsOuvrir() {
-    if (md.ws || !md.pair || !md.iv || !actif()) return;
-    var g = md.gen, url = WSS[md.wsIdx % WSS.length] + sym(md.pair).toLowerCase() + '@kline_' + BIV[md.iv], ws;
-    try { ws = new WebSocket(url); } catch (e) { wsPlusTard(g); return; }
-    md.ws = ws;
+    if (!md.iv || !actif()) return;
+    var k = cleFlux();
+    if (md.ws && md.wsCle === k) return;
+    wsFermer();
+    var iv = md.iv, liste = Object.keys(PAIRS), parSym = {};
+    liste.forEach(function (p) { parSym[sym(p)] = p; });
+    var url = WSS[md.wsIdx % WSS.length] + liste.map(function (p) { return sym(p).toLowerCase() + '@kline_' + BIV[iv]; }).join('/'), ws;
+    try { ws = new WebSocket(url); } catch (e) { wsPlusTard(); return; }
+    md.ws = ws; md.wsCle = k;
     ws.onopen = function () { md.wsEssais = 0; md.dernierMsg = Date.now(); badge(); };
     ws.onmessage = function (ev) {
-      if (g !== md.gen || !md.chart) return;
       var d; try { d = JSON.parse(ev.data); } catch (e) { return; }
-      var k = d && d.k; if (!k) return;
-      var x = { t: +k.t, o: +k.o, h: +k.h, l: +k.l, c: +k.c, v: +k.v };
+      var now = Date.now(); md.dernierMsg = now;   // tout message prouve que le flux vit (11 paires : un message toutes les ≈ 0,2 s)
+      var kk = d && (d.data ? d.data.k : d.k); if (!kk) return;
+      var pair = parSym[String(kk.s || '').toUpperCase()]; if (!pair) return;
+      var x = { t: +kk.t, o: +kk.o, h: +kk.h, l: +kk.l, c: +kk.c, v: +kk.v };
       if (!isFinite(x.t) || !(x.c > 0)) return;
-      md.dernierMsg = Date.now();
-      var n = md.bars.length, der = n ? md.bars[n - 1] : null;
-      if (der && x.t < der.t) return;
-      if (der && x.t > der.t + MS[md.iv]) { fusion([x]); remplir(); rattraper(); return; }   // un trou : on le comble
-      if (der && x.t === der.t) md.bars[n - 1] = x; else md.bars.push(x);
+      md.prix[pair] = { c: x.c, t: now };
+      var m = md.memo[cle(pair, iv)];
+      if (!m || !m.bars.length) return;   // pas encore chargée : sa 1re demande l'apportera
+      var a = m.bars, n = a.length, der = a[n - 1];
+      if (x.t < der.t) return;
+      m.vu = now;
+      if (x.t > der.t + MS[iv]) { m.bars = fusionner(a, [x]); m.trou = true; if (pair === md.pair && iv === md.iv) { m.trou = false; md.bars = m.bars; remplir(); rattraper(); } return; }   // un trou
+      if (x.t === der.t) a[n - 1] = x; else a.push(x);
+      if (pair !== md.pair || iv !== md.iv || !md.chart || md.bars !== a) return;
       md.s.c.update({ time: x.t / 1000, open: x.o, high: x.h, low: x.l, close: x.c });
       md.s.v.update({ time: x.t / 1000, value: x.v, color: x.c >= x.o ? 'rgba(0,232,122,.35)' : 'rgba(255,61,107,.35)' });
-      var now = Date.now();
       if (now - md.indT >= 250) { md.indT = now; indicateurs(etat(), false); if (!md.survol) legende(null); }
-      else if (!md.indAttente) md.indAttente = setTimeout(function () { md.indAttente = null; if (g === md.gen && md.chart && md.bars.length) { md.indT = Date.now(); indicateurs(etat(), false); if (!md.survol) legende(null); } }, 260);
+      else if (!md.indAttente) md.indAttente = setTimeout(function () { md.indAttente = null; if (md.chart && md.bars.length) { md.indT = Date.now(); indicateurs(etat(), false); if (!md.survol) legende(null); } }, 260);
+      prixHaut(pair, x.c);
     };
     ws.onerror = function () {};
-    ws.onclose = function () { if (md.ws === ws) md.ws = null; badge(); wsPlusTard(g); };
+    ws.onclose = function () { if (md.ws === ws) { md.ws = null; md.wsCle = ''; } badge(); wsPlusTard(); };
   }
-  function wsPlusTard(g) {
-    if (g !== md.gen || !actif()) return;
+  function wsPlusTard() {
+    if (!actif()) return;
     md.wsEssais++;
     if (md.wsEssais % 2 === 0) md.wsIdx++;                                   // deux refus : le miroir public
     var att = Math.min(15000, 1000 * Math.pow(2, Math.min(4, md.wsEssais - 1)));
     clearTimeout(md.wsT);
-    md.wsT = setTimeout(function () { if (g === md.gen && actif()) wsOuvrir(); }, att);
+    md.wsT = setTimeout(function () { md.wsT = null; if (actif()) wsOuvrir(); }, att);
+  }
+  // le prix du haut de Marché : celui de la bougie, au même instant (08 renderMarket le relit par window._mdPrix)
+  function prixFrais(pair) { var p = md.prix[pair]; return (p && Date.now() - p.t < FRAIS && actif() && !md.ancien) ? p.c : null; }
+  function prixHaut(pair, c) {
+    if (pair !== (typeof S !== 'undefined' && S.activePair)) return;
+    var el = document.getElementById('mktPrice'); if (!el) return;
+    var t = (typeof pxTxt === 'function') ? pxTxt(pair, c) : String(c);
+    if (el.textContent !== t) el.textContent = t;
   }
 
   function demarrer() {
@@ -463,12 +559,13 @@
     if (!pair || !(typeof PAIRS !== 'undefined' && PAIRS[pair])) return;
     if (md.ancien) { syncAncien(); marquer(); return; }
     chargerLib();
-    if (md.lib !== 2) { marquer(); return; }
+    if (md.lib !== 2) { if (md.lib === 1) assurer(pair, md.iv).catch(function () {}); marquer(); return; }   // les bougies arrivent pendant que la bibliothèque se charge
     if (!md.chart && !creer()) { passerAncien(); return; }
     poserHauteur(false);
     axePlacer();
     if (md.pair !== pair || !md.bars.length && !md.charge) charger(pair, md.iv);
     else if (!md.ws && !md.wsT) { wsOuvrir(); if (md.coupe) { md.coupe = false; rattraper(); } }
+    echelleSaine();
     badge();
     marquer();
   }
@@ -500,7 +597,8 @@
   function direct() {   // le badge : revenir au présent, échelle des prix remise
     if (md.ancien) { try { _rcZoomReset(); } catch (e) {} return; }
     if (!md.chart) return;
-    try { md.chart.timeScale().scrollToRealTime(); md.s.c.priceScale().setAutoScale(true); } catch (e) {}
+    try { md.chart.timeScale().scrollToRealTime(); } catch (e) {}
+    echelleAuto();
     badge();
   }
   function basculer(key) {   // une puce d'indicateur (même mémoire que la fenêtre : rc_toggles_v1)
@@ -522,6 +620,8 @@
   window._mdToggle = basculer;
   window._mdEtat = function () { return { lib: md.lib, ancien: md.ancien, pair: md.pair, iv: md.iv, n: md.bars.length, ws: md.ws ? md.ws.readyState : null, fin: md.fin, charge: md.charge, prec: md.prec, hauteur: md.hauteur }; };
   window._mdChart = function () { return md.chart; };
+  window._mdPrix = prixFrais;
+  window._mdMemo = function () { var o = {}; Object.keys(md.memo).forEach(function (k) { o[k] = md.memo[k].bars.length; }); return o; };
 
   // veille : coupe le flux hors de Marché, le relance au retour ; suit la rotation et la taille de l'écran ; tient le badge à jour
   setInterval(function () { try { if (actif()) sync(); else couper(); } catch (e) {} }, 2000);

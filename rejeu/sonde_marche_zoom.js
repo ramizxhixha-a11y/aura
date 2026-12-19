@@ -38,7 +38,9 @@ const res = [], R = (nom, ok, d) => { res.push({ nom, ok: !!ok, d }); console.lo
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
     // le flux Binance (injoignable ici) : un faux serveur WebSocket qui envoie de vraies formes de messages « kline »
     const flux = [];
-    await ctx.routeWebSocket(/stream\.binance\.com|data-stream\.binance\.vision/, ws => { const o = { ws, url: ws.url(), ferme: false }; flux.push(o); ws.onClose(() => { o.ferme = true; }); });
+    await ctx.routeWebSocket(/stream\.binance\.com|data-stream\.binance\.vision/, ws => { const o = { ws, url: ws.url(), ferme: false }; flux.push(o); ws.onClose(() => { o.ferme = true; clearInterval(o.pouls); });
+      // le pouls d'un vrai flux (Binance pousse chaque kline toutes les 2 s) : un message d'une paire hors liste, qui ne touche aucune bougie
+      o.pouls = setInterval(() => { if (!o.ferme) try { ws.send(JSON.stringify({ stream: 'zzzusdt@kline_1d', data: { e: 'kline', s: 'ZZZUSDT', k: { s: 'ZZZUSDT', t: 0, o: '1', h: '1', l: '1', c: '1', v: '0' } } })); } catch (e) {} }, 2000); });
     let klines = 0;
     await ctx.route('**/*', async route => {
       const u = route.request().url();
@@ -117,37 +119,74 @@ const res = [], R = (nom, ok, d) => { res.push({ nom, ok: !!ok, d }); console.lo
     await page.locator('#rcLastUpdate').click(); await page.waitForTimeout(600);
     const g3 = await vue();
     R('4 · appui sur le badge : retour au présent, « EN DIRECT »', g3.pos >= 0 && /EN DIRECT/.test(g3.badge), { pos: g3.pos, badge: g3.badge });
-    // 5. l'échelle des prix se tire ; un glissé vertical fait défiler la page
+    // 5. [S61] la colonne des prix : un glissé RAPIDE fait défiler la page (la panne du GSM : échelle à ±2,4 milliards) ; garder ¼ s puis tirer l'étire, bornée
     bx = await boite();
-    const s0 = await ev(() => { const s = _mdChart().panes()[0].getSeries()[0], h = document.getElementById('mdChart').getBoundingClientRect().height; return { haut: s.coordinateToPrice(20), auto: s.priceScale().options().autoScale }; });
-    const ax = bx.x + bx.w - 25;
-    await toucher([[ax, bx.y + bx.h * 0.25]], [[ax, bx.y + bx.h * 0.45]], 10);
-    const s1 = await ev(() => { const s = _mdChart().panes()[0].getSeries()[0]; return { haut: s.coordinateToPrice(20), auto: s.priceScale().options().autoScale }; });
-    R('5 · un doigt sur l\'échelle des prix, tiré vers le bas : l\'échelle s\'étire (plus en échelle auto)', s0.auto === true && s1.auto === false && Math.abs(s1.haut - s0.haut) > 1, { avant: s0, apres: s1 });
-    await toucher([[ax, bx.y + bx.h * 0.45]], [[ax, bx.y + bx.h * 0.25]], 10);
-    const s2 = await ev(() => { const s = _mdChart().panes()[0].getSeries()[0]; return { haut: s.coordinateToPrice(20), auto: s.priceScale().options().autoScale }; });
-    R('5 · tiré vers le haut : les bougies grandissent (moins de prix à l\'écran)', (s2.haut - s0.haut) * (s1.haut - s0.haut) <= 0 || Math.abs(s2.haut - s1.haut) > 1 && Math.abs(s2.haut) < Math.abs(s1.haut), { bas: s1.haut, haut: s2.haut });
-    for (let k = 0; k < 2; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ax, y: bx.y + bx.h * 0.3, id: 0 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(120); }
+    const ech = () => ev(() => { const s = _mdChart().panes()[0].getSeries()[0], r = s.priceScale().getVisibleRange(); return { de: r.from, a: r.to, auto: s.priceScale().options().autoScale, col: s.priceScale().width(), page: document.getElementById('page2').scrollTop }; });
+    // la colonne des prix du graphe principal (au-dessus de RSI / MACD), dans sa partie VISIBLE à l'écran (couché, le graphe dépasse le bas)
+    const ax = bx.x + bx.w - 25, hp = await ev(() => _mdChart().panes()[0].getHeight()), vh = await ev(() => innerHeight);
+    const ya = Math.max(bx.y, 0) + 8, yb = Math.min(bx.y + hp, vh) - 8, Y = f => ya + (yb - ya) * f;
+    const e0 = await ech();
+    for (let k = 0; k < 3; k++) { await toucher([[ax, Y(0.05)]], [[ax, Y(0.95)]], 8); await ev(() => { document.getElementById('page2').scrollTop = 0; }); }
+    await toucher([[ax, Y(0.95)]], [[ax, Y(0.05)]], 8); const e1 = await ech();
+    R('5 · la panne du GSM : 4 glissés rapides sur la colonne des prix → la page défile, l\'échelle ne bouge pas (reste auto)', e1.auto === true && Math.abs((e1.a - e1.de) - (e0.a - e0.de)) < (e0.a - e0.de) * 0.01 && e1.page > 50, { avant: e0, apres: e1 });
+    await ev(() => { document.getElementById('page2').scrollTop = 0; }); await page.waitForTimeout(300); bx = await boite();
+    const tenir = async (y0, y1) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ax, y: y0, id: 0 }] }); await page.waitForTimeout(320);
+      for (let k = 1; k <= 10; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: ax, y: y0 + (y1 - y0) * k / 10, id: 0 }] }); await page.waitForTimeout(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(250); };
+    await tenir(Y(0.2), Y(0.8)); const e2 = await ech();
+    R('5 · garder le doigt ¼ s sur les prix puis tirer vers le bas : l\'échelle s\'étire (bougies plus basses), la page ne bouge pas', e2.auto === false && (e2.a - e2.de) > (e0.a - e0.de) * 1.2 && e2.page < 5, { avant: e0.a - e0.de, apres: e2.a - e2.de, page: e2.page });
+    for (let k = 0; k < 8; k++) await tenir(Y(0.05), Y(0.95));
+    const e3 = await ech();
+    R('5 · tirée sans fin : l\'échelle s\'arrête à ×20 de l\'auto (avant : sans limite), la colonne des prix reste étroite', (e3.a - e3.de) <= (e0.a - e0.de) * 20.5 && (e3.a - e3.de) >= (e0.a - e0.de) * 19.5 && e3.col < 120, { auto: e0.a - e0.de, apres: e3.a - e3.de, fois: Math.round((e3.a - e3.de) / (e0.a - e0.de) * 10) / 10, colonne: e3.col });
+    for (let k = 0; k < 2; k++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: ax, y: Y(0.4), id: 0 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(120); }
     await page.waitForTimeout(200);
-    const s3 = await ev(() => _mdChart().panes()[0].getSeries()[0].priceScale().options().autoScale);
-    R('5 · deux appuis rapides sur l\'échelle : retour en échelle auto', s3 === true, { auto: s3 });
+    const e4 = await ech();
+    R('5 · deux appuis rapides sur les prix : retour en échelle auto', e4.auto === true, { auto: e4.auto });
     await ev(() => _mdDirect());
     const sc0 = await ev(() => document.getElementById('page2').scrollTop);
     await toucher([[bx.x + bx.w * 0.5, bx.y + bx.h * 0.6]], [[bx.x + bx.w * 0.5, bx.y + bx.h * 0.6 - 260]], 12); await page.waitForTimeout(600);
     const sc1 = await ev(() => document.getElementById('page2').scrollTop);
     R('5 · un glissé vertical sur le graphe fait défiler la page (pas le graphe)', sc1 > sc0 + 60, { avant: sc0, apres: sc1 });
     await ev(() => { document.getElementById('page2').scrollTop = 0; });
-    // 6. le flux fait bouger la dernière bougie
+    // 6. le flux (UN WebSocket pour toutes les paires) fait bouger la dernière bougie, et le prix du haut avec
     await page.waitForTimeout(500);
-    const f0 = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); const x = d[d.length - 1]; return { t: x.time, c: x.close, o: x.open, h: x.high, l: x.low, ws: _mdEtat().ws }; });
-    const ouverts = flux.filter(o => !o.ferme);
+    const f0 = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); const x = d[d.length - 1]; return { t: x.time, c: x.close, o: x.open, h: x.high, l: x.l, ws: _mdEtat().ws, haut: document.getElementById('mktPrice').textContent }; });
+    const ouverts = flux.filter(o => !o.ferme && /@kline_/.test(o.url));
+    const kmsg = (sym, t, o, c, h, l) => JSON.stringify({ stream: sym.toLowerCase() + '@kline_1d', data: { e: 'kline', E: Date.now(), s: sym, k: { t: t * 1000, T: t * 1000 + 86399999, s: sym, i: '1d', o: String(o), c: String(c), h: String(h), l: String(l), v: '123456.7', x: false } } });
     const cible = Math.round(f0.c * 1.004 * 10) / 10;
-    if (ouverts.length) ouverts[ouverts.length - 1].ws.send(JSON.stringify({ e: 'kline', E: Date.now(), s: 'ETHUSDT', k: { t: f0.t * 1000, T: f0.t * 1000 + 86399999, s: 'ETHUSDT', i: '1d', o: String(f0.o), c: String(cible), h: String(Math.max(f0.h, cible)), l: String(f0.l), v: '123456.7', x: false } }));
+    if (ouverts.length) ouverts[ouverts.length - 1].ws.send(kmsg('ETHUSDT', f0.t, f0.o, cible, Math.max(f0.h, cible), f0.c * 0.9));
     await page.waitForTimeout(120);
-    const f1 = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); const x = d[d.length - 1]; return { c: x.close, badge: document.getElementById('rcLastUpdate').textContent }; });
-    R('6 · un trade du flux (faux WebSocket, URL ' + (ouverts.length ? ouverts[ouverts.length - 1].url : '—') + ') : la dernière bougie bouge en ≤ 120 ms', ouverts.length >= 1 && f0.ws === 1 && f1.c === cible, { avant: f0.c, apres: f1.c, attendu: cible, badge: f1.badge });
+    const f1 = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); const x = d[d.length - 1]; return { c: x.close, badge: document.getElementById('rcLastUpdate').textContent, haut: document.getElementById('mktPrice').textContent, attendu: pxTxt('ETH/USDT', x.close), couleurBadge: document.getElementById('rcLastUpdate').style.color }; });
+    const uf = ouverts.length ? ouverts[ouverts.length - 1].url : '';
+    R('6 · UN flux pour les ' + (uf.match(/@kline_/g) || []).length + ' paires ; un trade ETH : la dernière bougie bouge en ≤ 120 ms', ouverts.length === 1 && f0.ws === 1 && f1.c === cible && (uf.match(/@kline_1d/g) || []).length >= 8, { avant: f0.c, apres: f1.c, attendu: cible, url: uf.slice(0, 90) + '…' });
+    R('6 · le prix du haut de Marché = la bougie, au même instant (' + f1.haut + ')', f1.haut === f1.attendu && f1.haut !== f0.haut, { avant: f0.haut, apres: f1.haut, bougie: f1.attendu });
+    await page.waitForTimeout(1500);
+    const f2 = await ev(() => ({ haut: document.getElementById('mktPrice').textContent, badge: document.getElementById('rcLastUpdate').textContent, coul: document.getElementById('rcLastUpdate').style.color }));
+    R('6 · 1,5 s plus tard (tics de la page passés) le haut garde le prix de la bougie ; badge « EN DIRECT » sans couleur imposée', f2.haut === f1.attendu && /EN DIRECT/.test(f2.badge) && !f2.coul, f2);
     const sPrix = await ev(() => S.pairStates && S.pairStates['ETH/USDT'] ? S.pairStates['ETH/USDT'].price : null);
     R('6 · le flux du graphe n\'écrit rien dans S (prix de la paire inchangé)', sPrix !== cible, { psPrice: sPrix, flux: cible });
+    // 7. [S61] ouvrir une autre paire : tout de suite, à la bonne échelle
+    for (let i = 0; i < 80; i++) { if (await ev(() => (_mdMemo()['XRP/USDT|1j'] || 0) > 0 && (_mdMemo()['BTC/USDT|1j'] || 0) > 0).catch(() => false)) break; await page.waitForTimeout(250); }
+    const memo = await ev(() => _mdMemo());
+    R('7 · les autres paires sont déjà en mémoire (' + Object.keys(memo).length + ' paires en 1j)', Object.keys(memo).filter(k => memo[k] > 0).length >= 8, memo);
+    const xs = await ev(() => { const x = _mdMemo(); return null; });
+    const btcAvant = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); return d.length; });
+    const ts0 = await ev(() => Math.floor(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate()) / 1000));
+    if (ouverts.length) ouverts[ouverts.length - 1].ws.send(kmsg('XRPUSDT', ts0, 0.77, 0.7991, 0.81, 0.76));
+    await page.waitForTimeout(100);
+    const sw = await ev(() => { const el = document.getElementById('ppill_XRP_USDT'); const t0 = performance.now(); el.click(); const ms = performance.now() - t0;
+      const s = _mdChart().panes()[0].getSeries()[0], d = s.data(), x = d[d.length - 1], r = s.priceScale().getVisibleRange();
+      return { ms: Math.round(ms), pair: S.activePair, n: d.length, close: x.close, prec: _mdEtat().prec, auto: s.priceScale().options().autoScale, legende: document.getElementById('mdLegende').textContent.slice(0, 60) }; });
+    await page.waitForTimeout(80);
+    const sw2 = await ev(() => { const r = _mdChart().panes()[0].getSeries()[0].priceScale().getVisibleRange(); return { de: r.from, a: r.to, haut: document.getElementById('mktPrice').textContent }; });
+    R('7 · appui sur XRP : ses ' + sw.n + ' bougies à l\'écran dans le même geste (' + sw.ms + ' ms, sans attendre Binance), prix à 4 décimales, échelle auto', sw.pair === 'XRP/USDT' && sw.n >= 900 && sw.close === 0.7991 && sw.prec === 4 && sw.auto === true && sw.ms < 400, sw);
+    R('7 · échelle de XRP : des prix de XRP (pas des milliards), haut de Marché = la bougie', sw2.de > 0.05 && sw2.a < 10 && sw2.haut === (await ev(() => pxTxt('XRP/USDT', 0.7991))), sw2);
+    if (ouverts.length) ouverts[ouverts.length - 1].ws.send(kmsg('BTCUSDT', ts0, 46000, 47321.5, 47500, 45000));
+    await page.waitForTimeout(100);
+    const autre = await ev(() => { const d = _mdChart().panes()[0].getSeries()[0].data(); return { close: d[d.length - 1].close, pair: S.activePair }; });
+    R('7 · un trade BTC pendant qu\'on regarde XRP : le graphe de XRP ne bouge pas (BTC tenu à jour en mémoire)', autre.close === 0.7991 && autre.pair === 'XRP/USDT', autre);
+    const bt = await ev(() => { document.getElementById('ppill_BTC_USDT').click(); const d = _mdChart().panes()[0].getSeries()[0].data(); return { close: d[d.length - 1].close, n: d.length }; });
+    R('7 · retour sur BTC : sa bougie a gardé le trade reçu en coulisse (47 321,5)', bt.close === 47321.5 && bt.n >= 900, bt);
     if (OUT) await page.screenshot({ path: path.join(OUT, `zoom-${w}x${h}-fin.png`) });
     await ev(() => { goPage(0, null, document.getElementById('nav0')); }); await page.waitForTimeout(3000);
     const e = await ev(() => ({ etat: _mdEtat(), actif: _mdActif() }));
