@@ -1,5 +1,6 @@
 // banc-marche-direct.js — [GO MARCHÉ DIRECT · 19/12/2026] VERSION 20261219c · S59 (Rams 10:56, maquette validée « Go » 11:33) + S60 go marché zoom (12:25 :
 // « pas intuitif … le moins et le plus ne réagissent pas … zoomer avec mes doigts … aller avant et après ces dates … défilement ne fonctionne pas »)
+// + S61 go marché fluide (15:35, capture du GSM : XRP, échelle à ±2,4 milliards — « dès que j'ouvre la paire … pas bien synchro … fluide rapide »)
 // Le VRAI texte de 02 (_rcConnectWS, _rcEcranPage, _renderRealCandles), de 07 (ligne de l'accueil), du HTML et de js/18g, en vm. Chaque essai a son TÉMOIN
 // (CLAUDE.md 10) : l'écran qui n'est pas un écran écrit bien le prix ; la fenêtre sans hauteur garde ses 200 px ; etc.
 'use strict';
@@ -160,7 +161,7 @@ function scene(o) {
   const dom = { mdIv: el(), mdChart: el(), mdLegende: el(), rcLastUpdate: el(), page2: el(), nav: el(), mdTools: el(), realCandlesCanvas: el() };
   const bougies = (fin, n) => Array.from({ length: n }, (_, i) => { const t = fin - (n - 1 - i) * 864e5; const cl = 100 + Math.sin(i / 5) * 3 + i * 0.002; return [t, String(cl - 0.5), String(cl + 1), String(cl - 1), String(cl), '10']; });
   const c = { Math, Number, Object, Array, String, JSON, Date, isFinite, parseFloat, Promise, Set, Map, console: { log() {}, warn() {}, error() {} },
-    setInterval: () => 0, setTimeout: (f) => { return 0; }, clearTimeout() {}, requestAnimationFrame: f => 0, innerHeight: 1073, innerWidth: 686,
+    setInterval: () => 0, setTimeout: (f, ms) => { if (o.timers) o.timers.push(f); return 0; }, clearTimeout() {}, requestAnimationFrame: f => 0, innerHeight: 1073, innerWidth: 686,
     localStorage: { _: {}, getItem(k) { return k in this._ ? this._[k] : null; }, setItem(k, v) { this._[k] = String(v); } },
     getComputedStyle: () => ({ getPropertyValue: () => '' }),
     fetch: url => { log.fetch.push(url); const m = /endTime=(\d+)/.exec(url), fin = m ? Number(m[1]) - 864e5 + 1 : 1797638400000; return Promise.resolve({ ok: true, json: () => Promise.resolve(m && Number(m[1]) < 1797638400000 - 2000 * 864e5 ? [] : bougies(fin, 1000)) }); },
@@ -170,7 +171,8 @@ function scene(o) {
   c.LightweightCharts = LW;
   c._auraCerveau = { role: () => 'tablette', ecran: () => true };
   vm.createContext(c);
-  vm.runInContext('var S = { currentPage: 2, activePair: "ETH/USDT", tradingMode: "paperReal", pairStates: { "ETH/USDT": { price: 1521.66 } }, realCandles: {} }; var PAIRS = { "ETH/USDT": {} };' +
+  vm.runInContext('var S = { currentPage: 2, activePair: "ETH/USDT", tradingMode: "paperReal", pairStates: { "ETH/USDT": { price: 1521.66 } }, realCandles: {} }; var PAIRS = { "BTC/USDT": {}, "ETH/USDT": {}, "XRP/USDT": {} };' +
+    'function pxTxt(p, v) { return "$" + v; } function selectPair(p) { S.activePair = p; _mdSync(); }' +
     'function _getActiveRealTimeframe() { return "1d"; } var _realCandlesState = { showVolume: true, showMA: true, showEMA: true, showBB: false, showRSI: true, showMACD: false };' +
     'function _rcLoadToggles() {} function _rcApplyTogglesVisuals() {} function _rcSaveToggles() {}', c);
   vm.runInContext(['_computeSMA', '_computeEMA', '_computeRSI', '_computeMACD', '_computeBB'].map(f => fnSrc(s02, f)).join('\n'), c);
@@ -194,19 +196,19 @@ async function TA(name, fn) { try { await fn(); pass++; console.log('  ✅ ' + n
     const bg = chart.series[0]; assert.strictEqual(bg.data().length, 1000);
     const premier = bg.data()[0].time * 1000;
     ts.h.forEach(f => f({ from: 30, to: 120 })); await tic(); await tic(); await tic();
-    assert.ok(log.fetch[1].endsWith('&endTime=' + (premier - 1)), log.fetch[1]);
+    const fa = log.fetch.find(u => /endTime=/.test(u)) || ''; assert.ok(/symbol=ETHUSDT/.test(fa) && fa.endsWith('&endTime=' + (premier - 1)), fa);
     assert.strictEqual(bg.data().length, 2000);
     for (let k = 0; k < 4; k++) { ts.h.forEach(f => f({ from: 10, to: 100 })); await tic(); await tic(); await tic(); }
     const n = log.fetch.length; ts.h.forEach(f => f({ from: 5, to: 90 })); await tic(); await tic();
     assert.strictEqual(log.fetch.length, n, 'au bout de l\'histoire, plus de demande'); assert.strictEqual(c._mdEtat().fin, true);
   });
-  await TA('M10 · le flux (wss://stream.binance.com, kline 1d) fait bouger la dernière bougie à chaque message ; même heure → la bougie change (rien d\'ajouté), heure suivante → une bougie de plus (TÉMOIN) ; RIEN n\'entre dans S (prix de la paire, S.realCandles)', async () => {
+  await TA('M10 · UN flux pour toutes les paires (wss://stream.binance.com …/stream?streams=btcusdt@kline_1d/ethusdt@kline_1d/xrpusdt@kline_1d) fait bouger la dernière bougie de la paire montrée ; même heure → la bougie change (rien d\'ajouté), heure suivante → une bougie de plus (TÉMOIN) ; RIEN n\'entre dans S (prix de la paire, S.realCandles)', async () => {
     const { c, log, chart } = scene(); c._mdSync(); await tic(); await tic(); await tic();
-    const ws = log.ws[log.ws.length - 1]; assert.strictEqual(ws.url, 'wss://stream.binance.com:9443/ws/ethusdt@kline_1d');
+    const ws = log.ws[log.ws.length - 1]; assert.strictEqual(ws.url, 'wss://stream.binance.com:9443/stream?streams=btcusdt@kline_1d/ethusdt@kline_1d/xrpusdt@kline_1d');
     const bg = chart.series[0], d = bg.data(), der = d[d.length - 1], n0 = d.length;
-    ws.onmessage({ data: JSON.stringify({ e: 'kline', k: { t: der.time * 1000, o: '100', h: '120', l: '99', c: '118.5', v: '11' } }) });
+    ws.onmessage({ data: JSON.stringify({ stream: 'ethusdt@kline_1d', data: { e: 'kline', k: { s: 'ETHUSDT', t: der.time * 1000, o: '100', h: '120', l: '99', c: '118.5', v: '11' } } }) });
     assert.strictEqual(bg.data().length, n0); assert.strictEqual(bg.data()[n0 - 1].close, 118.5);
-    ws.onmessage({ data: JSON.stringify({ e: 'kline', k: { t: der.time * 1000 + 864e5, o: '118.5', h: '119', l: '118', c: '118.9', v: '1' } }) });
+    ws.onmessage({ data: JSON.stringify({ stream: 'ethusdt@kline_1d', data: { e: 'kline', k: { s: 'ETHUSDT', t: der.time * 1000 + 864e5, o: '118.5', h: '119', l: '118', c: '118.9', v: '1' } } }) });
     assert.strictEqual(bg.data().length, n0 + 1, 'témoin : une heure nouvelle ajoute une bougie');
     assert.strictEqual(vm.runInContext('S.pairStates["ETH/USDT"].price', c), 1521.66);
     assert.strictEqual(vm.runInContext('JSON.stringify(S.realCandles)', c), '{}');
@@ -219,6 +221,42 @@ async function TA(name, fn) { try { await fn(); pass++; console.log('  ✅ ' + n
     const rs = chart.series.find(x => x.pane === 1).data(), refR = vm.runInContext('_computeRSI(' + JSON.stringify(cl) + ', 14)', c);
     assert.ok(rs.length > 900 && rs.every(p => Math.abs(p.value - refR[bg.findIndex(b => b.time === p.time)]) < 1e-9));
     const autre = vm.runInContext('_computeSMA(' + JSON.stringify(cl.map(x => x * 1.01)) + ', 20)', c); assert.notStrictEqual(autre[cl.length - 1], ma[ma.length - 1].value, 'témoin');
+  });
+  await TA('M12 · [S61] ouvrir une paire : ses bougies déjà en mémoire (préchauffées, tenues à jour par le flux) sont à l\'écran DANS LE MÊME APPEL, sans demande à Binance, échelle remise en auto ; un trade d\'une autre paire met SA mémoire à jour sans toucher le graphe ; TÉMOIN : une paire jamais chargée attend Binance (graphe vidé, pas les bougies d\'une autre paire)', async () => {
+    const o = { timers: [] }; const { c, log, chart } = scene(o); c._mdSync(); for (let k = 0; k < 8; k++) await tic();
+    for (let r = 0; r < 4; r++) { o.timers.splice(0).forEach(f => f()); for (let k = 0; k < 6; k++) await tic(); }   // le préchauffage, paire après paire
+    const memo = c._mdMemo(); assert.ok(memo['BTC/USDT|1j'] === 1000 && memo['XRP/USDT|1j'] === 1000, JSON.stringify(memo));
+    const ws = log.ws[log.ws.length - 1], bg = chart.series[0], t = bg.data()[bg.data().length - 1].time * 1000;
+    ws.onmessage({ data: JSON.stringify({ stream: 'xrpusdt@kline_1d', data: { k: { s: 'XRPUSDT', t, o: '0.77', h: '0.81', l: '0.76', c: '0.7991', v: '5' } } }) });
+    assert.strictEqual(bg.data()[bg.data().length - 1].close !== 0.7991, true, 'le graphe d\'ETH ne bouge pas');
+    const nf = log.fetch.length, auto0 = log.appels.filter(a => a[0] === 'auto').length;
+    vm.runInContext('selectPair("XRP/USDT")', c);
+    assert.strictEqual(log.fetch.length, nf, 'aucune demande à Binance');
+    assert.strictEqual(bg.data().length, 1000); assert.strictEqual(bg.data()[999].close, 0.7991, 'la bougie reçue en coulisse');
+    assert.ok(log.appels.filter(a => a[0] === 'auto' && a[1] === true).length > auto0, 'échelle remise en auto');
+    const o2 = { timers: [] }; const sc2 = scene(o2); sc2.c._mdSync(); for (let k = 0; k < 8; k++) await tic();
+    const bg2 = sc2.chart.series[0]; const n2 = sc2.log.fetch.length;
+    vm.runInContext('selectPair("XRP/USDT")', sc2.c);
+    assert.strictEqual(bg2.data().length, 0, 'témoin : vidé en attendant'); assert.strictEqual(sc2.log.fetch.length, n2 + 1, 'témoin : une demande');
+    for (let k = 0; k < 8; k++) await tic(); assert.strictEqual(bg2.data().length, 1000);
+  });
+  await TA('M13 · [S61] le prix du haut de Marché : 08 renderMarket écrit le prix de la bougie (window._mdPrix) tant que le flux est frais, sinon celui du serveur (ps.price) ; TÉMOIN : flux vieux de 16 s → le serveur', async () => {
+    const r = fnSrc(rd('js/08-learning-history-render.js'), 'renderMarket'); assert.ok(/const _pv = \(typeof window\._mdPrix === 'function' && window\._mdPrix\(S\.activePair\)\) \|\| ps\.price;/.test(r) && /const priceStr = pxTxt\(S\.activePair, _pv\);/.test(r));
+    const { c, log } = scene(); c._mdSync(); for (let k = 0; k < 8; k++) await tic();
+    const ws = log.ws[log.ws.length - 1];
+    ws.onmessage({ data: JSON.stringify({ stream: 'ethusdt@kline_1d', data: { k: { s: 'ETHUSDT', t: 1797638400000, o: '1500', h: '1580', l: '1490', c: '1568.6', v: '5' } } }) });
+    assert.strictEqual(c._mdPrix('ETH/USDT'), 1568.6);
+    assert.strictEqual(c._mdPrix('BTC/USDT'), null, 'pas de message BTC : le serveur');
+    const vrai = Date.now; c.Date = Object.assign(function () {}, { now: () => vrai() + 16000 }); vm.runInContext('Date = this.Date', c);
+    assert.strictEqual(c._mdPrix('ETH/USDT'), null, 'témoin');
+  });
+  await TA('M14 · [S61] la panne du GSM, dans le code : la bande de l\'échelle laisse passer un glissé rapide (touch-action pan-y, aucune action avant ' + 250 + ' ms d\'appui, instants des événements) ; étirement borné à ×20 / ÷20 de l\'auto ; l\'échelle repart en auto à chaque paire / intervalle / badge et se remet seule si elle est absurde ; la colonne bornée à 90 px', () => {
+    const css = rd('css/30-marche-zones.css');
+    assert.ok(/#page2 \.md-axe \{[^}]*touch-action: pan-y;/.test(css) && !/#page2 \.md-axe \{[^}]*touch-action: none/.test(css));
+    assert.ok(s18g.includes('TENIR = 250, BORNE = 20') && /if \(e\.timeStamp - tire\.t0 < TENIR\) \{ tire = null; return; \}/.test(s18g));
+    assert.ok(/demi = Math\.max\(lo, Math\.min\(hi, demi\)\);/.test(s18g) && /var ref = \(md\.auto\.a - md\.auto\.de\) \/ 2, lo = ref \/ BORNE, hi = ref \* BORNE;/.test(s18g));
+    assert.ok(/echelleAuto\(\);\s*remplir\(\);/.test(s18g) && /function direct\(\)[\s\S]{0,500}echelleAuto\(\);/.test(s18g) && /echelleSaine\(\);\s*badge\(\);/.test(s18g));
+    assert.ok(/Math\.max\(30, Math\.min\(90, w\)\)/.test(s18g));
   });
   console.log('\n' + (fail ? '❌ ' + pass + '/' + (pass + fail) + ' tests passés — ' + fail + ' ÉCHEC(S)' : '✅ ' + pass + '/' + pass + ' tests passés'));
   process.exit(fail ? 1 : 0);
