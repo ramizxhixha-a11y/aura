@@ -1,3 +1,4 @@
+// [GO MARCHÉ ZOOM · 19/12/2026] REMPLACÉE par rejeu/sonde_marche_zoom.js (20261219c : le graphe est celui de TradingView) ; gardée pour l'histoire du 20261219b.
 // [GO MARCHÉ DIRECT · 19/12/2026] VERSION 20261219b · rejeu/sonde_marche_direct.js — Marché en direct (S59), joué par la VRAIE page aux tailles des écrans de Rams.
 //   node rejeu/sonde_marche_direct.js --root <code> --backup <aura_guardian_full_….json> [--out dossier] [--port 8975]
 // Page Chromium servie depuis --root, l'état RÉEL du backup chargé (IndexedDB → loadState, comme rejeu/sonde_appris.js), cerveau.json « tablette ».

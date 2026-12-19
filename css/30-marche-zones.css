@@ -112,7 +112,19 @@
    le graphe prend ce qui reste au-dessus de la barre du bas, les indicateurs viennent en faisant défiler (js/18g) */
 @media (max-height: 500px) and (orientation: landscape) {
   #page2 .md-live { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 14px; row-gap: 8px; }
-  #page2 .md-live > .md-canvas, #page2 .md-live > .md-tools, #page2 .md-live > .md-aide { grid-column: 1 / -1; }
+  #page2 .md-live > .md-canvas, #page2 .md-live > .md-chart, #page2 .md-live > .md-tools, #page2 .md-live > .md-aide { grid-column: 1 / -1; }
   #page2 .md-head { gap: 10px; }
   #page2 .md-ivb { height: 36px; }
 }
+/* ── 8. [GO MARCHÉ ZOOM · 19/12/2026] (S60) LE GRAPHE DE TRADINGVIEW (Lightweight Charts™, js/18g0 chargé par js/18g) ─────────
+   Pincer = zoom, glisser = remonter le temps, échelles à tirer ; un glissé vertical fait défiler la page (vertTouchDrag coupé dans js/18g).
+   La boîte reçoit sa hauteur de js/18g ; la bibliothèque suit sa taille seule (autoSize). La légende ne prend aucun geste. */
+#page2 .md-chart { position: relative; width: 100%; height: 260px; background: var(--s2); border: 1px solid var(--border); border-radius: 12px;
+  overflow: hidden; touch-action: pan-y; }
+#page2 .md-chart[hidden], #page2 .md-canvas[hidden] { display: none; }
+#page2 .md-legende { position: absolute; left: 8px; top: 6px; right: 70px; z-index: 3; pointer-events: none; font: 500 11px/1.45 var(--font-mono);
+  color: var(--t2); text-shadow: 0 1px 2px rgba(0,0,0,.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#page2 .md-legende > div { overflow: hidden; text-overflow: ellipsis; }
+#page2 .md-axe { position: absolute; top: 0; right: 0; width: 60px; height: 0; z-index: 4; touch-action: none; cursor: ns-resize; }   /* l'échelle des prix au doigt (js/18g) */
+#page2 .md-badge.md-passe { background: rgba(56,212,245,.14); color: var(--ice); }
+#page2 .md-badge.md-attente { background: rgba(245,200,66,.14); color: var(--gold); }
