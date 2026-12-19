@@ -537,10 +537,13 @@ async function loadState() {
   const safeNum = (val, fallback) => (typeof val === 'number' && isFinite(val)) ? val : fallback;
 
   try { S.botAutoMode     = snap.botAutoMode !== undefined ? snap.botAutoMode : false; } catch(e){}
-  try { if (snap.profitSplitCaissePct != null) S.profitSplitCaissePct = safeNum(snap.profitSplitCaissePct, 30); } catch(e){}
+  // [GO RÉPARTITION PAR MODE · 19/12/2026] la part des gains vers la caisse vit dans CHAQUE portefeuille (02 _WALLET_ACCESSOR_FIELDS) : elle revient avec
+  // walletStore ; l'ancienne part commune du fichier (top-level) ne sert plus qu'à remplir un portefeuille qui n'en a pas encore (02 _splitParMode)
+  const _splitAncienne = (snap.profitSplitCaissePct != null) ? safeNum(snap.profitSplitCaissePct, null) : null;
   // ── SEPARATION DES 3 MODES (etape 1) · restaurer les 3 portefeuilles puis garantir/completer
   try { if (snap.walletStore && typeof snap.walletStore === 'object') S.walletStore = snap.walletStore; } catch(e){}
   try { if (typeof _ensureWalletStore === 'function') _ensureWalletStore(); } catch(e){}
+  try { if (typeof _splitParMode === 'function') _splitParMode(_splitAncienne); } catch(e){}
 
   try {
     if (snap.heatmap)          S.heatmap          = snap.heatmap;
